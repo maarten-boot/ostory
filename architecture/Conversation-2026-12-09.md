@@ -21,3 +21,5 @@
    **Claude**: proposed S-SEC rules and questions; awaiting confirmation.
 10. **User**: "all yes" (block critical/high only; cargo audit/deny fallback; check methods; sending package names OK).
     **Claude**: Spec §3a S-SEC-01..07, S-FUN-24/25, tech stack table §4.1a; DependencyReview.md; T-SEC-01..05; Plan, Changes updated. Q3 "all yes" read as: all three methods, used as available.
+11. **User**: pre-check first, then scaffold; use web lookup.
+    **Claude**: checked 23 direct npm packages on secure.software. crates.io not covered (fallback cargo audit/deny). Findings F-01 (mermaid DOMPurify medium CVEs), F-02 (@hpcc-js/wasm URL credentials → propose @hpcc-js/wasm-graphviz), F-03 (Tauri license unknown), F-04 (webdriverio removal incidents, info). Results in DependencyReview.md; awaiting decisions.

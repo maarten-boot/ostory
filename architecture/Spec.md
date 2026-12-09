@@ -73,7 +73,7 @@ Ost-ory: desktop app that combines plain/markdown text, pictures, small spreadsh
 | Frontend | Svelte 5 + TypeScript |
 | Editor | CodeMirror 6 |
 | Markdown | markdown-it |
-| Diagrams | mermaid.js, @hpcc-js/wasm (Graphviz), diagrams.net embed (offline bundle) |
+| Diagrams | mermaid.js, @hpcc-js/wasm-graphviz (proposed, F-02), diagrams.net embed (offline bundle) |
 | Sheet | formula.js + own evaluator/grid |
 | Python execution | system `python3` subprocess from Rust |
 | Version control | git2 (libgit2) |
