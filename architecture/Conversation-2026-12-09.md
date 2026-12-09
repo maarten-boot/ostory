@@ -26,3 +26,7 @@
 12. **User**: "all yes" on F-01..F-03 and e2e choice.
     **Claude**: F-01 override-ok + S-FUN-26 hardening, F-02 rejected (→ wasm-graphviz), F-03 pending LICENSE check, e2e Playwright + WebdriverIO smoke. T-HARD-01..03 added. Starting scaffold.
 13. **Claude**: scaffold on branch `scaffold`: package.json (exact versions, ignore-scripts), lockfile only (no install). typescript 7.0.2 → 6.0.3 (svelte-check peer). Checked 91 transitive npm on secure.software: 64 pass, 27 warning, 0 vuln/malware/tampering → F-05..F-08. Rust side written; Cargo.lock 405 crates; license scan via cargo metadata → F-09 (MPL-2.0). F-03 verified (Apache-2.0 OR MIT). Theme module + Vitest tests (T-UI-01/02/05/06) written, not run yet. cargo-audit/deny missing.
+14. **User**: F-05..F-09 approved; cargo tools via prebuilt binaries; proceed with install/build.
+    **Claude**: cargo-audit 0.23.0 / cargo-deny 0.22.3 installed to ~/.cargo/bin (SHA-256 verified). audit: 0 vulns, chrono unmaintained (not compiled, F-10). deny ok (src-tauri/deny.toml). npm ci (scripts off), vitest 6/6 pass, svelte-check clean (fixed tablist a11y), vite build ok, cargo build ok (5m32s), cargo test ok.
+15. **User**: user should be able to configure sequence of top-level tabs.
+    **Claude**: proposed details; awaiting confirmation.

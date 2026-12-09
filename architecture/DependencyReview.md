@@ -41,11 +41,12 @@ Hunting issues (TH…) = informational heuristics, non-blocking.
 | F-01 | mermaid | 12.4.1 | CVE-2025-15599, CVE-2026-65901 (DOMPurify XSS, CVSS 5.1, medium, no fix yet) | Real issue. Shared projects (git) may contain hostile diagrams → XSS in Tauri webview, which can reach the IPC. Medium = non-blocking by S-SEC-02. | Accept with mitigations: mermaid `securityLevel: 'strict'`, strict CSP, minimal Tauri capabilities, render in sandboxed iframe; bump when DOMPurify fix lands | pending | |
 | F-02 | @hpcc-js/wasm | 2.38.1 | 4 URLs with basic-auth credentials | Probably placeholder/test strings, not verified. | Do not use; use @hpcc-js/wasm-graphviz (clean, 0 deps, only Graphviz needed) | rejected | 2026-12-09, user: replaced by @hpcc-js/wasm-graphviz |
 | F-03 | @tauri-apps/api, @tauri-apps/cli | 2.13.0 | License shown "unknown" | Upstream is "Apache-2.0 OR MIT" (dual); likely metadata parse issue. Verify LICENSE files in package at scaffold. | Override-ok after verification | override-ok | 2026-12-09: verified via cargo metadata, tauri 2.13.0 = "Apache-2.0 OR MIT"; user approved conditional |
-| F-05 | 26 native build-tool binaries (rolldown, lightningcss, tauri-cli, napi-windows-process-start-time) | see table above | Hardening flags (no stack canary/FORTIFY, no SDL/CFG) | Upstream compiler-flag issue. Build-time only, run locally on dev/CI machines on trusted input; not in shipped app. Most are for non-target platforms. | Accept; recheck on bump | pending | |
-| F-06 | lightningcss-freebsd-x64 | 1.33.0 | Debug symbols with source paths | No risk; FreeBSD not a target, never installed. | Accept | pending | |
-| F-07 | @tauri-apps/cli-linux-* | 2.13.0 | Weak-copyleft static component + distribution-restricting license; license unknown | CLI is a dev tool, not redistributed with our app → no obligation on our MIT release. Component unidentified (site does not name it). Verify at scaffold via Tauri CLI third-party license list. | Accept for dev use; verify component | pending | |
-| F-08 | lightningcss* | 1.33.0 | MPL-2.0 | Build tool, not distributed; output CSS not covered by MPL. | Accept | pending | |
-| F-09 | cssparser 0.38.0, cssparser-macros 0.7.1, selectors 0.41.0, dtoa-short 0.3.5, option-ext 0.2.0 (crates, via tauri/wry) | | MPL-2.0 (file-level weak copyleft), compiled into shipped binary | Compatible with MIT app if MPL files unmodified; obligation: third-party notice + pointer to MPL source (crates.io). | Accept; add THIRD-PARTY-NOTICES at bundle time | pending | |
+| F-05 | 26 native build-tool binaries (rolldown, lightningcss, tauri-cli, napi-windows-process-start-time) | see table above | Hardening flags (no stack canary/FORTIFY, no SDL/CFG) | Upstream compiler-flag issue. Build-time only, run locally on dev/CI machines on trusted input; not in shipped app. Most are for non-target platforms. | Accept; recheck on bump | override-ok |  2026-12-09, user approved |
+| F-06 | lightningcss-freebsd-x64 | 1.33.0 | Debug symbols with source paths | No risk; FreeBSD not a target, never installed. | Accept | override-ok |  2026-12-09, user approved |
+| F-07 | @tauri-apps/cli-linux-* | 2.13.0 | Weak-copyleft static component + distribution-restricting license; license unknown | CLI is a dev tool, not redistributed with our app → no obligation on our MIT release. Component unidentified (site does not name it). Verify at scaffold via Tauri CLI third-party license list. | Accept for dev use; verify component | override-ok |  2026-12-09, user approved |
+| F-08 | lightningcss* | 1.33.0 | MPL-2.0 | Build tool, not distributed; output CSS not covered by MPL. | Accept | override-ok |  2026-12-09, user approved |
+| F-09 | cssparser 0.38.0, cssparser-macros 0.7.1, selectors 0.41.0, dtoa-short 0.3.5, option-ext 0.2.0 (crates, via tauri/wry) | | MPL-2.0 (file-level weak copyleft), compiled into shipped binary | Compatible with MIT app if MPL files unmodified; obligation: third-party notice + pointer to MPL source (crates.io). | Accept; add THIRD-PARTY-NOTICES at bundle time | override-ok |  2026-12-09, user approved |
+| F-10 | chrono (crate) | 0.4.45 | RUSTSEC-2026-0543 unmaintained (no vulnerability) | In Cargo.lock only via optional serde_with feature; not in compiled graph (`cargo tree -i chrono` empty); cargo deny passes. | None; watch | info | 2026-12-09 |
 | F-04 | webdriverio | 10.2.0 | 3 removal incidents (unpublishes, old versions) | Common for big projects; not a risk for current version. Needed only for real-app e2e via tauri-driver (Linux/Windows; no macOS WebDriver). | Adopted for smoke e2e Linux/Windows only | info | 2026-12-09 |
 
 ## Transitive npm dependencies — scaffold lockfile 2026-12-09
@@ -76,7 +77,7 @@ Informational (pass, noted):
 
 | Ecosystem / package | Gap | Fallback used |
 |---|---|---|
-| crates.io (405 crates in scaffold Cargo.lock) | not covered by secure.software | license scan via `cargo metadata` done 2026-12-09 (all permissive or OR-choice; MPL-2.0 → F-09); vulnerability/advisory scan needs `cargo audit`/`cargo deny` — not installed |
+| crates.io (405 crates in scaffold Cargo.lock) | not covered by secure.software | license scan via `cargo metadata` done 2026-12-09 (all permissive or OR-choice; MPL-2.0 → F-09); advisories: cargo-audit 0.23.0 + cargo-deny 0.22.3 (prebuilt, SHA-256 verified vs GitHub digest) |
 | diagrams.net offline bundle | not an npm package | GitHub release, SHA-256 pinned, license check manual; scan with secure.software not possible |
 | Transitive npm deps | covered 2026-12-09 for scaffold lockfile | — |
 
@@ -87,3 +88,4 @@ Informational (pass, noted):
 | 2026-12-09 | pre-check before scaffold | web lookup secure.software | 23 direct npm packages | 21 pass, 2 warning (F-01, F-02), 1 license unknown (F-03) |
 | 2026-12-09 | scaffold lockfile | web lookup secure.software | 91 transitive + typescript 6.0.3 | 64 pass, 27 warning (F-05..F-08), 0 fail, 0 vuln/malware/tampering |
 | 2026-12-09 | scaffold Cargo.lock | cargo metadata license scan | 405 crates | all permissive/OR-choice; 5 MPL-2.0 (F-09); no GPL/AGPL; advisories NOT yet checked |
+| 2026-12-09 | scaffold Cargo.lock | cargo audit 0.23.0, cargo deny 0.22.3 (src-tauri/deny.toml) | 406 crates | 0 vulnerabilities; 1 unmaintained (chrono, not compiled → F-10); deny: advisories/bans/licenses/sources ok |

@@ -6,11 +6,11 @@
 </script>
 
 <div class="app">
-  <nav class="tabs" role="tablist">
+  <div class="tabs" role="tablist">
     {#each TABS as t}
       <button role="tab" aria-selected={active === t} class:selected={active === t} onclick={() => (active = t)}>{t}</button>
     {/each}
-  </nav>
+  </div>
   <main class="body">
     <aside class="tree" aria-label="{active} tree"><p class="muted">(empty)</p></aside>
     <section class="content" aria-label="{active} content"><p class="muted">Select an item in the {active} tree.</p></section>
