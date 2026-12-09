@@ -8,7 +8,7 @@ fn config_dir(app: &AppHandle) -> Result<std::path::PathBuf, String> {
 
 #[tauri::command]
 fn load_settings(app: AppHandle) -> Result<serde_json::Value, String> {
-    settings::read(&config_dir(&app)?)
+    settings::load(&config_dir(&app)?)
 }
 
 #[tauri::command]

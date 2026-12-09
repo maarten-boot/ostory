@@ -13,12 +13,14 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | T-UI-05 | S-UI-04 | Presets AA/AAA/Max give all pairs ≥ 4.5 / 7 / 21 | auto | passing (src/lib/theme.test.ts) |
 | T-UI-06 | S-UI-05 | Custom ratio < 4.5 rejected or clamped to 4.5 | auto | passing (src/lib/theme.test.ts) |
 | T-UI-07 | S-UI-06 | `tabs.order` from config applied | auto | passing (src/lib/tabs.test.ts) |
-| T-UI-08 | S-UI-06 | Drag move and Alt+Arrow shift reorder tabs | auto (logic) + manual (UI) | logic passing; UI manual pending |
+| T-UI-08 | S-UI-06 | Drag move and Alt+Arrow shift reorder tabs; shift skips hidden tabs (B-01) | auto (logic) + manual (UI) | logic passing; UI manual pending |
 | T-UI-09 | S-UI-08 | Hidden tabs not shown; Story cannot be hidden | auto | passing |
-| T-UI-10 | S-UI-07 | settings.json missing → defaults; roundtrip write/read; invalid JSON / non-object → error | auto (Rust) | passing (src-tauri/src/settings.rs) |
+| T-UI-10 | S-UI-07/10 | settings.json missing → defaults; roundtrip; invalid JSON / non-object → error; broken file quarantined, never overwritten (B-02) | auto (Rust) | passing (src-tauri/src/settings.rs, 6 tests) |
 | T-UI-11 | S-UI-09 | Default order Story, Text, Picture, Sheet, Code | auto | passing |
 | T-UI-12 | S-UI-10 | Unknown/duplicate ignored, missing appended, non-list → default, warnings emitted | auto | passing |
 | T-UI-13 | S-UI-07 | Reorder in UI persists across app restart | manual | planned |
+| T-UI-14 | S-UI-02 | Contrast formula correct (black/white 21, equal 1, #767676/white 4.54) | auto | passing |
+| T-UI-15 | S-UI-11 | Every preset defines all PAIRS colours; extra pairs (panel, focus, disabled) meet minRatio | auto | passing |
 
 ## CI
 
@@ -78,5 +80,5 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | ID | Spec | Description | Type | Status |
 |----|------|-------------|------|--------|
 | T-HARD-01 | S-FUN-26 | Mermaid initialized with `securityLevel: 'strict'` | auto | planned |
-| T-HARD-02 | S-FUN-26 | CSP in tauri.conf.json forbids inline script / remote origins | auto | planned |
+| T-HARD-02 | S-FUN-26 | Production CSP forbids inline script/style and remote origins | auto | planned (manually verified 2026-12-10) |
 | T-HARD-03 | S-FUN-26 | Hostile mermaid sample (script/onerror payloads) renders without script execution or IPC call | auto | planned |

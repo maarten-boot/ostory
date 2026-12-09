@@ -17,3 +17,8 @@ export async function saveSettings(s: Settings): Promise<void> {
   if (!isTauri()) { memory = s; return; }
   await invoke("save_settings", { value: s });
 }
+
+export async function settingsPath(): Promise<string> {
+  if (!isTauri()) return "(in memory — not running in Tauri)";
+  try { return await invoke<string>("settings_path"); } catch (e) { return `(unknown: ${e})`; }
+}

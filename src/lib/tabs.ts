@@ -53,12 +53,16 @@ export function moveTab(order: TabName[], name: TabName, target: TabName): TabNa
   return out;
 }
 
-/** Move tab one step left (-1) or right (+1). */
-export function shiftTab(order: TabName[], name: TabName, dir: -1 | 1): TabName[] {
-  const i = order.indexOf(name), j = i + dir;
-  if (i < 0 || j < 0 || j >= order.length) return order;
-  const out = [...order];
-  [out[i], out[j]] = [out[j], out[i]];
+/** Move tab one step left (-1) or right (+1) past the next *visible* tab (B-01). */
+export function shiftTab(order: TabName[], name: TabName, dir: -1 | 1, hidden: TabName[] = []): TabName[] {
+  const i = order.indexOf(name);
+  if (i < 0) return order;
+  let j = i + dir;
+  while (j >= 0 && j < order.length && hidden.includes(order[j])) j += dir;
+  if (j < 0 || j >= order.length) return order;
+  const out = order.filter((t) => t !== name);
+  const at = out.indexOf(order[j]);
+  out.splice(dir > 0 ? at + 1 : at, 0, name);
   return out;
 }
 

@@ -3,7 +3,7 @@
   // S-UI-06..10: user-configurable tab order (drag, keyboard, settings.json) and hiding.
   import { onMount } from "svelte";
   import { ALL_TABS, UNHIDEABLE, moveTab, normalize, setHidden, shiftTab, visibleTabs, type TabConfig, type TabName, type RawTabConfig } from "./lib/tabs";
-  import { loadSettings, saveSettings, type Settings } from "./lib/settings";
+  import { loadSettings, saveSettings, settingsPath, type Settings } from "./lib/settings";
 
   let settings: Settings = {};
   let cfg: TabConfig = $state(normalize(undefined).config);
@@ -11,9 +11,11 @@
   let active: TabName = $state("Story");
   let dragging: TabName | null = $state(null);
   let showConfig = $state(false);
+  let path = $state("");
   const tabs = $derived(visibleTabs(cfg));
 
   onMount(async () => {
+    path = await settingsPath();
     const r = await loadSettings();
     settings = r.settings;
     const n = normalize(settings.tabs as RawTabConfig | undefined);
@@ -33,7 +35,7 @@
     const i = tabs.indexOf(t);
     if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
       e.preventDefault();
-      update({ ...cfg, order: shiftTab(cfg.order, t, e.key === "ArrowLeft" ? -1 : 1) });
+      update({ ...cfg, order: shiftTab(cfg.order, t, e.key === "ArrowLeft" ? -1 : 1, cfg.hidden) });
       queueMicrotask(() => document.getElementById(`tab-${t}`)?.focus());
     } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
       e.preventDefault();
@@ -69,12 +71,14 @@
       <legend>Visible tabs</legend>
       {#each ALL_TABS as t}
         <label>
-          <input type="checkbox" checked={!cfg.hidden.includes(t)} disabled={t === UNHIDEABLE}
+          <input type="checkbox" checked={!cfg.hidden.includes(t)} aria-disabled={t === UNHIDEABLE}
+            onclick={(e) => { if (t === UNHIDEABLE) e.preventDefault(); }}
             onchange={(e) => update(setHidden(cfg, t, !(e.currentTarget as HTMLInputElement).checked))} />
           {t}{t === UNHIDEABLE ? " (always shown)" : ""}
         </label>
       {/each}
       <button onclick={() => update(normalize(undefined).config)}>Reset order and visibility</button>
+      <span class="muted">Settings file: <code>{path}</code></span>
     </fieldset>
   {/if}
 
@@ -102,6 +106,8 @@
   .tabs button.selected { background: var(--bg-selected); color: var(--fg-selected); }
   .tabs button.dragging { outline: 2px dashed var(--focus); }
   button:focus-visible, input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  input[type="checkbox"] { accent-color: var(--accent); }
+  label:has(input[aria-disabled="true"]) { color: var(--fg-disabled); }
   .panel { display: flex; gap: 16px; align-items: center; margin: 0; border: 0; border-bottom: 1px solid var(--border); background: var(--bg-panel); color: var(--fg); padding: 8px; }
   .warn { border-bottom: 1px solid var(--border); padding: 6px 8px; background: var(--bg); color: var(--fg); }
   .body { flex: 1; display: grid; grid-template-columns: 260px 1fr; min-height: 0; }

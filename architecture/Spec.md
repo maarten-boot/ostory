@@ -1,8 +1,8 @@
 # Ost-ory — Specification
 
-Status: draft. Functional scenario not yet described.
+Status: draft. Scaffold implemented (tabs shell, theme presets, tab configuration).
 
-IDs: `S-PROC-nn` process, `S-UI-nn` user interface, `S-CI-nn` CI/CD, `S-FUN-nn` functional (scenario, TBD).
+IDs: `S-PROC-nn` process, `S-UI-nn` user interface, `S-CI-nn` CI/CD, `S-SEC-nn` dependency security, `S-FUN-nn` functional.
 
 ## 1. Process
 
@@ -10,7 +10,7 @@ IDs: `S-PROC-nn` process, `S-UI-nn` user interface, `S-CI-nn` CI/CD, `S-FUN-nn` 
 - **S-PROC-02** `architecture/Spec.md` and `architecture/Plan.md` kept up to date; after significant changes Claude suggests a crosscheck.
 - **S-PROC-03** Test cases in `architecture/TestCases.md`, each traced to a Spec ID.
 - **S-PROC-04** Changes between releases in `architecture/Changes.md`, Keep-a-Changelog style.
-- **S-PROC-05** Docs live on git branch `architecture`.
+- **S-PROC-05** Docs live in the `architecture/` folder and travel with the code on feature branches; merged to `main` on user request. Branch `architecture` kept as alias, fast-forwarded with the docs.
 - **S-PROC-06** Input review: user sentences with errors/uncertainties get proposed corrections; Claude waits for confirmation.
 - **S-PROC-07** Crosscheck, triggered by "crosscheck" / "do a crosscheck":
   1. Inspect all code, match against Spec.md and Plan.md.
@@ -32,11 +32,12 @@ IDs: `S-PROC-nn` process, `S-UI-nn` user interface, `S-CI-nn` CI/CD, `S-FUN-nn` 
 - **S-UI-03** User can raise contrast interactively (in-app control) and via config file.
 - **S-UI-04** Presets: AA (4.5:1), AAA (7:1), Max (21:1, pure black/white), plus custom minimum ratio.
 - **S-UI-05** Contrast never below 4.5:1; custom values < 4.5 rejected/clamped.
-- **S-UI-06** User can reorder top-level tabs: drag and drop, keyboard (Alt+Left/Right on focused tab), and config file (`tabs.order`).
-- **S-UI-07** Tab settings stored per user in `settings.json` in the OS app-config dir (JSON, hand-editable). Per-project override in project manifest: planned, once project format exists.
+- **S-UI-06** User can reorder top-level tabs: drag and drop, keyboard (Alt+Left/Right on focused tab moves it past the next visible tab), and config file (`tabs.order`). Plain Left/Right switches tabs (WAI-ARIA tabs pattern).
+- **S-UI-07** Tab settings stored per user in `settings.json` in the OS app-config dir (JSON, hand-editable; path shown in the "Tabs…" panel). Per-project override in project manifest: planned, once project format exists.
 - **S-UI-08** Tabs can be hidden (`tabs.hidden`, "Tabs…" panel); Story tab can never be hidden.
 - **S-UI-09** Default order: Story, Text, Picture, Sheet, Code.
-- **S-UI-10** Invalid config: unknown/duplicate names ignored, missing tabs appended, invalid file ignored; warnings shown to user. Reset to default available.
+- **S-UI-10** Invalid config: unknown/duplicate names ignored, missing tabs appended; unreadable file moved to `settings.json.broken-<unix-time>` (never overwritten) and defaults used; warnings shown to user. Reset to default available.
+- **S-UI-11** Contrast test covers all theme pairs incl. panel background, focus ring and disabled text (`--fg-disabled`). Focus ring black, 2px, offset 2px. Unhideable controls use `aria-disabled` (native disabled styling is not themeable).
 
 Example `settings.json`:
 
@@ -49,10 +50,22 @@ Example `settings.json`:
 }
 ```
 
+Example with errors (E-01):
+
+```json
+{ "tabs": { "order": ["Code", "Bogus", "Code", "Story"], "hidden": ["Story", "Sheet"] } }
+```
+
+Result: order Code, Story, Text, Picture, Sheet; hidden Sheet. Warnings:
+- unknown tab in tabs.order ignored: "Bogus"
+- duplicate tab in tabs.order ignored: Code
+- tab missing from tabs.order, appended: Text / Picture / Sheet (one warning each)
+- Story tab cannot be hidden
+
 ## 3. CI/CD
 
 - **S-CI-01** Third-party CI actions/reusable steps (GitHub Actions, GitLab CI components, etc.) pinned to full 40-char commit SHA.
-- **S-CI-02** Version comment after SHA, e.g. `uses: actions/checkout@<sha> # v4.2.2`.
+- **S-CI-02** Version comment after SHA, e.g. `uses: actions/checkout@<40-hex-sha> # vX.Y.Z`.
 - **S-CI-03** Use latest stable (non-pre-release) version compatible with runner and other steps.
 - **S-CI-04** When pinning or latest version impossible: reason as inline comment in workflow and listed in §3.1 below.
 - **S-CI-05** Dependabot keeps pinned SHAs updated (`.github/dependabot.yml`, ecosystem `github-actions`).
@@ -69,6 +82,17 @@ None yet.
 - **S-SEC-04** Check runs on dependency add/bump (incl. Dependabot PRs), at every crosscheck, before every release.
 - **S-SEC-05** Release blocked while any finding `pending` or `rejected`.
 - **S-SEC-06** Ecosystems not covered by secure.software (possibly crates.io): fallback `cargo audit` + `cargo deny` (RustSec, licenses); coverage gap reported.
+- **S-SEC-08** Supply-chain hygiene: npm exact versions (`save-exact`) and install scripts disabled (`ignore-scripts`) via `.npmrc`; lockfiles committed; Rust policy in `src-tauri/deny.toml` (E-02):
+
+```toml
+[advisories]
+yanked = "deny"            # yanked crates fail the check
+[licenses]
+allow = ["MIT", "Apache-2.0", "BSD-3-Clause", "ISC", "Zlib", "Unicode-3.0", "MPL-2.0", ...]  # MPL-2.0: F-09
+[sources]
+unknown-registry = "deny"  # crates.io only
+unknown-git = "deny"
+```
 - **S-SEC-07** Check methods, in order of availability: (a) secure.software web lookup, (b) Spectra Assure CLI `rl-secure` incl. scan of built installers (if licensed), (c) Spectra Intelligence connector (if authenticated). Sending public package names/versions to ReversingLabs approved.
 
 ## 4. Functional
@@ -80,7 +104,8 @@ Ost-ory: desktop app that combines plain/markdown text, pictures, small spreadsh
 - **S-FUN-01** Desktop first, Tauri shell, web-tech UI. Core kept separable so a web/server version can reuse it later.
 - **S-FUN-24** Targets: Linux, Windows, macOS.
 - **S-FUN-25** App license MIT; all dependencies MIT-compatible (no GPL/AGPL).
-- **S-FUN-26** Untrusted-content hardening (F-01): mermaid `securityLevel: 'strict'`; strict CSP; minimal Tauri capabilities; diagram rendering in sandboxed iframe without IPC access.
+- **S-FUN-26** Untrusted-content hardening (F-01): mermaid `securityLevel: 'strict'`; strict CSP (production: no `'unsafe-inline'`; `devCsp` allows it for Vite dev server only); minimal Tauri capabilities; diagram rendering in sandboxed iframe without IPC access.
+- **S-FUN-27** OS file drag-drop handler disabled (`dragDropEnabled: false`) so HTML5 drag-and-drop works on Windows; revisit for picture import by file drop.
 
 ### 4.1a Tech stack
 
@@ -101,7 +126,7 @@ All entries subject to S-SEC check before adoption.
 
 ### 4.2 Content types and workspace
 
-- **S-FUN-02** Five types, one notebook tab each: Text, Picture, Sheet, Code, Story.
+- **S-FUN-02** Five types, one notebook tab each: Story, Text, Picture, Sheet, Code (default order, S-UI-09).
 - **S-FUN-03** Each tab: tree widget left (hierarchy of items for that type), content pane center (editor/viewer of the selected tree path). Story tree = chapters/sections.
 - **S-FUN-04** Text: plain text and markdown.
 - **S-FUN-05** Picture: Mermaid, Graphviz, draw.io, SVG, PNG. Diagram types stored as source, rendered on demand.

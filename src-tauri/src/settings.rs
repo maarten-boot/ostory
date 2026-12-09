@@ -19,6 +19,31 @@ pub fn read(dir: &Path) -> Result<Value, String> {
     }
 }
 
+/// B-02: move a broken settings file aside so a later save cannot destroy the user's edits.
+/// Returns the new file name, or None if there was no file.
+pub fn quarantine(dir: &Path) -> Result<Option<String>, String> {
+    let src = dir.join(FILE_NAME);
+    if !src.exists() {
+        return Ok(None);
+    }
+    let ts = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let name = format!("{FILE_NAME}.broken-{ts}");
+    fs::rename(&src, dir.join(&name)).map_err(|e| e.to_string())?;
+    Ok(Some(name))
+}
+
+/// Load for the app: on parse error the broken file is quarantined and the error names the backup.
+pub fn load(dir: &Path) -> Result<Value, String> {
+    read(dir).map_err(|e| match quarantine(dir) {
+        Ok(Some(name)) => format!("{e} — file moved to {name}, defaults used"),
+        Ok(None) => e,
+        Err(qe) => format!("{e} — could not move broken file: {qe}"),
+    })
+}
+
 /// Atomic write (temp file + rename), pretty-printed for hand editing.
 pub fn write(dir: &Path, v: &Value) -> Result<(), String> {
     if !v.is_object() {
@@ -66,6 +91,28 @@ mod tests {
         fs::write(d.join(FILE_NAME), "[1,2]").unwrap();
         assert!(read(&d).is_err());
         fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn broken_file_quarantined_not_overwritten() {
+        let d = tmpdir("quarantine");
+        fs::create_dir_all(&d).unwrap();
+        fs::write(d.join(FILE_NAME), "{ hand edited, broken").unwrap();
+        let err = load(&d).unwrap_err();
+        assert!(err.contains(".broken-"), "{err}");
+        assert!(!d.join(FILE_NAME).exists());
+        write(&d, &json!({"tabs": {}})).unwrap();
+        let backups: Vec<_> = fs::read_dir(&d).unwrap().filter_map(|e| e.ok())
+            .filter(|e| e.file_name().to_string_lossy().contains(".broken-")).collect();
+        assert_eq!(backups.len(), 1);
+        assert_eq!(fs::read_to_string(backups[0].path()).unwrap(), "{ hand edited, broken");
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn load_missing_is_empty() {
+        let d = tmpdir("loadmissing");
+        assert_eq!(load(&d).unwrap(), json!({}));
     }
 
     #[test]

@@ -21,7 +21,7 @@ describe("tabs (S-UI-06..10)", () => {
     expect(r.config.order).toEqual(DEFAULT_ORDER);
     expect(r.warnings).toHaveLength(1);
   });
-  it("T-UI-09/10 hide tabs, Story cannot be hidden", () => {
+  it("T-UI-09/12 hide tabs, Story cannot be hidden", () => {
     const r = normalize({ hidden: ["Sheet", "Story", "Nope"] });
     expect(r.config.hidden).toEqual(["Sheet"]);
     expect(r.warnings).toHaveLength(2);
@@ -34,5 +34,23 @@ describe("tabs (S-UI-06..10)", () => {
     expect(moveTab(DEFAULT_ORDER, "Story", "Sheet")).toEqual(["Text", "Picture", "Sheet", "Story", "Code"]);
     expect(shiftTab(DEFAULT_ORDER, "Text", -1)).toEqual(["Text", "Story", "Picture", "Sheet", "Code"]);
     expect(shiftTab(DEFAULT_ORDER, "Story", -1)).toBe(DEFAULT_ORDER);
+  });
+  it("T-UI-08 keyboard shift skips hidden tabs (B-01)", () => {
+    const hidden = ["Text" as const];
+    const out = shiftTab(DEFAULT_ORDER, "Story", 1, [...hidden]);
+    expect(visibleTabs({ order: out, hidden: [...hidden] })).toEqual(["Picture", "Story", "Sheet", "Code"]);
+    expect(shiftTab(DEFAULT_ORDER, "Picture", -1, ["Text", "Story"])).toBe(DEFAULT_ORDER);
+  });
+  it("T-UI-12 Spec example E-01 produces documented result", () => {
+    const r = normalize({ order: ["Code", "Bogus", "Code", "Story"], hidden: ["Story", "Sheet"] });
+    expect(r.config).toEqual({ order: ["Code", "Story", "Text", "Picture", "Sheet"], hidden: ["Sheet"] });
+    expect(r.warnings).toEqual([
+      'unknown tab in tabs.order ignored: "Bogus"',
+      "duplicate tab in tabs.order ignored: Code",
+      "tab missing from tabs.order, appended: Text",
+      "tab missing from tabs.order, appended: Picture",
+      "tab missing from tabs.order, appended: Sheet",
+      "Story tab cannot be hidden",
+    ]);
   });
 });
