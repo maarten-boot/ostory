@@ -45,6 +45,16 @@ IDs: `S-PROC-nn` process, `S-UI-nn` user interface, `S-CI-nn` CI/CD, `S-FUN-nn` 
 
 None yet.
 
+## 3a. Dependency security
+
+- **S-SEC-01** Every direct and transitive dependency (npm, crates, Python if any) checked on https://secure.software (Spectra Assure Community).
+- **S-SEC-02** Clean = no malware, no tampering/suspicious behaviour, no critical/high CVE, license compatible with MIT. Medium/low CVEs listed informational, not blocking.
+- **S-SEC-03** Items with findings verified (real vs false positive, impact on our use) and recorded in `architecture/DependencyReview.md`: package, version, finding, assessment, proposed action, status. Status `pending` until user sets `override-ok` (date + reason) or `rejected`.
+- **S-SEC-04** Check runs on dependency add/bump (incl. Dependabot PRs), at every crosscheck, before every release.
+- **S-SEC-05** Release blocked while any finding `pending` or `rejected`.
+- **S-SEC-06** Ecosystems not covered by secure.software (possibly crates.io): fallback `cargo audit` + `cargo deny` (RustSec, licenses); coverage gap reported.
+- **S-SEC-07** Check methods, in order of availability: (a) secure.software web lookup, (b) Spectra Assure CLI `rl-secure` incl. scan of built installers (if licensed), (c) Spectra Intelligence connector (if authenticated). Sending public package names/versions to ReversingLabs approved.
+
 ## 4. Functional
 
 Ost-ory: desktop app that combines plain/markdown text, pictures, small spreadsheets and code into a story, embedded per paragraph, in the spirit of CWEB literate programming.
@@ -52,6 +62,25 @@ Ost-ory: desktop app that combines plain/markdown text, pictures, small spreadsh
 ### 4.1 Platform
 
 - **S-FUN-01** Desktop first, Tauri shell, web-tech UI. Core kept separable so a web/server version can reuse it later.
+- **S-FUN-24** Targets: Linux, Windows, macOS.
+- **S-FUN-25** App license MIT; all dependencies MIT-compatible (no GPL/AGPL).
+
+### 4.1a Tech stack
+
+| Area | Choice |
+|---|---|
+| Shell / backend | Tauri 2, Rust |
+| Frontend | Svelte 5 + TypeScript |
+| Editor | CodeMirror 6 |
+| Markdown | markdown-it |
+| Diagrams | mermaid.js, @hpcc-js/wasm (Graphviz), diagrams.net embed (offline bundle) |
+| Sheet | formula.js + own evaluator/grid |
+| Python execution | system `python3` subprocess from Rust |
+| Version control | git2 (libgit2) |
+| PDF | Typst (embedded Rust library) |
+| Tests | Vitest, cargo test, e2e (Playwright or WebdriverIO, TBD) |
+
+All entries subject to S-SEC check before adoption.
 
 ### 4.2 Content types and workspace
 

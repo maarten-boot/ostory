@@ -16,3 +16,8 @@
    **Claude**: wrote Spec §4 (S-FUN-01..18), open questions Q-01..Q-04, updated Plan. Fixed typo "sgow" → "show".
 8. **User**: "all yes" on Q-01..Q-04.
    **Claude**: Spec updated (S-FUN-10, 15, 19..23), open questions closed, T-FUN-01..22 added to TestCases.md, Plan updated.
+9. **Claude**: proposed tech stack (Tauri 2, CodeMirror 6, markdown-it, mermaid, @hpcc-js/wasm, draw.io embed, HyperFormula vs formula.js, git2, Typst, Vitest/cargo/e2e).
+   **User**: MIT license, Svelte, Linux/Windows/macOS. Components + dependencies must be clean on secure.software; issues verified and reported for manual override.
+   **Claude**: proposed S-SEC rules and questions; awaiting confirmation.
+10. **User**: "all yes" (block critical/high only; cargo audit/deny fallback; check methods; sending package names OK).
+    **Claude**: Spec §3a S-SEC-01..07, S-FUN-24/25, tech stack table §4.1a; DependencyReview.md; T-SEC-01..05; Plan, Changes updated. Q3 "all yes" read as: all three methods, used as available.

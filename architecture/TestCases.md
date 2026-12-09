@@ -49,6 +49,16 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | T-FUN-21 | S-FUN-23 | Rollback single item; rollback whole project | auto | planned |
 | T-FUN-22 | S-FUN-18 | Push/pull project to git remote | manual | planned |
 
+## Dependency security
+
+| ID | Spec | Description | Type | Status |
+|----|------|-------------|------|--------|
+| T-SEC-01 | S-SEC-01 | Lockfiles (package-lock, Cargo.lock) fully covered in DependencyReview check log | manual | planned |
+| T-SEC-02 | S-SEC-03 | Every non-clean item has assessment + status in DependencyReview.md | manual | planned |
+| T-SEC-03 | S-SEC-05 | Release blocked when any status `pending`/`rejected` | manual | planned |
+| T-SEC-04 | S-SEC-06 | `cargo audit` and `cargo deny check` pass in CI | auto | planned |
+| T-SEC-05 | S-FUN-25 | License check: no GPL/AGPL in dependency tree (`cargo deny`, npm license checker) | auto | planned |
+
 ## Process
 
 | ID | Spec | Description | Type | Status |

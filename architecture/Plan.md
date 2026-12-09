@@ -12,7 +12,10 @@
 - [x] Resolve open questions Q-01..Q-04 in Spec §4.7.
 - [x] Functional test cases T-FUN-01..22.
 - [x] Platform: Tauri desktop first (S-FUN-01).
-- [ ] Choose frontend framework, libraries (Mermaid, Graphviz WASM, draw.io embed, editor, grid, PDF engine), test framework.
+- [x] Tech stack chosen (Spec §4.1a), MIT, Svelte, Linux/Windows/macOS.
+- [x] Dependency security rules S-SEC-01..07, DependencyReview.md.
+- [ ] Scaffold Tauri 2 + Svelte 5 project on `main`.
+- [ ] First S-SEC check of scaffold + chosen libraries.
 - [ ] Project file format + manifest.
 - [ ] Architecture outline (components, data flow).
 - [ ] If CI added: workflows with SHA-pinned actions (S-CI-01..04) + Dependabot (S-CI-05).
@@ -20,6 +23,6 @@
 
 ## Release procedure
 
-1. Crosscheck (S-PROC-07); resolve or explicitly override blockers (S-PROC-08).
+1. Crosscheck (S-PROC-07) incl. S-SEC check; resolve or explicitly override blockers (S-PROC-08, S-SEC-05).
 2. Move `[Unreleased]` in Changes.md to new version section.
 3. Tag release.
