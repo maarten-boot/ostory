@@ -8,7 +8,7 @@
 - S-SEC checks: direct + transitive npm on secure.software; crates via cargo metadata, cargo audit, cargo deny. Findings F-01..F-10 decided.
 - Scaffold Tauri 2 + Svelte 5 (branch `scaffold`): tab shell, theme presets AA/AAA/Max, configurable tab order/visibility, settings.json.
 - Crosscheck 2026-12-10-01 and its fixes (B-01..B-03, M-01..M-09, E-01..E-02).
-- Tests: vitest 16/16, cargo test 6/6, svelte-check clean.
+- Tests: vitest 17/17, cargo test 6/6, svelte-check clean.
 
 ## Next
 
