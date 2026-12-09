@@ -6,12 +6,12 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 
 | ID | Spec | Description | Type | Status |
 |----|------|-------------|------|--------|
-| T-UI-01 | S-UI-01 | Default theme: background #FFFFFF, text #000000 | auto | planned |
-| T-UI-02 | S-UI-02 | Every fg/bg pair in each theme ≥ 4.5:1 (computed WCAG ratio) | auto | planned |
+| T-UI-01 | S-UI-01 | Default theme: background #FFFFFF, text #000000 | auto | implemented (src/lib/theme.test.ts) |
+| T-UI-02 | S-UI-02 | Every fg/bg pair in each theme ≥ 4.5:1 (computed WCAG ratio) | auto | implemented |
 | T-UI-03 | S-UI-03 | Interactive control raises contrast; change applied live | manual/auto | planned |
 | T-UI-04 | S-UI-03 | Config file setting loads and applies contrast level | auto | planned |
-| T-UI-05 | S-UI-04 | Presets AA/AAA/Max give all pairs ≥ 4.5 / 7 / 21 | auto | planned |
-| T-UI-06 | S-UI-05 | Custom ratio < 4.5 rejected or clamped to 4.5 | auto | planned |
+| T-UI-05 | S-UI-04 | Presets AA/AAA/Max give all pairs ≥ 4.5 / 7 / 21 | auto | implemented |
+| T-UI-06 | S-UI-05 | Custom ratio < 4.5 rejected or clamped to 4.5 | auto | implemented |
 
 ## CI
 

@@ -14,8 +14,11 @@
 - [x] Platform: Tauri desktop first (S-FUN-01).
 - [x] Tech stack chosen (Spec §4.1a), MIT, Svelte, Linux/Windows/macOS.
 - [x] Dependency security rules S-SEC-01..07, DependencyReview.md.
-- [ ] Scaffold Tauri 2 + Svelte 5 project on `main`.
-- [ ] First S-SEC check of scaffold + chosen libraries.
+- [x] First S-SEC check of chosen libraries (direct npm).
+- [~] Scaffold Tauri 2 + Svelte 5 on branch `scaffold` (files + lockfiles; install/build waits for F-05..F-09 OK).
+- [x] S-SEC check scaffold lockfiles: npm transitive done; crates licenses done; crates advisories pending (cargo audit/deny).
+- [ ] npm ci, cargo build, run tests.
+- [ ] Merge `architecture` + `scaffold` → `main` (on request).
 - [ ] Project file format + manifest.
 - [ ] Architecture outline (components, data flow).
 - [ ] If CI added: workflows with SHA-pinned actions (S-CI-01..04) + Dependabot (S-CI-05).

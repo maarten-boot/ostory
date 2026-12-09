@@ -9,8 +9,8 @@ Status values: `clean`, `info` (non-blocking notes only), `pending`, `override-o
 | Package | Version | Verdict | License | Notes | Status |
 |---|---|---|---|---|---|
 | svelte | 5.60.2 | pass | MIT | 1 removal incident (3.0.0-beta.24, old); hunting TH16132, TH16102 (Unicode chars) | info |
-| @tauri-apps/api | 2.13.0 | pass | **unknown** (header) | TH30106 low popularity | pending (F-03) |
-| @tauri-apps/cli | 2.13.0 | pass | **unknown** (header) | TH30106 | pending (F-03) |
+| @tauri-apps/api | 2.13.0 | pass | **unknown** (header) | TH30106 low popularity | override-ok (F-03) |
+| @tauri-apps/cli | 2.13.0 | pass | **unknown** (header) | TH30106 | override-ok (F-03) |
 | @sveltejs/vite-plugin-svelte | 7.3.3 | pass | MIT | — | clean |
 | vite | 8.4.2 | pass | MIT | published 1 day ago, "still in review"; TH16129, TH16102 | info (recheck at scaffold) |
 | typescript | 7.0.2 | pass | Apache-2.0 | 3 removal incidents (latest on 1.9.0) | info |
@@ -40,19 +40,50 @@ Hunting issues (TH…) = informational heuristics, non-blocking.
 |---|---|---|---|---|---|---|---|
 | F-01 | mermaid | 12.4.1 | CVE-2025-15599, CVE-2026-65901 (DOMPurify XSS, CVSS 5.1, medium, no fix yet) | Real issue. Shared projects (git) may contain hostile diagrams → XSS in Tauri webview, which can reach the IPC. Medium = non-blocking by S-SEC-02. | Accept with mitigations: mermaid `securityLevel: 'strict'`, strict CSP, minimal Tauri capabilities, render in sandboxed iframe; bump when DOMPurify fix lands | pending | |
 | F-02 | @hpcc-js/wasm | 2.38.1 | 4 URLs with basic-auth credentials | Probably placeholder/test strings, not verified. | Do not use; use @hpcc-js/wasm-graphviz (clean, 0 deps, only Graphviz needed) | rejected | 2026-12-09, user: replaced by @hpcc-js/wasm-graphviz |
-| F-03 | @tauri-apps/api, @tauri-apps/cli | 2.13.0 | License shown "unknown" | Upstream is "Apache-2.0 OR MIT" (dual); likely metadata parse issue. Verify LICENSE files in package at scaffold. | Override-ok after verification | pending (user approved conditional on LICENSE check) | 2026-12-09 |
+| F-03 | @tauri-apps/api, @tauri-apps/cli | 2.13.0 | License shown "unknown" | Upstream is "Apache-2.0 OR MIT" (dual); likely metadata parse issue. Verify LICENSE files in package at scaffold. | Override-ok after verification | override-ok | 2026-12-09: verified via cargo metadata, tauri 2.13.0 = "Apache-2.0 OR MIT"; user approved conditional |
+| F-05 | 26 native build-tool binaries (rolldown, lightningcss, tauri-cli, napi-windows-process-start-time) | see table above | Hardening flags (no stack canary/FORTIFY, no SDL/CFG) | Upstream compiler-flag issue. Build-time only, run locally on dev/CI machines on trusted input; not in shipped app. Most are for non-target platforms. | Accept; recheck on bump | pending | |
+| F-06 | lightningcss-freebsd-x64 | 1.33.0 | Debug symbols with source paths | No risk; FreeBSD not a target, never installed. | Accept | pending | |
+| F-07 | @tauri-apps/cli-linux-* | 2.13.0 | Weak-copyleft static component + distribution-restricting license; license unknown | CLI is a dev tool, not redistributed with our app → no obligation on our MIT release. Component unidentified (site does not name it). Verify at scaffold via Tauri CLI third-party license list. | Accept for dev use; verify component | pending | |
+| F-08 | lightningcss* | 1.33.0 | MPL-2.0 | Build tool, not distributed; output CSS not covered by MPL. | Accept | pending | |
+| F-09 | cssparser 0.38.0, cssparser-macros 0.7.1, selectors 0.41.0, dtoa-short 0.3.5, option-ext 0.2.0 (crates, via tauri/wry) | | MPL-2.0 (file-level weak copyleft), compiled into shipped binary | Compatible with MIT app if MPL files unmodified; obligation: third-party notice + pointer to MPL source (crates.io). | Accept; add THIRD-PARTY-NOTICES at bundle time | pending | |
 | F-04 | webdriverio | 10.2.0 | 3 removal incidents (unpublishes, old versions) | Common for big projects; not a risk for current version. Needed only for real-app e2e via tauri-driver (Linux/Windows; no macOS WebDriver). | Adopted for smoke e2e Linux/Windows only | info | 2026-12-09 |
+
+## Transitive npm dependencies — scaffold lockfile 2026-12-09
+
+Scope: package-lock.json of scaffold (8 direct + 91 transitive; 40 are platform-specific optional binaries, npm installs only the one matching the host). Direct dep change: typescript 7.0.2 → 6.0.3 (svelte-check peer range ^5||^6); 6.0.3 pass, same removal-incident note, hunting TH16129/TH17119/TH16126.
+
+Result: 64 pass, 27 warning, 0 fail. All 91: 0 vulnerabilities, no malware, no tampering.
+All are build/dev-time tools; none ship inside the app bundle. Runtime npm in app: only @tauri-apps/api (0 deps).
+
+Warnings grouped:
+
+| Group | Packages | Finding | Ref |
+|---|---|---|---|
+| Hardening (native binaries) | @rolldown/binding-* (android-arm-eabi, android-arm64, linux-arm-gnueabihf, linux-arm64-musl, linux-x64-gnu, linux-x64-musl, openharmony-arm64, win32-arm64-msvc, win32-x64-msvc); lightningcss-* (android-arm64, linux-arm-gnueabihf, linux-arm64-musl, linux-x64-gnu, linux-x64-musl, win32-arm64-msvc, win32-x64-msvc); @tauri-apps/cli-* (linux-arm-gnueabihf, linux-arm64-gnu, linux-arm64-musl, linux-x64-gnu, linux-x64-musl, win32-arm64-msvc, win32-ia32-msvc, win32-x64-msvc); napi-windows-process-start-time@0.1.0 | Missing stack canary / FORTIFY (SQ18105-09), Windows SDL/CFG (SQ14122-14140) | F-05 |
+| Secrets | lightningcss-freebsd-x64@1.33.0 | Debug symbols with source paths (SQ34204) | F-06 |
+| Licenses | @tauri-apps/cli-linux-{x64-gnu, x64-musl, arm-gnueabihf, riscv64-gnu}@2.13.0 | Statically linked weak-copyleft component (SQ12103), distribution-restricting license (SQ12405); license "unknown" on all cli-* | F-07 |
+
+Informational (pass, noted):
+- lightningcss* MPL-2.0 (weak copyleft) — build tool, not distributed → F-08.
+- @tauri-apps/cli-* TH16120 (can elevate privileges), TH16131 (reads CI config), TH16126, TH16118, TH15103 — expected for bundler/installer builder.
+- @sveltejs/acorn-typescript@1.0.13: "remotely hosted source dependencies" (TH30109, TH30111).
+- fdir@6.5.0: anonymous-email author (TH15405).
+- fsevents@2.3.3: historic compromised versions (1.2.10, 6 years ago); current clean; macOS only.
+- Removal incidents on old versions: acorn, chokidar, magic-string, obug, postcss, fsevents, lightningcss-android-arm64.
+- tinyexec@1.5.1, vite, wasm-graphviz: "still in review" (new versions).
 
 ## Coverage gaps
 
 | Ecosystem / package | Gap | Fallback used |
 |---|---|---|
-| crates.io (tauri, git2, typst, …) | not covered by secure.software | `cargo audit` + `cargo deny` at scaffold |
+| crates.io (405 crates in scaffold Cargo.lock) | not covered by secure.software | license scan via `cargo metadata` done 2026-12-09 (all permissive or OR-choice; MPL-2.0 → F-09); vulnerability/advisory scan needs `cargo audit`/`cargo deny` — not installed |
 | diagrams.net offline bundle | not an npm package | GitHub release, SHA-256 pinned, license check manual; scan with secure.software not possible |
-| Transitive npm deps | pre-check covered direct deps only | full lockfile check at scaffold (step 2) |
+| Transitive npm deps | covered 2026-12-09 for scaffold lockfile | — |
 
 ## Check log
 
 | Date | Trigger | Method | Scope | Result |
 |---|---|---|---|---|
 | 2026-12-09 | pre-check before scaffold | web lookup secure.software | 23 direct npm packages | 21 pass, 2 warning (F-01, F-02), 1 license unknown (F-03) |
+| 2026-12-09 | scaffold lockfile | web lookup secure.software | 91 transitive + typescript 6.0.3 | 64 pass, 27 warning (F-05..F-08), 0 fail, 0 vuln/malware/tampering |
+| 2026-12-09 | scaffold Cargo.lock | cargo metadata license scan | 405 crates | all permissive/OR-choice; 5 MPL-2.0 (F-09); no GPL/AGPL; advisories NOT yet checked |

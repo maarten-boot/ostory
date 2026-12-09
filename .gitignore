@@ -5,3 +5,5 @@ node_modules/
 dist/
 build/
 .claude/settings.local.json
+src-tauri/target/
+src-tauri/gen/
