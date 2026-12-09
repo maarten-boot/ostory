@@ -22,6 +22,33 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | T-CI-03 | S-CI-04 | Every unpinned/non-latest action has reason comment + Spec §3.1 entry | manual | planned |
 | T-CI-04 | S-CI-05 | `.github/dependabot.yml` contains `github-actions` ecosystem | auto | planned |
 
+## Functional
+
+| ID | Spec | Description | Type | Status |
+|----|------|-------------|------|--------|
+| T-FUN-01 | S-FUN-02/03 | Five tabs present; each has tree left + content pane center; selecting tree node loads item | auto (e2e) | planned |
+| T-FUN-02 | S-FUN-03 | Story tree supports nested chapters/sections, reorder | auto (e2e) | planned |
+| T-FUN-03 | S-FUN-04 | Markdown item renders; plain text item shown verbatim | auto | planned |
+| T-FUN-04 | S-FUN-05 | Mermaid, Graphviz, draw.io sources render to SVG; SVG/PNG display | auto | planned |
+| T-FUN-05 | S-FUN-05/16 | Diagram items saved as source text, no rendered binary in project | auto | planned |
+| T-FUN-06 | S-FUN-06 | Sheet formula recalculates on cell change | auto | planned |
+| T-FUN-07 | S-FUN-07 | Code item highlighted per language (py, c, cpp, go, rs) | auto | planned |
+| T-FUN-08 | S-FUN-08 | Story paragraph embeds item by (type, path); own-text paragraph works | auto | planned |
+| T-FUN-09 | S-FUN-09 | Edit source item → all stories embedding it show change | auto | planned |
+| T-FUN-10 | S-FUN-10 | Embed `ost:begin/end` marker region; source edits outside region keep embed correct | auto | planned |
+| T-FUN-11 | S-FUN-10 | Missing/renamed marker → broken-embed warning, no crash | auto | planned |
+| T-FUN-12 | S-FUN-10 | Sheet named range embed | auto | planned |
+| T-FUN-13 | S-FUN-11 | Sheet value change updates story view live (no save needed) | auto (e2e) | planned |
+| T-FUN-14 | S-FUN-12 | View button runs Python graph code, output shown | auto | planned |
+| T-FUN-15 | S-FUN-13 | Display option code/output/both respected in view and PDF | auto | planned |
+| T-FUN-16 | S-FUN-20 | Execution killed after timeout; network access blocked by default | auto | planned |
+| T-FUN-17 | S-FUN-21 | PDF export uses cached output without rerun; stale cache flagged | auto | planned |
+| T-FUN-18 | S-FUN-14 | Story exports to PDF containing text, pictures, sheet values, code | auto | planned |
+| T-FUN-19 | S-FUN-15 | Tangle exports Code tab files; exported tree compiles (sample C/Go/Rust/Python) | auto | planned |
+| T-FUN-20 | S-FUN-17/22 | Save creates commit (batched per interval); manual snapshot with message | auto | planned |
+| T-FUN-21 | S-FUN-23 | Rollback single item; rollback whole project | auto | planned |
+| T-FUN-22 | S-FUN-18 | Push/pull project to git remote | manual | planned |
+
 ## Process
 
 | ID | Spec | Description | Type | Status |

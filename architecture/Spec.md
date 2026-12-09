@@ -66,28 +66,30 @@ Ost-ory: desktop app that combines plain/markdown text, pictures, small spreadsh
 
 - **S-FUN-08** Story paragraphs either hold own text or embed an item from another type, addressed by (type, path).
 - **S-FUN-09** Embeds are live links: editing the source item updates every story that uses it.
-- **S-FUN-10** Embeds may address part of an item (e.g. code fragment, cell range). Addressing scheme: TBD (see open Q-02).
+- **S-FUN-10** Embeds may address part of an item via named markers: in code `# ost:begin <name>` … `# ost:end` (comment syntax per language); in sheets named ranges. No line/cell-number addressing.
 - **S-FUN-11** Sheet values used in a story update live while the user edits the sheet (what-if).
 
 ### 4.4 Code execution (optional feature)
 
 - **S-FUN-12** Code that draws a graph can be embedded with a "view" button that runs it and shows the output.
 - **S-FUN-13** Per embed display option: code, output, or both. Final render (PDF) follows that option.
+- **S-FUN-19** Python first; other languages later.
+- **S-FUN-20** Execution in separate process, timeout, no network by default.
+- **S-FUN-21** Output cached in the project; PDF export uses cache, no rerun needed. Stale cache (source changed) flagged.
 
 ### 4.5 Output
 
 - **S-FUN-14** Weave: export story to PDF for sharing/printing.
-- **S-FUN-15** Tangle: extract code from the project into compilable source files. Scope TBD (see open Q-01).
+- **S-FUN-15** Tangle: Code tab is source of truth; tangle exports its files into a compilable source tree. Story only references code. (noweb-style chunks in story: possible later.)
 
 ### 4.6 Storage and versioning
 
 - **S-FUN-16** Project = folder of plain-text source files plus manifest; all diagram/sheet content in text form (git friendly).
-- **S-FUN-17** Built-in version control (git, like Zim's version-control plugin): history, diff, rollback from inside the app. Commit policy TBD (see open Q-03).
+- **S-FUN-17** Built-in version control (git, like Zim's version-control plugin): history, diff, rollback from inside the app.
+- **S-FUN-22** Auto-commit on save, batched every N minutes (configurable); manual snapshot with message.
+- **S-FUN-23** Rollback per item or whole project.
 - **S-FUN-18** Group collaboration v1 via git remotes; live multi-user server later.
 
 ### 4.7 Open questions
 
-- **Q-01** Tangle: is the Code tab the source of truth (tangle = export files), or can the story define named code chunks assembled into files (noweb style `<<chunk>>`)?
-- **Q-02** Partial addressing: named anchors/markers in source (robust when editing) or line/cell ranges (fragile)?
-- **Q-03** Versioning: auto-commit (on save / on interval) and/or explicit snapshots with message?
-- **Q-04** Code execution: which languages first? Sandboxing? Cache output in the project so PDF export does not need rerun?
+None. Q-01..Q-04 resolved 2026-12-09 → S-FUN-15, S-FUN-10, S-FUN-22/23, S-FUN-19..21.

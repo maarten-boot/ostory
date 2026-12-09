@@ -7,3 +7,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 ### Added
 - Project skeleton, architecture docs (Spec, Plan, TestCases, Changes, Conversation log).
 - Process, UI contrast and CI pinning requirements.
+- Functional spec draft (S-FUN-01..23) and test cases (T-FUN-01..22).

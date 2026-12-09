@@ -14,3 +14,5 @@
    **Claude**: proposed corrections, open questions, distribution recommendation (local-first web-tech core, desktop shell first, git-based collaboration, server later). Awaiting confirmation.
 7. **User**: fixes yes. Tangle yes; live links; story tree yes; diagrams stored as source; add built-in git versioning/rollback like Zim; partial embeds yes; sheet live what-if updates; code running possibly, with view button for graph output and per-embed option code/output/both; Tauri desktop first.
    **Claude**: wrote Spec §4 (S-FUN-01..18), open questions Q-01..Q-04, updated Plan. Fixed typo "sgow" → "show".
+8. **User**: "all yes" on Q-01..Q-04.
+   **Claude**: Spec updated (S-FUN-10, 15, 19..23), open questions closed, T-FUN-01..22 added to TestCases.md, Plan updated.

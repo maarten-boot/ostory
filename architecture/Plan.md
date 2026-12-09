@@ -9,7 +9,8 @@
 ## Next
 
 - [x] User describes scenario → functional spec draft (S-FUN-01..18).
-- [ ] Resolve open questions Q-01..Q-04 in Spec §4.7.
+- [x] Resolve open questions Q-01..Q-04 in Spec §4.7.
+- [x] Functional test cases T-FUN-01..22.
 - [x] Platform: Tauri desktop first (S-FUN-01).
 - [ ] Choose frontend framework, libraries (Mermaid, Graphviz WASM, draw.io embed, editor, grid, PDF engine), test framework.
 - [ ] Project file format + manifest.
