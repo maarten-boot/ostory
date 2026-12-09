@@ -65,3 +65,11 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 |----|------|-------------|------|--------|
 | T-PROC-01 | S-PROC-07.6 | Crosscheck filename matches `Crosscheck-YYYY-MM-DD-nn.md`, nn sequential per day | manual | planned |
 | T-PROC-02 | S-PROC-08 | Release tag preceded by crosscheck file same/earlier day | manual | planned |
+
+## Hardening
+
+| ID | Spec | Description | Type | Status |
+|----|------|-------------|------|--------|
+| T-HARD-01 | S-FUN-26 | Mermaid initialized with `securityLevel: 'strict'` | auto | planned |
+| T-HARD-02 | S-FUN-26 | CSP in tauri.conf.json forbids inline script / remote origins | auto | planned |
+| T-HARD-03 | S-FUN-26 | Hostile mermaid sample (script/onerror payloads) renders without script execution or IPC call | auto | planned |

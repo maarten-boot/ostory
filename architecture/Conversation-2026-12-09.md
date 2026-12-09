@@ -23,3 +23,5 @@
     **Claude**: Spec §3a S-SEC-01..07, S-FUN-24/25, tech stack table §4.1a; DependencyReview.md; T-SEC-01..05; Plan, Changes updated. Q3 "all yes" read as: all three methods, used as available.
 11. **User**: pre-check first, then scaffold; use web lookup.
     **Claude**: checked 23 direct npm packages on secure.software. crates.io not covered (fallback cargo audit/deny). Findings F-01 (mermaid DOMPurify medium CVEs), F-02 (@hpcc-js/wasm URL credentials → propose @hpcc-js/wasm-graphviz), F-03 (Tauri license unknown), F-04 (webdriverio removal incidents, info). Results in DependencyReview.md; awaiting decisions.
+12. **User**: "all yes" on F-01..F-03 and e2e choice.
+    **Claude**: F-01 override-ok + S-FUN-26 hardening, F-02 rejected (→ wasm-graphviz), F-03 pending LICENSE check, e2e Playwright + WebdriverIO smoke. T-HARD-01..03 added. Starting scaffold.

@@ -64,6 +64,7 @@ Ost-ory: desktop app that combines plain/markdown text, pictures, small spreadsh
 - **S-FUN-01** Desktop first, Tauri shell, web-tech UI. Core kept separable so a web/server version can reuse it later.
 - **S-FUN-24** Targets: Linux, Windows, macOS.
 - **S-FUN-25** App license MIT; all dependencies MIT-compatible (no GPL/AGPL).
+- **S-FUN-26** Untrusted-content hardening (F-01): mermaid `securityLevel: 'strict'`; strict CSP; minimal Tauri capabilities; diagram rendering in sandboxed iframe without IPC access.
 
 ### 4.1a Tech stack
 
@@ -73,12 +74,12 @@ Ost-ory: desktop app that combines plain/markdown text, pictures, small spreadsh
 | Frontend | Svelte 5 + TypeScript |
 | Editor | CodeMirror 6 |
 | Markdown | markdown-it |
-| Diagrams | mermaid.js, @hpcc-js/wasm-graphviz (proposed, F-02), diagrams.net embed (offline bundle) |
+| Diagrams | mermaid.js, @hpcc-js/wasm-graphviz, diagrams.net embed (offline bundle) |
 | Sheet | formula.js + own evaluator/grid |
 | Python execution | system `python3` subprocess from Rust |
 | Version control | git2 (libgit2) |
 | PDF | Typst (embedded Rust library) |
-| Tests | Vitest, cargo test, e2e (Playwright or WebdriverIO, TBD) |
+| Tests | Vitest, cargo test, Playwright (UI e2e, mocked IPC, all OS), WebdriverIO + tauri-driver (smoke e2e, Linux/Windows) |
 
 All entries subject to S-SEC check before adoption.
 

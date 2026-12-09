@@ -24,8 +24,8 @@ Status values: `clean`, `info` (non-blocking notes only), `pending`, `override-o
 | @codemirror/lang-rust | 6.0.2 | pass | MIT | TH30106 | info |
 | @codemirror/lang-go | 6.0.1 | pass | MIT | — | clean |
 | markdown-it | 15.0.3 | pass | MIT | — | clean |
-| mermaid | 12.4.1 | **warning** | MIT | 2 medium CVEs in bundled DOMPurify | pending (F-01) |
-| @hpcc-js/wasm | 2.38.1 | **warning** | Apache-2.0 | 4 plaintext URL credentials (SQ34302) | pending (F-02) |
+| mermaid | 12.4.1 | **warning** | MIT | 2 medium CVEs in bundled DOMPurify | override-ok (F-01) |
+| @hpcc-js/wasm | 2.38.1 | **warning** | Apache-2.0 | 4 plaintext URL credentials (SQ34302) | rejected (F-02) |
 | @hpcc-js/wasm-graphviz | 1.32.1 | pass | Apache-2.0 | 0 deps; published 1 day ago, "still in review" | info (recheck at scaffold) |
 | @formulajs/formulajs | 4.6.1 | pass | MIT | TH30106 | info |
 | vitest | 5.1.2 | pass | MIT | TH16129, TH17119, TH17115 | info |
@@ -39,9 +39,9 @@ Hunting issues (TH…) = informational heuristics, non-blocking.
 | ID | Package | Version | Finding | Assessment | Proposed action | Status | Date / reason (override) |
 |---|---|---|---|---|---|---|---|
 | F-01 | mermaid | 12.4.1 | CVE-2025-15599, CVE-2026-65901 (DOMPurify XSS, CVSS 5.1, medium, no fix yet) | Real issue. Shared projects (git) may contain hostile diagrams → XSS in Tauri webview, which can reach the IPC. Medium = non-blocking by S-SEC-02. | Accept with mitigations: mermaid `securityLevel: 'strict'`, strict CSP, minimal Tauri capabilities, render in sandboxed iframe; bump when DOMPurify fix lands | pending | |
-| F-02 | @hpcc-js/wasm | 2.38.1 | 4 URLs with basic-auth credentials | Probably placeholder/test strings, not verified. | Do not use; use @hpcc-js/wasm-graphviz (clean, 0 deps, only Graphviz needed) | pending | |
-| F-03 | @tauri-apps/api, @tauri-apps/cli | 2.13.0 | License shown "unknown" | Upstream is "Apache-2.0 OR MIT" (dual); likely metadata parse issue. Verify LICENSE files in package at scaffold. | Override-ok after verification | pending | |
-| F-04 | webdriverio | 10.2.0 | 3 removal incidents (unpublishes, old versions) | Common for big projects; not a risk for current version. Needed only for real-app e2e via tauri-driver (Linux/Windows; no macOS WebDriver). | Decide e2e tool (see Plan) | info | |
+| F-02 | @hpcc-js/wasm | 2.38.1 | 4 URLs with basic-auth credentials | Probably placeholder/test strings, not verified. | Do not use; use @hpcc-js/wasm-graphviz (clean, 0 deps, only Graphviz needed) | rejected | 2026-12-09, user: replaced by @hpcc-js/wasm-graphviz |
+| F-03 | @tauri-apps/api, @tauri-apps/cli | 2.13.0 | License shown "unknown" | Upstream is "Apache-2.0 OR MIT" (dual); likely metadata parse issue. Verify LICENSE files in package at scaffold. | Override-ok after verification | pending (user approved conditional on LICENSE check) | 2026-12-09 |
+| F-04 | webdriverio | 10.2.0 | 3 removal incidents (unpublishes, old versions) | Common for big projects; not a risk for current version. Needed only for real-app e2e via tauri-driver (Linux/Windows; no macOS WebDriver). | Adopted for smoke e2e Linux/Windows only | info | 2026-12-09 |
 
 ## Coverage gaps
 
