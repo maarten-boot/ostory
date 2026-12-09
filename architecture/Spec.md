@@ -47,4 +47,47 @@ None yet.
 
 ## 4. Functional
 
-TBD — awaiting scenario.
+Ost-ory: desktop app that combines plain/markdown text, pictures, small spreadsheets and code into a story, embedded per paragraph, in the spirit of CWEB literate programming.
+
+### 4.1 Platform
+
+- **S-FUN-01** Desktop first, Tauri shell, web-tech UI. Core kept separable so a web/server version can reuse it later.
+
+### 4.2 Content types and workspace
+
+- **S-FUN-02** Five types, one notebook tab each: Text, Picture, Sheet, Code, Story.
+- **S-FUN-03** Each tab: tree widget left (hierarchy of items for that type), content pane center (editor/viewer of the selected tree path). Story tree = chapters/sections.
+- **S-FUN-04** Text: plain text and markdown.
+- **S-FUN-05** Picture: Mermaid, Graphviz, draw.io, SVG, PNG. Diagram types stored as source, rendered on demand.
+- **S-FUN-06** Sheet: small spreadsheet for configuration and what-if, live formula evaluation.
+- **S-FUN-07** Code: Python, C/C++, Go, Rust, others (syntax highlighting per language).
+
+### 4.3 Story and embedding
+
+- **S-FUN-08** Story paragraphs either hold own text or embed an item from another type, addressed by (type, path).
+- **S-FUN-09** Embeds are live links: editing the source item updates every story that uses it.
+- **S-FUN-10** Embeds may address part of an item (e.g. code fragment, cell range). Addressing scheme: TBD (see open Q-02).
+- **S-FUN-11** Sheet values used in a story update live while the user edits the sheet (what-if).
+
+### 4.4 Code execution (optional feature)
+
+- **S-FUN-12** Code that draws a graph can be embedded with a "view" button that runs it and shows the output.
+- **S-FUN-13** Per embed display option: code, output, or both. Final render (PDF) follows that option.
+
+### 4.5 Output
+
+- **S-FUN-14** Weave: export story to PDF for sharing/printing.
+- **S-FUN-15** Tangle: extract code from the project into compilable source files. Scope TBD (see open Q-01).
+
+### 4.6 Storage and versioning
+
+- **S-FUN-16** Project = folder of plain-text source files plus manifest; all diagram/sheet content in text form (git friendly).
+- **S-FUN-17** Built-in version control (git, like Zim's version-control plugin): history, diff, rollback from inside the app. Commit policy TBD (see open Q-03).
+- **S-FUN-18** Group collaboration v1 via git remotes; live multi-user server later.
+
+### 4.7 Open questions
+
+- **Q-01** Tangle: is the Code tab the source of truth (tangle = export files), or can the story define named code chunks assembled into files (noweb style `<<chunk>>`)?
+- **Q-02** Partial addressing: named anchors/markers in source (robust when editing) or line/cell ranges (fragile)?
+- **Q-03** Versioning: auto-commit (on save / on interval) and/or explicit snapshots with message?
+- **Q-04** Code execution: which languages first? Sandboxing? Cache output in the project so PDF export does not need rerun?

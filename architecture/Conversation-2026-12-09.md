@@ -10,3 +10,7 @@
    **Claude**: fixed typo Planmd; proposed TestCases.md name, examples need OK, release gate, numbering.
 5. **User**: "all yes".
    **Claude**: git init (`main` + branch `architecture`), created Spec.md, Plan.md, TestCases.md, Changes.md, this log. Dependabot chosen (first option).
+6. **User**: new idea — app combining text (plain/markdown), pictures (mermaid, graphviz, draw.io, svg, png), small spreadsheet (config/what-if), code (python, c/c++, go, rust, …) into a story, embedded per paragraph, CWEB-like. Notebook tab per type (code, text, pic, sheet, story), each with tree (left) + content pane (center). Story mixes parts (type, path) or text referencing them. Export PDF. Web app vs installable undecided.
+   **Claude**: proposed corrections, open questions, distribution recommendation (local-first web-tech core, desktop shell first, git-based collaboration, server later). Awaiting confirmation.
+7. **User**: fixes yes. Tangle yes; live links; story tree yes; diagrams stored as source; add built-in git versioning/rollback like Zim; partial embeds yes; sheet live what-if updates; code running possibly, with view button for graph output and per-embed option code/output/both; Tauri desktop first.
+   **Claude**: wrote Spec §4 (S-FUN-01..18), open questions Q-01..Q-04, updated Plan. Fixed typo "sgow" → "show".

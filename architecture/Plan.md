@@ -8,8 +8,11 @@
 
 ## Next
 
-- [ ] User describes scenario → functional spec (S-FUN-*).
-- [ ] Choose tech stack, test framework.
+- [x] User describes scenario → functional spec draft (S-FUN-01..18).
+- [ ] Resolve open questions Q-01..Q-04 in Spec §4.7.
+- [x] Platform: Tauri desktop first (S-FUN-01).
+- [ ] Choose frontend framework, libraries (Mermaid, Graphviz WASM, draw.io embed, editor, grid, PDF engine), test framework.
+- [ ] Project file format + manifest.
 - [ ] Architecture outline (components, data flow).
 - [ ] If CI added: workflows with SHA-pinned actions (S-CI-01..04) + Dependabot (S-CI-05).
 - [ ] If UI added: theme/contrast module + config file (S-UI-01..05).
