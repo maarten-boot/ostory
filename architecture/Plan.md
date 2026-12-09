@@ -18,7 +18,9 @@
 - [x] Scaffold Tauri 2 + Svelte 5 on branch `scaffold`.
 - [x] S-SEC check scaffold lockfiles: npm transitive done; crates licenses done; crates advisories done (cargo audit/deny).
 - [x] npm ci, cargo build, tests: vitest 6/6 pass, svelte-check 0/0, cargo test 0 tests ok.
-- [ ] Configurable top-level tab order (S-UI-06, details pending).
+- [x] Configurable top-level tab order + hiding (S-UI-06..10), per-user settings.json.
+- [ ] Per-project tab override (S-UI-07) once project format exists.
+- [ ] Contrast preset selector in UI + `theme` in settings.json (S-UI-03/04).
 - [ ] CI workflow (Linux/Windows/macOS) with SHA-pinned actions, Dependabot, cargo audit/deny.
 - [ ] Merge `architecture` + `scaffold` → `main` (on request).
 - [ ] Project file format + manifest.

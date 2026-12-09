@@ -32,6 +32,22 @@ IDs: `S-PROC-nn` process, `S-UI-nn` user interface, `S-CI-nn` CI/CD, `S-FUN-nn` 
 - **S-UI-03** User can raise contrast interactively (in-app control) and via config file.
 - **S-UI-04** Presets: AA (4.5:1), AAA (7:1), Max (21:1, pure black/white), plus custom minimum ratio.
 - **S-UI-05** Contrast never below 4.5:1; custom values < 4.5 rejected/clamped.
+- **S-UI-06** User can reorder top-level tabs: drag and drop, keyboard (Alt+Left/Right on focused tab), and config file (`tabs.order`).
+- **S-UI-07** Tab settings stored per user in `settings.json` in the OS app-config dir (JSON, hand-editable). Per-project override in project manifest: planned, once project format exists.
+- **S-UI-08** Tabs can be hidden (`tabs.hidden`, "Tabs…" panel); Story tab can never be hidden.
+- **S-UI-09** Default order: Story, Text, Picture, Sheet, Code.
+- **S-UI-10** Invalid config: unknown/duplicate names ignored, missing tabs appended, invalid file ignored; warnings shown to user. Reset to default available.
+
+Example `settings.json`:
+
+```json
+{
+  "tabs": {
+    "order": ["Story", "Code", "Text", "Picture", "Sheet"],
+    "hidden": ["Sheet"]
+  }
+}
+```
 
 ## 3. CI/CD
 
