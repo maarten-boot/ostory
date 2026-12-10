@@ -16,6 +16,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - Contrast selector in tab bar: AA, AAA, Max, Custom minimum ratio; saved in settings.json (`theme`).
 - npm licence check (`npm run licenses`), cargo fmt/clippy in CI; Spec examples tested from Spec.md.
 - Projects: New/Open/Close, recent list, reopen last project; `ostory.toml` manifest; tree per tab with `_order`; per-project tab order; path confinement for all project file access.
+- Text editor (CodeMirror 6) for all text items: autosave, Ctrl+S, conflict detection with reload/overwrite, markdown preview, New item, tree Refresh.
 - Node ≥ 22.12 required (`engines`, `engine-strict`, `.nvmrc`).
 
 ### Fixed

@@ -80,6 +80,19 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | T-PRJ-09 | S-FUN-34 | Recent list: most recent first, no duplicates, max 8, junk dropped | auto | passing (src/lib/project.test.ts) |
 | T-PRJ-10 | S-FUN-33 | Visible tree rows follow expansion; parent navigation stops at tab folder | auto | passing (src/lib/project.test.ts) |
 
+## Text items and editor
+
+| ID | Spec | Description | Type | Status |
+|----|------|-------------|------|--------|
+| T-TXT-01 | S-FUN-40 | Markdown renders headings, emphasis, code | auto | passing (src/lib/markdown.test.ts) |
+| T-TXT-02 | S-FUN-40, S-FUN-26 | Raw HTML/script escaped; javascript:/vbscript:/file: links dropped | auto | passing |
+| T-TXT-03 | S-FUN-35 | `@embed` parse: valid forms; bad paths/options rejected | auto | passing |
+| T-TXT-04 | S-FUN-35/40 | `@embed` rendered as escaped placeholder; invalid → warning block | auto | passing |
+| T-TXT-05 | S-FUN-38 | New item name: `.md` added, extension kept, bad names rejected | auto | passing (src/lib/project.test.ts) |
+| T-TXT-06 | S-FUN-38 | Read/write: CRLF→LF, create must not exist, rev conflict leaves file untouched, reserved/outside paths and non-UTF-8 rejected | auto (Rust) | passing (text_read_write_conflict, text_rejects_bad_targets) |
+| T-TXT-07 | S-FUN-38/39/40 | In app: open, edit, autosave, Ctrl+S, preview toggle; edit file outside → Conflict + Reload/Overwrite; New item; Refresh | manual | planned |
+| T-TXT-08 | S-FUN-39, S-FUN-26 | Production build (`npx tauri build --debug --no-bundle`): editor styled (CSP ok), selection readable in AA and Max | manual | planned |
+
 ## Dependency security
 
 | ID | Spec | Description | Type | Status |

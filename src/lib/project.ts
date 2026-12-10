@@ -61,3 +61,22 @@ export function parentPath(path: string): string | null {
   const p = i > 0 ? path.slice(0, i) : null;
   return p && p.includes("/") ? p : null; // kind folder itself (e.g. "story") is not a row
 }
+
+// ---- text items (S-FUN-38) ----
+export interface TextItem { path: string; content: string; rev: string }
+
+export async function readText(path: string): Promise<TextItem> {
+  needTauri(); return invoke<TextItem>("project_read_text", { path });
+}
+/** rev = null creates a new file (must not exist). Returns the new rev. */
+export async function writeText(path: string, content: string, rev: string | null): Promise<string> {
+  needTauri(); return invoke<string>("project_write_text", { path, content, rev });
+}
+
+/** Path for a new item typed by the user, inside `folder` (tab folder or a sub-folder). `.md` added if no extension. */
+export function newItemPath(folder: string, typed: string): string | { error: string } {
+  const name = typed.trim();
+  if (!name) return { error: "name is empty" };
+  if (/[\\/:\0]/.test(name) || name.startsWith(".") || name === "_order") return { error: `invalid name: ${name}` };
+  return `${folder}/${/\.[^.]+$/.test(name) ? name : `${name}.md`}`;
+}

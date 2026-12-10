@@ -11,7 +11,9 @@ const ALLOW = new Set([
   "MPL-2.0", // F-08 (lightningcss, build only), F-09 (crates)
 ]);
 // Per-package overrides decided in DependencyReview.md: name -> reason.
-const OVERRIDES = {};
+const OVERRIDES = {
+  argparse: "F-12 (PSF-2.0, used only by markdown-it CLI, not bundled), override-ok 2026-12-10",
+};
 
 /** true if SPDX expression is satisfiable with allowed licences (OR: any side; AND: both sides). */
 export function allowed(expr) {

@@ -14,7 +14,7 @@
 - Contrast selector: presets + custom ratio + `settings.theme` (S-UI-03/04/12..14).
 - Manual UI tests on Linux: T-UI-03, T-UI-08 (UI), T-UI-13.
 - Crosscheck 2026-12-10-02 and its fixes (M-01..M-09, X-01..X-02, I-01..I-06).
-- Tests: vitest 50/50, cargo test 17/17, svelte-check clean, fmt/clippy clean, licence checks ok.
+- Tests: vitest 56/56, cargo test 19/19, svelte-check clean, fmt/clippy clean, licence checks ok.
 
 ## GitHub write actions needed (user, S-PROC-09)
 
@@ -30,8 +30,12 @@
 - [ ] Manual tests T-PRJ-06..08.
 - [x] S-FUN-36 clarified: Timeframe tab = project schedule (milestones, constraints, optional Gantt); S-FUN-37 event log later.
 - [ ] Native folder dialog (`tauri-plugin-dialog`; S-SEC check first).
-- [ ] Tree refresh (button or file watcher) — trees reload only on tab/project switch.
-- [ ] Editors per tab (Text/markdown first), then embeds (S-FUN-35).
+- [x] Text editor + markdown preview + autosave + conflict handling + New item/Refresh (S-FUN-38..40) — 2026-12-10.
+- [ ] Manual tests T-TXT-07/08.
+- [ ] File watcher for automatic tree refresh (optional).
+- [ ] Open links from preview in system browser (needs opener plugin → S-SEC).
+- [ ] Code-split CodeMirror (bundle 680 kB) — low priority for a desktop app.
+- [ ] Embeds rendering (S-FUN-35), then Picture/Sheet/Code viewers.
 - [ ] Architecture outline (components, data flow).
 
 ## Later / before first release

@@ -172,7 +172,9 @@ All entries subject to S-SEC check before adoption.
 - **S-FUN-14** Weave: export story to PDF for sharing/printing.
 - **S-FUN-15** Tangle: Code tab is source of truth; tangle exports its files into a compilable source tree. Story only references code. (noweb-style chunks in story: possible later.)
 
-- **S-FUN-38** Text items: open any UTF-8 file under a tab folder (≤ 5 MiB; binary/non-UTF-8 → message), edit, save. Save checks the file did not change on disk since it was opened (content fingerprint); on conflict nothing is written and the user is told. Reserved names (`_order`, dot-files) and paths outside tab folders refused. New item: name typed, file must not exist.
+- **S-FUN-38** Text items: open any UTF-8 file under a tab folder (≤ 5 MiB; binary/non-UTF-8 → message), edit, save. Save checks the file did not change on disk since it was opened (content fingerprint); on conflict nothing is written and the user is told. Reserved names (`_order`, dot-files) and paths outside tab folders refused. New item: name typed ("New item…" above the tree; `.md` added if no extension; created in the selected folder, else the tab folder), file must not exist. "Refresh" reloads the tree.
+- **S-FUN-39** Editor: CodeMirror 6 for every text item of every tab; markdown mode for `.md`, plain otherwise. Autosave 1.5 s after the last edit, before switching items and on Ctrl/Cmd+S (Zim-style, no unsaved buffers). Conflict (S-FUN-38) stops autosave and offers "Reload from disk" or "Overwrite with my version". Mounted in a shadow root so CodeMirror's runtime styles use constructable stylesheets, allowed by the production CSP without `'unsafe-inline'`. Colours only from theme variables; native text selection uses `--fg-selected`/`--bg-selected`.
+- **S-FUN-40** Markdown preview (`.md`, toggle, side by side): markdown-it with raw HTML disabled; `javascript:`/`vbscript:`/`file:` links dropped; clicking a link never navigates the app window (opening in the system browser: later). `@embed` lines (S-FUN-35) shown as placeholder blocks; invalid ones as warning blocks.
 
 ### 4.6 Storage and versioning
 

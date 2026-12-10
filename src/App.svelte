@@ -6,8 +6,9 @@
   import { onMount } from "svelte";
   import { ALL_TABS, UNHIDEABLE, moveTab, normalize, setHidden, shiftTab, visibleTabs, type TabConfig, type TabName, type RawTabConfig } from "./lib/tabs";
   import { saveSettings, settingsPath, type Settings } from "./lib/settings";
-  import { addRecent, recentList, closeProject, createProject, openProject, projectTree, saveProjectTabs, type ProjectInfo, type TreeNode } from "./lib/project";
+  import { addRecent, recentList, closeProject, createProject, newItemPath, openProject, projectTree, saveProjectTabs, writeText, type ProjectInfo, type TreeNode } from "./lib/project";
   import Tree from "./components/Tree.svelte";
+  import Editor from "./components/Editor.svelte";
   import { DEFAULT_THEME, MIN_RATIO_FLOOR, PRESET_NAMES, applyTheme, clampRatio, normalizeTheme, themeFor, type PresetName, type ThemeConfig } from "./lib/theme";
 
   // Settings are loaded once in main.ts (before mount, so the theme applies before first paint).
@@ -23,6 +24,9 @@
   let treeNodes: TreeNode[] = $state([]);
   let selected: string | null = $state(null);
   let recent: string[] = $state([]);
+  let newName = $state("");
+  let showNew = $state(false);
+  let treeTick = $state(0); // bump to reload the tree
   let warnings: string[] = $state([]);
   let active: TabName = $state("Story");
   let dragging: TabName | null = $state(null);
@@ -60,6 +64,7 @@
   // Tree of the active tab; reloads on project or tab change.
   $effect(() => {
     const kind = active, p = project;
+    void treeTick;
     treeNodes = [];
     if (!p) return;
     projectTree(kind).then((t) => { if (project === p && active === kind) { treeNodes = t.nodes; warn(...t.warnings); } })
@@ -82,6 +87,23 @@
     try {
       await useProject(showProject === "new" ? await createProject(projDir, projName) : await openProject(projDir));
     } catch (e) { warn(`${showProject === "new" ? "create" : "open"} project failed: ${e}`); }
+  }
+
+  const KIND_DIR: Record<TabName, string> = { Story: "story", Text: "text", Picture: "picture", Sheet: "sheet", Code: "code" };
+
+  /** New item in the selected item's folder, else in the tab folder (S-FUN-38). */
+  async function createItem() {
+    const sel = selected && selected.startsWith(KIND_DIR[active] + "/") ? selected : null;
+    const folder = sel ? (treeNodesFind(sel)?.dir ? sel : sel.slice(0, sel.lastIndexOf("/"))) : KIND_DIR[active];
+    const p = newItemPath(folder, newName);
+    if (typeof p !== "string") { warn(p.error); return; }
+    try {
+      await writeText(p, "", null);
+      newName = ""; showNew = false; selected = p; treeTick++;
+    } catch (e) { warn(`create item failed: ${e}`); }
+  }
+  function treeNodesFind(path: string, nodes: TreeNode[] = treeNodes): TreeNode | undefined {
+    for (const n of nodes) { if (n.path === path) return n; const c = treeNodesFind(path, n.children); if (c) return c; }
   }
 
   async function close() {
@@ -227,13 +249,23 @@
   <div class="body" role="tabpanel" tabindex="-1" aria-labelledby="tab-{active}">
     <aside class="tree" aria-label="{active} tree">
       {#if project}
+        <div class="treebar">
+          <button aria-expanded={showNew} onclick={() => (showNew = !showNew)}>New item…</button>
+          <button onclick={() => treeTick++} title="Reload tree from disk">Refresh</button>
+        </div>
+        {#if showNew}
+          <form class="newitem" onsubmit={(e) => { e.preventDefault(); createItem(); }}>
+            <label>Name <input type="text" size="14" bind:value={newName} required placeholder="notes.md" /></label>
+            <button type="submit">Create</button>
+          </form>
+        {/if}
         <Tree nodes={treeNodes} label="{active} items" {selected} onselect={(n) => (selected = n.path)} />
       {:else}
         <p class="muted">No project open.</p>
       {/if}
     </aside>
     <section class="content" aria-label="{active} content">
-      {#if selected}<p><code>{selected}</code></p><p class="muted">Editor for this item: not built yet.</p>
+      {#if selected && !treeNodesFind(selected)?.dir && selected.startsWith(KIND_DIR[active] + "/")}<Editor path={selected} />
       {:else}<p class="muted">Select an item in the {active} tree.</p>{/if}
     </section>
   </div>
@@ -264,6 +296,7 @@
   .warn { border-bottom: 1px solid var(--border); padding: 6px 8px; background: var(--bg); color: var(--fg); }
   .body { flex: 1; display: grid; grid-template-columns: 260px 1fr; min-height: 0; }
   .tree { border-right: 1px solid var(--border); background: var(--bg-panel); padding: 8px; overflow: auto; }
-  .content { padding: 12px; overflow: auto; }
+  .content { padding: 8px 12px; overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
+  .treebar, .newitem { display: flex; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
   .muted { color: var(--fg-muted); }
 </style>
