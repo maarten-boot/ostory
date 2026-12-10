@@ -11,6 +11,7 @@ IDs: `S-PROC-nn` process, `S-UI-nn` user interface, `S-CI-nn` CI/CD, `S-SEC-nn` 
 - **S-PROC-03** Test cases in `architecture/TestCases.md`, each traced to a Spec ID.
 - **S-PROC-04** Changes between releases in `architecture/Changes.md`, Keep-a-Changelog style.
 - **S-PROC-05** Docs live in the `architecture/` folder and travel with the code on feature branches; merged to `main` on user request. Branch `architecture` kept as alias, fast-forwarded with the docs.
+- **S-PROC-09** Claude has read-only access to github.com. Every write action (push, PR, release, tag push, settings, deleting artifacts) is done by the user: Claude lists it under "GitHub write actions needed" with exact commands, and records it in Plan.md until done.
 - **S-PROC-06** Input review: user sentences with errors/uncertainties get proposed corrections; Claude waits for confirmation.
 - **S-PROC-07** Crosscheck, triggered by "crosscheck" / "do a crosscheck":
   1. Inspect all code, match against Spec.md and Plan.md.

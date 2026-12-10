@@ -10,6 +10,10 @@
 - Crosscheck 2026-12-10-01 and its fixes (B-01..B-03, M-01..M-09, E-01..E-02).
 - Tests: vitest 19/19, cargo test 6/6, svelte-check clean.
 
+## GitHub write actions needed (user, S-PROC-09)
+
+- [ ] Push branches: `git push -u origin main scaffold architecture`
+
 ## Next
 
 - [x] Bundle identifier `io.github.maarten-boot.ostory`; GitHub remote maarten-boot/ostory.

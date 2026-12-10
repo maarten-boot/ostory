@@ -10,3 +10,4 @@
 4. **User**: created repo https://github.com/maarten-boot/ostory — does it match the identifier requirements?
    **Claude**: yes → `io.github.maarten-boot.ostory` (Tauri/macOS: hyphen ok, underscore not allowed). Flathub would want `io.github.maarten_boot.ostory` (hyphen → underscore) in its own Flatpak manifest only. Proposed: set identifier, add remote, push. Awaiting OK.
 5. **User**: "all yes". **Claude**: identifier set (S-FUN-28, T-HARD-04), CSP test (T-HARD-02) automated, remote origin added, pushed main/scaffold/architecture.
+6. **User**: Claude cannot push; tell user when GitHub write actions are needed. **Claude**: added S-PROC-09, Plan section "GitHub write actions needed".
