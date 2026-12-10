@@ -32,3 +32,4 @@
 20. **User**: next: contrast preset selector.
    **Claude**: theme.ts: `customTheme(r)` (lighten panel, darken greys/accent per hue until all pairs ≥ r), `normalizeTheme` (tolerant, warnings), `themeFor`. App.svelte: "Contrast" select (AA/AAA/Max/Custom…) + "Min ratio" field, live apply, saved as `settings.theme`. No Rust change (generic JSON). Spec S-UI-12/13, T-UI-03/04/16. vitest 44/44, svelte-check 0/0, build ok. Manual T-UI-03 pending.
 21. **User**: contrast selector works, settings persist. **Claude**: T-UI-03 pass (Linux). Not reported: invalid theme warning (step 4), dropdown popup contrast (step 5).
+22. **User**: crosscheck. **Claude**: Crosscheck-2026-12-10-02.md: all tests pass (vitest 44, cargo 6), audits clean, no new packages. No bugs; risks R-01..R-03; mismatches M-01..M-09; examples X-01/X-02; improvements I-01..I-06. Awaiting OK.
