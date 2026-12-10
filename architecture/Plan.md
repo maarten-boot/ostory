@@ -22,6 +22,7 @@
 - [x] Push CI commits (2026-12-10).
 - [x] Push crosscheck-02 fixes; CI green (run 48519385105).
 - [ ] Enable Dependabot version updates if not auto-enabled (Settings → Code security); check under Insights → Dependency graph → Dependabot.
+- [ ] Rerun macOS job of run 48572433757 (no runner, cancelled twice): `gh run rerun 48572433757 -R maarten-boot/ostory --failed`; if it hangs again → switch to macos-15.
 
 ## Next
 
@@ -31,7 +32,8 @@
 - [x] S-FUN-36 clarified: Timeframe tab = project schedule (milestones, constraints, optional Gantt); S-FUN-37 event log later.
 - [ ] Native folder dialog (`tauri-plugin-dialog`; S-SEC check first).
 - [x] Text editor + markdown preview + autosave + conflict handling + New item/Refresh (S-FUN-38..40) — 2026-12-10.
-- [ ] Manual tests T-TXT-07/08.
+- [x] T-TXT-07 pass (Linux dev).
+- [ ] T-TXT-08: production build, editor styled under CSP.
 - [ ] File watcher for automatic tree refresh (optional).
 - [ ] Open links from preview in system browser (needs opener plugin → S-SEC).
 - [ ] Code-split CodeMirror (bundle 680 kB) — low priority for a desktop app.
