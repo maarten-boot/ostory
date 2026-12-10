@@ -9,7 +9,7 @@
 - Scaffold Tauri 2 + Svelte 5 (branch `scaffold`): tab shell, theme presets AA/AAA/Max, configurable tab order/visibility, settings.json.
 - Crosscheck 2026-12-10-01 and its fixes (B-01..B-03, M-01..M-09, E-01..E-02).
 - Bundle identifier `io.github.maarten-boot.ostory`; GitHub repo maarten-boot/ostory (SHA-1), branches pushed.
-- CI workflow (3 OS) + Dependabot (S-CI-01..07); pin tests; fmt/clippy; npm licence check.
+- CI workflow (3 OS) + Dependabot (S-CI-01..07); pin tests; fmt/clippy; npm licence check. First green run 48519385105 (2026-12-10).
 - Node ≥ 22.12 guard (`engines`, `engine-strict`, `.nvmrc`).
 - Contrast selector: presets + custom ratio + `settings.theme` (S-UI-03/04/12..14).
 - Manual UI tests on Linux: T-UI-03, T-UI-08 (UI), T-UI-13.
@@ -20,12 +20,11 @@
 
 - [x] Push branches main/scaffold/architecture (2026-12-10; repo recreated as SHA-1, origin via SSH).
 - [x] Push CI commits (2026-12-10).
-- [ ] Push crosscheck-02 fixes: `git push origin scaffold architecture`
-- [ ] Check Actions tab: CI run green; enable Dependabot version updates if not auto-enabled (Settings → Code security).
+- [x] Push crosscheck-02 fixes; CI green (run 48519385105).
+- [ ] Enable Dependabot version updates if not auto-enabled (Settings → Code security); check under Insights → Dependency graph → Dependabot.
 
 ## Next
 
-- [ ] First CI run green (T-CI-05).
 - [ ] Manual UI rest: skip-hidden Alt+Arrow, hidden persists, broken settings.json quarantine, invalid theme warning, T-UI-17; Windows/macOS.
 - [ ] Project file format + manifest (S-FUN-16); then per-project tab override (S-UI-07).
 - [ ] Architecture outline (components, data flow).

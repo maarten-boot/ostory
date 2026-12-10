@@ -33,7 +33,7 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | T-CI-02 | S-CI-02 | Every pinned `uses:` has `# vX.Y.Z` comment — `src/ci.test.ts` | auto | pass |
 | T-CI-03 | S-CI-04 | Every unpinned/non-latest action has reason comment + Spec §3.1 entry (none: all pinned, latest 2026-12-10) | manual | pass |
 | T-CI-04 | S-CI-05 | `.github/dependabot.yml` contains `github-actions`, `npm`, `cargo` ecosystems — `src/ci.test.ts` | auto | pass |
-| T-CI-05 | S-CI-06 | CI run green on push: frontend, rust ×3 OS, rust-audit | manual | run 48447679027: all green except Windows (`icons/icon.ico` missing) → fixed, rerun pending |
+| T-CI-05 | S-CI-06 | CI run green on push: frontend, rust ×3 OS, rust-audit | auto (CI) | pass: run 48519385105 @ 58118f3, all 5 jobs green (earlier run 48447679027 failed on Windows: missing icon.ico) |
 | T-CI-06 | S-CI-07 | Workflow has `permissions: contents: read`, every checkout `persist-credentials: false`, only `actions/*` | manual | pass |
 | T-CI-08 | S-CI-06 | `cargo fmt --check` and `cargo clippy --all-targets -D warnings` clean | auto | passing locally; CI job `rust` (Linux) |
 | T-CI-07 | §4.1a | `npm ci` with Node < 22.12 fails with EBADENGINE | manual | planned |
