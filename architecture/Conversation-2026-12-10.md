@@ -12,3 +12,4 @@
 5. **User**: "all yes". **Claude**: identifier set (S-FUN-28, T-HARD-04), CSP test (T-HARD-02) automated, remote origin added, pushed main/scaffold/architecture.
 6. **User**: Claude cannot push; tell user when GitHub write actions are needed. **Claude**: added S-PROC-09, Plan section "GitHub write actions needed".
 7. **User**: project folder will move (needed for git push); write handover before move; fresh session at new path. "lockdown" → handover note confirmed. **Claude**: wrote Handover-2026-12-10.md, froze state, cleaned scratchpad (Rust target 4.7G, downloads, temp files). New path not given → placeholder in handover.
+8. **User**: new path /net/192.168.122.1/home/mboot/share-local/DEV/github.com/maarten-boot/ostory. **Claude**: handover updated.
