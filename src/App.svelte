@@ -2,15 +2,27 @@
   // S-FUN-02/03: one notebook tab per type, tree left, content pane center.
   // S-UI-06..10: user-configurable tab order (drag, keyboard, settings.json) and hiding.
   // S-UI-03/04: contrast preset selector (AA/AAA/Max/Custom ratio), stored as settings.theme.
+  // S-FUN-16/29..35: open/create project, per-tab trees, per-project tab override in ostory.toml (S-UI-07).
   import { onMount } from "svelte";
   import { ALL_TABS, UNHIDEABLE, moveTab, normalize, setHidden, shiftTab, visibleTabs, type TabConfig, type TabName, type RawTabConfig } from "./lib/tabs";
   import { saveSettings, settingsPath, type Settings } from "./lib/settings";
+  import { addRecent, recentList, closeProject, createProject, openProject, projectTree, saveProjectTabs, type ProjectInfo, type TreeNode } from "./lib/project";
+  import Tree from "./components/Tree.svelte";
   import { DEFAULT_THEME, MIN_RATIO_FLOOR, PRESET_NAMES, applyTheme, clampRatio, normalizeTheme, themeFor, type PresetName, type ThemeConfig } from "./lib/theme";
 
   // Settings are loaded once in main.ts (before mount, so the theme applies before first paint).
   let { initial }: { initial: { settings: Settings; error?: string } } = $props();
   let settings: Settings = {};
-  let cfg: TabConfig = $state(normalize(undefined).config);
+  let userCfg: TabConfig = $state(normalize(undefined).config);
+  let projTabs: TabConfig | null = $state(null); // per-project override (ostory.toml [tabs])
+  const cfg: TabConfig = $derived(projTabs ?? userCfg);
+  let project: ProjectInfo | null = $state(null);
+  let showProject: "open" | "new" | null = $state(null);
+  let projDir = $state("");
+  let projName = $state("");
+  let treeNodes: TreeNode[] = $state([]);
+  let selected: string | null = $state(null);
+  let recent: string[] = $state([]);
   let warnings: string[] = $state([]);
   let active: TabName = $state("Story");
   let dragging: TabName | null = $state(null);
@@ -27,13 +39,65 @@
     const r = initial;
     settings = r.settings;
     const n = normalize(settings.tabs as RawTabConfig | undefined);
-    cfg = n.config;
+    userCfg = n.config;
     const th = normalizeTheme(settings.theme);
     themeCfg = th.config;
     ratioInput = th.config.customRatio;
     warnings = [...(r.error ? [`settings file ignored: ${r.error}`] : []), ...n.warnings, ...th.warnings];
+    recent = recentList(settings.recentProjects);
     if (!visibleTabs(cfg).includes(active)) active = visibleTabs(cfg)[0];
+    if (typeof settings.lastProject === "string" && settings.lastProject) {
+      try { await useProject(await openProject(settings.lastProject)); }
+      catch (e) { warn(`could not reopen last project: ${e}`); }
+    }
   });
+
+  function warn(...ws: string[]) {
+    const add = ws.filter((w) => !warnings.includes(w));
+    if (add.length) warnings = [...warnings, ...add];
+  }
+
+  // Tree of the active tab; reloads on project or tab change.
+  $effect(() => {
+    const kind = active, p = project;
+    treeNodes = [];
+    if (!p) return;
+    projectTree(kind).then((t) => { if (project === p && active === kind) { treeNodes = t.nodes; warn(...t.warnings); } })
+      .catch((e) => warn(`${kind} tree: ${e}`));
+  });
+
+  async function useProject(info: ProjectInfo) {
+    project = info;
+    selected = null;
+    showProject = null;
+    const n = info.manifest.tabs == null ? null : normalize(info.manifest.tabs as RawTabConfig);
+    projTabs = n?.config ?? null;
+    warn(...info.warnings, ...(n?.warnings ?? []).map((w) => `ostory.toml: ${w}`));
+    if (!visibleTabs(cfg).includes(active)) active = visibleTabs(cfg)[0];
+    recent = addRecent(recent, info.root);
+    await persist({ recentProjects: recent, lastProject: info.root });
+  }
+
+  async function submitProject() {
+    try {
+      await useProject(showProject === "new" ? await createProject(projDir, projName) : await openProject(projDir));
+    } catch (e) { warn(`${showProject === "new" ? "create" : "open"} project failed: ${e}`); }
+  }
+
+  async function close() {
+    await closeProject();
+    project = null; projTabs = null; selected = null; treeNodes = [];
+    const { lastProject: _drop, ...rest } = settings;
+    settings = rest;
+    await persist({});
+    if (!visibleTabs(cfg).includes(active)) active = visibleTabs(cfg)[0];
+  }
+
+  async function setProjectOverride(on: boolean) {
+    projTabs = on ? { order: [...userCfg.order], hidden: [...userCfg.hidden] } : null;
+    try { await saveProjectTabs(projTabs); } catch (e) { warn(`could not save ostory.toml: ${e}`); }
+    if (!visibleTabs(cfg).includes(active)) active = visibleTabs(cfg)[0];
+  }
 
   async function persist(patch: Settings) {
     settings = { ...settings, ...patch };
@@ -41,9 +105,14 @@
   }
 
   async function update(next: TabConfig) {
-    cfg = next;
+    if (projTabs) {
+      projTabs = next;
+      try { await saveProjectTabs(next); } catch (e) { warn(`could not save ostory.toml: ${e}`); }
+    } else {
+      userCfg = next;
+      await persist({ tabs: { order: next.order, hidden: next.hidden } });
+    }
     if (!visibleTabs(cfg).includes(active)) active = visibleTabs(cfg)[0];
-    await persist({ tabs: { order: cfg.order, hidden: cfg.hidden } });
   }
 
   async function setTheme(next: ThemeConfig) {
@@ -90,6 +159,10 @@
       {/each}
     </div>
     <div class="tools">
+      <span class="proj">{project ? project.manifest.name : "No project"}</span>
+      <button aria-expanded={showProject === "open"} aria-controls="project-panel" onclick={() => (showProject = showProject === "open" ? null : "open")}>Open…</button>
+      <button aria-expanded={showProject === "new"} aria-controls="project-panel" onclick={() => (showProject = showProject === "new" ? null : "new")}>New…</button>
+      {#if project}<button onclick={close}>Close</button>{/if}
       <label class="contrast">Contrast
         <select value={themeCfg.preset}
           onchange={(e) => setTheme({ ...themeCfg, preset: (e.currentTarget as HTMLSelectElement).value as PresetName })}>
@@ -111,6 +184,18 @@
     </div>
   </div>
 
+  {#if showProject}
+    <form id="project-panel" class="panel" onsubmit={(e) => { e.preventDefault(); submitProject(); }}>
+      <label>Folder <input type="text" size="40" bind:value={projDir} required placeholder="~/stories/my-story" /></label>
+      {#if showProject === "new"}<label>Name <input type="text" size="20" bind:value={projName} required /></label>{/if}
+      <button type="submit">{showProject === "new" ? "Create" : "Open"}</button>
+      {#if showProject === "open" && recent.length}
+        <span class="muted">Recent:</span>
+        {#each recent as r}<button type="button" onclick={() => { projDir = r; submitProject(); }}>{r}</button>{/each}
+      {/if}
+    </form>
+  {/if}
+
   {#if showConfig}
     <fieldset id="tab-config" class="panel">
       <legend>Visible tabs</legend>
@@ -123,6 +208,11 @@
         </label>
       {/each}
       <button onclick={() => update(normalize(undefined).config)}>Reset order and visibility</button>
+      {#if project}
+        <label><input type="checkbox" checked={projTabs !== null}
+          onchange={(e) => setProjectOverride((e.currentTarget as HTMLInputElement).checked)} />
+          Only for this project (saved in ostory.toml)</label>
+      {/if}
       <span class="muted">Settings file: <code>{path}</code></span>
     </fieldset>
   {/if}
@@ -135,8 +225,17 @@
   {/if}
 
   <div class="body" role="tabpanel" tabindex="-1" aria-labelledby="tab-{active}">
-    <aside class="tree" aria-label="{active} tree"><p class="muted">(empty)</p></aside>
-    <section class="content" aria-label="{active} content"><p class="muted">Select an item in the {active} tree.</p></section>
+    <aside class="tree" aria-label="{active} tree">
+      {#if project}
+        <Tree nodes={treeNodes} label="{active} items" {selected} onselect={(n) => (selected = n.path)} />
+      {:else}
+        <p class="muted">No project open.</p>
+      {/if}
+    </aside>
+    <section class="content" aria-label="{active} content">
+      {#if selected}<p><code>{selected}</code></p><p class="muted">Editor for this item: not built yet.</p>
+      {:else}<p class="muted">Select an item in the {active} tree.</p>{/if}
+    </section>
   </div>
 </div>
 
@@ -152,6 +251,8 @@
   .tabs button.selected { background: var(--bg-selected); color: var(--fg-selected); }
   .tabs button.dragging { outline: 2px dashed var(--focus); }
   .tools { display: flex; align-items: center; gap: 12px; padding: 0 0 0 8px; }
+  .proj { font-weight: 600; color: var(--fg); }
+  input[type="text"] { background: var(--bg); color: var(--fg); border: 1px solid var(--border); font: inherit; padding: 3px 4px; }
   .contrast { display: flex; align-items: center; gap: 6px; color: var(--fg); }
   select, input[type="number"] { background: var(--bg); color: var(--fg); border: 1px solid var(--border); font: inherit; padding: 3px 4px; }
   input[type="number"] { width: 5em; }
@@ -159,7 +260,7 @@
   select:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   input[type="checkbox"] { accent-color: var(--accent); }
   label:has(input[aria-disabled="true"]) { color: var(--fg-disabled); }
-  .panel { display: flex; gap: 16px; align-items: center; margin: 0; border: 0; border-bottom: 1px solid var(--border); background: var(--bg-panel); color: var(--fg); padding: 8px; }
+  .panel { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin: 0; border: 0; border-bottom: 1px solid var(--border); background: var(--bg-panel); color: var(--fg); padding: 8px; }
   .warn { border-bottom: 1px solid var(--border); padding: 6px 8px; background: var(--bg); color: var(--fg); }
   .body { flex: 1; display: grid; grid-template-columns: 260px 1fr; min-height: 0; }
   .tree { border-right: 1px solid var(--border); background: var(--bg-panel); padding: 8px; overflow: auto; }

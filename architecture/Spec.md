@@ -34,7 +34,7 @@ IDs: `S-PROC-nn` process, `S-UI-nn` user interface, `S-CI-nn` CI/CD, `S-SEC-nn` 
 - **S-UI-04** Presets: AA (4.5:1), AAA (7:1), Max (21:1, pure black/white), plus custom minimum ratio.
 - **S-UI-05** Contrast never below 4.5:1; custom values < 4.5 rejected/clamped.
 - **S-UI-06** User can reorder top-level tabs: drag and drop, keyboard (Alt+Left/Right on focused tab moves it past the next visible tab), and config file (`tabs.order`). Plain Left/Right switches tabs (WAI-ARIA tabs pattern).
-- **S-UI-07** Tab settings stored per user in `settings.json` in the OS app-config dir (JSON, hand-editable; path shown in the "Tabs…" panel). Per-project override in project manifest: planned, once project format exists.
+- **S-UI-07** Tab settings stored per user in `settings.json` in the OS app-config dir (JSON, hand-editable; path shown in the "Tabs…" panel). Per-project override: `[tabs]` in `ostory.toml` (same schema, same tolerant rules); "Tabs…" panel checkbox "Only for this project" creates/removes it; while active, tab changes are saved to the project.
 - **S-UI-08** Tabs can be hidden (`tabs.hidden`, "Tabs…" panel); Story tab can never be hidden.
 - **S-UI-09** Default order: Story, Text, Picture, Sheet, Code.
 - **S-UI-10** Invalid config: unknown/duplicate names ignored, missing tabs appended; unreadable file moved to `settings.json.broken-<unix-time>` (never overwritten) and defaults used; warnings shown to user. Reset to default available.
@@ -175,11 +175,22 @@ All entries subject to S-SEC check before adoption.
 ### 4.6 Storage and versioning
 
 - **S-FUN-16** Project = folder of plain-text source files plus manifest; all diagram/sheet content in text form (git friendly).
+- **S-FUN-29** Project folder layout: `ostory.toml`, `story/`, `text/`, `picture/`, `sheet/`, `code/` (tab → folder), `.ostory/cache/` (run output, committed to git, S-FUN-21), `.gitattributes` (`* text=auto eol=lf`, images binary). Missing tab folders = empty tree.
+- **S-FUN-30** Manifest `ostory.toml` (TOML): `format` (int, current 1), `name`, optional `[tabs]` (S-UI-07), `[run] timeout_s` (1..3600, default 30), `network` (default false), `[vcs] autocommit_min` (0..1440, 0 = off, default 10). Invalid TOML, `format` not a positive integer, or `format` newer than supported → project not opened, clear message. Other invalid/unknown values → default + warning. App edits keep the user's comments and layout (`toml_edit`). Empty name → folder name.
+- **S-FUN-31** Path confinement: every project file access goes through the Rust backend with a project-relative `/` path; segments must be plain names (no empty, `.`, `..`, `\`, `:`, NUL); the resolved path (symlinks followed) must stay inside the project root; dangling symlinks rejected.
+- **S-FUN-32** Text files UTF-8 with LF; writes are atomic (temp file + rename), CRLF converted to LF.
+- **S-FUN-33** Tree per tab = folder hierarchy of that tab's folder. Order per folder from optional `_order` file (one name per line, `#` comments; unknown/duplicate entries → warning), unlisted items alphabetically after. Not shown: dot-files, `_order`, `*.names.toml`, symlinks (warning). Limits: depth 32, 20 000 items (warning). Tree reloaded on tab or project switch. Keyboard per WAI-ARIA tree pattern.
+- **S-FUN-34** Open/New project: folder typed as absolute path or `~/…` (native folder dialog later: needs `tauri-plugin-dialog` → S-SEC check). New: folder must not exist or be empty; creates layout, manifest from commented template, `story/start.md`. Recent projects (max 8) and last project in `settings.json` (`recentProjects`, `lastProject`); last project reopened at start (failure → warning).
+- **S-FUN-35** Content formats (defined now, implemented with the editors): story embed = line on its own `@embed <tab-folder>/<path>[#<marker or range name>] [show=code|output|both]`; sheets = CSV, cells may hold `=formula`, named ranges in `<name>.names.toml` next to it; run cache key = sha256(source + language + runner version).
 - **S-FUN-17** Built-in version control (git, like Zim's version-control plugin): history, diff, rollback from inside the app.
 - **S-FUN-22** Auto-commit on save, batched every N minutes (configurable); manual snapshot with message.
 - **S-FUN-23** Rollback per item or whole project.
 - **S-FUN-18** Group collaboration v1 via git remotes; live multi-user server later.
 
-### 4.7 Open questions
+### 4.7 Backlog (ideas, not scheduled)
+
+- **S-FUN-36** Timeframe tab: "project timeframes as an extra tab" (user, 2026-12-10). Meaning to clarify: timeline of the story's events, or project schedule (milestones/Gantt)? New tab type → same folder/tree rules (S-FUN-29/33).
+
+### 4.8 Open questions
 
 None. Q-01..Q-04 resolved 2026-12-09 → S-FUN-15, S-FUN-10, S-FUN-22/23, S-FUN-19..21.

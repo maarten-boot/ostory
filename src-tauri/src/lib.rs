@@ -1,6 +1,9 @@
+mod project;
 mod settings;
 
-use tauri::{AppHandle, Manager};
+use serde::Serialize;
+use std::{path::PathBuf, sync::Mutex};
+use tauri::{AppHandle, Manager, State};
 
 fn config_dir(app: &AppHandle) -> Result<std::path::PathBuf, String> {
     app.path().app_config_dir().map_err(|e| e.to_string())
@@ -24,13 +27,113 @@ fn settings_path(app: AppHandle) -> Result<String, String> {
         .to_string())
 }
 
+// ---------- project (S-FUN-16, S-FUN-29..35) ----------
+
+/// Root of the currently open project; all project commands work relative to it.
+#[derive(Default)]
+struct Current(Mutex<Option<PathBuf>>);
+
+#[derive(Serialize)]
+struct ProjectInfo {
+    root: String,
+    manifest: project::Manifest,
+    warnings: Vec<String>,
+}
+
+#[derive(Serialize)]
+struct TreeInfo {
+    nodes: Vec<project::Node>,
+    warnings: Vec<String>,
+}
+
+/// User-typed folder: `~` expanded, must be absolute (S-FUN-34).
+fn user_dir(app: &AppHandle, dir: &str) -> Result<PathBuf, String> {
+    let d = dir.trim();
+    let p = if d == "~" || d.starts_with("~/") {
+        let home = app.path().home_dir().map_err(|e| e.to_string())?;
+        home.join(d.trim_start_matches('~').trim_start_matches('/'))
+    } else {
+        PathBuf::from(d)
+    };
+    if !p.is_absolute() {
+        return Err(format!("folder must be an absolute path: {d:?}"));
+    }
+    Ok(p)
+}
+
+fn root_of(cur: &State<Current>) -> Result<PathBuf, String> {
+    cur.0
+        .lock()
+        .map_err(|_| "state poisoned".to_string())?
+        .clone()
+        .ok_or_else(|| "no project open".to_string())
+}
+
+fn open_into(cur: &State<Current>, dir: &std::path::Path) -> Result<ProjectInfo, String> {
+    let (root, manifest, warnings) = project::open(dir)?;
+    *cur.0.lock().map_err(|_| "state poisoned".to_string())? = Some(root.clone());
+    Ok(ProjectInfo {
+        root: root.display().to_string(),
+        manifest,
+        warnings,
+    })
+}
+
+#[tauri::command]
+fn project_create(
+    app: AppHandle,
+    cur: State<Current>,
+    dir: String,
+    name: String,
+) -> Result<ProjectInfo, String> {
+    let d = user_dir(&app, &dir)?;
+    project::create(&d, &name)?;
+    open_into(&cur, &d)
+}
+
+#[tauri::command]
+fn project_open(app: AppHandle, cur: State<Current>, dir: String) -> Result<ProjectInfo, String> {
+    open_into(&cur, &user_dir(&app, &dir)?)
+}
+
+#[tauri::command]
+fn project_close(cur: State<Current>) -> Result<(), String> {
+    *cur.0.lock().map_err(|_| "state poisoned".to_string())? = None;
+    Ok(())
+}
+
+#[tauri::command]
+fn project_tree(cur: State<Current>, kind: String) -> Result<TreeInfo, String> {
+    let (nodes, warnings) = project::tree(&root_of(&cur)?, &kind)?;
+    Ok(TreeInfo { nodes, warnings })
+}
+
+/// `tabs = None` removes the project override (S-UI-07).
+#[tauri::command]
+fn project_save_tabs(
+    cur: State<Current>,
+    tabs: Option<(Vec<String>, Vec<String>)>,
+) -> Result<(), String> {
+    let root = root_of(&cur)?;
+    project::save_tabs(
+        &root,
+        tabs.as_ref().map(|(o, h)| (o.as_slice(), h.as_slice())),
+    )
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .manage(Current::default())
         .invoke_handler(tauri::generate_handler![
             load_settings,
             save_settings,
-            settings_path
+            settings_path,
+            project_create,
+            project_open,
+            project_close,
+            project_tree,
+            project_save_tabs
         ])
         .run(tauri::generate_context!())
         .expect("error while running Ost-ory");

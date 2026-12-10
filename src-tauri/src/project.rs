@@ -1,0 +1,638 @@
+//! S-FUN-16, S-FUN-29..35: project folder, manifest `ostory.toml`, per-tab trees, path confinement.
+//!
+//! All project file access goes through [`safe_join`]: relative paths only, no `..`,
+//! and the resolved path (symlinks followed) must stay inside the project root (S-FUN-31).
+
+use serde::Serialize;
+use serde_json::{Map, Value};
+use std::{
+    fs,
+    path::{Component, Path, PathBuf},
+};
+use toml_edit::{value, Array, DocumentMut, Item, Table};
+
+pub const MANIFEST: &str = "ostory.toml";
+/// Highest manifest `format` this build understands (S-FUN-30).
+pub const FORMAT: i64 = 1;
+/// Tab name → top-level folder (S-FUN-29).
+pub const KINDS: [(&str, &str); 5] = [
+    ("Story", "story"),
+    ("Text", "text"),
+    ("Picture", "picture"),
+    ("Sheet", "sheet"),
+    ("Code", "code"),
+];
+pub const CACHE_DIR: &str = ".ostory/cache";
+pub const ORDER_FILE: &str = "_order";
+pub const NAMES_SUFFIX: &str = ".names.toml";
+const MAX_DEPTH: usize = 32;
+const MAX_NODES: usize = 20_000;
+
+const TEMPLATE: &str = r#"# Ost-ory project manifest (S-FUN-30). Hand-editable; comments are kept when the app saves.
+format = 1
+name = ""
+
+# Per-project tab order/visibility; overrides the user's settings.json (S-UI-07).
+# [tabs]
+# order  = ["Story", "Text", "Picture", "Sheet", "Code"]
+# hidden = []
+
+[run]               # code execution (S-FUN-20)
+timeout_s = 30
+network = false
+
+[vcs]               # auto-commit interval in minutes, 0 = off (S-FUN-22)
+autocommit_min = 10
+"#;
+
+const GITATTRIBUTES: &str = "* text=auto eol=lf\n*.png binary\n*.jpg binary\n";
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Run {
+    pub timeout_s: i64,
+    pub network: bool,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Vcs {
+    pub autocommit_min: i64,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Manifest {
+    pub format: i64,
+    pub name: String,
+    /// Raw `[tabs]` table as JSON; normalised in the frontend like settings.json (S-UI-10).
+    pub tabs: Option<Value>,
+    pub run: Run,
+    pub vcs: Vcs,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Node {
+    pub name: String,
+    /// Project-relative path with `/` separators, e.g. `story/intro/motivation.md`.
+    pub path: String,
+    pub dir: bool,
+    pub children: Vec<Node>,
+}
+
+// ---------- path confinement (S-FUN-31) ----------
+
+/// Syntactic check of a project-relative path: `/`-separated, every segment a plain name
+/// (no empty, `.`, `..`, `\\`, `:` or NUL; `:` also blocks Windows drive prefixes).
+pub fn check_rel(rel: &str) -> Result<PathBuf, String> {
+    let bad_seg = |s: &str| s.is_empty() || s == "." || s == ".." || s.contains(['\\', ':', '\0']);
+    if rel.starts_with('/') || rel.split('/').any(bad_seg) {
+        return Err(format!("path not allowed: {rel:?}"));
+    }
+    let p = Path::new(rel);
+    if p.is_absolute() || !p.components().all(|c| matches!(c, Component::Normal(_))) {
+        return Err(format!("path not allowed: {rel:?}"));
+    }
+    Ok(p.to_path_buf())
+}
+
+/// Join `rel` to `root` and verify the result, after resolving symlinks of the deepest
+/// existing ancestor, is still inside `root`. Dangling symlinks are rejected.
+pub fn safe_join(root: &Path, rel: &str) -> Result<PathBuf, String> {
+    let rel = check_rel(rel)?;
+    let croot = root
+        .canonicalize()
+        .map_err(|e| format!("project root: {e}"))?;
+    let full = croot.join(&rel);
+    let mut probe = full.clone();
+    while fs::symlink_metadata(&probe).is_err() {
+        if !probe.pop() {
+            break;
+        }
+    }
+    let resolved = probe
+        .canonicalize()
+        .map_err(|e| format!("cannot resolve {}: {e}", probe.display()))?;
+    if !resolved.starts_with(&croot) {
+        return Err(format!("path escapes project folder: {}", rel.display()));
+    }
+    Ok(full)
+}
+
+// ---------- manifest (S-FUN-30) ----------
+
+fn item_to_json(item: &Item) -> Value {
+    match item {
+        Item::Value(v) => value_to_json(v),
+        Item::Table(t) => Value::Object(
+            t.iter()
+                .map(|(k, v)| (k.to_string(), item_to_json(v)))
+                .collect(),
+        ),
+        Item::ArrayOfTables(a) => Value::Array(
+            a.iter()
+                .map(|t| item_to_json(&Item::Table(t.clone())))
+                .collect(),
+        ),
+        Item::None => Value::Null,
+    }
+}
+
+fn value_to_json(v: &toml_edit::Value) -> Value {
+    use toml_edit::Value as V;
+    match v {
+        V::String(s) => Value::String(s.value().clone()),
+        V::Integer(i) => Value::from(*i.value()),
+        V::Float(f) => serde_json::Number::from_f64(*f.value())
+            .map(Value::Number)
+            .unwrap_or(Value::Null),
+        V::Boolean(b) => Value::Bool(*b.value()),
+        V::Datetime(d) => Value::String(d.value().to_string()),
+        V::Array(a) => Value::Array(a.iter().map(value_to_json).collect()),
+        V::InlineTable(t) => Value::Object(
+            t.iter()
+                .map(|(k, v)| (k.to_string(), value_to_json(v)))
+                .collect::<Map<_, _>>(),
+        ),
+    }
+}
+
+fn int_in(
+    t: Option<&Item>,
+    key: &str,
+    lo: i64,
+    hi: i64,
+    default: i64,
+    w: &mut Vec<String>,
+    section: &str,
+) -> i64 {
+    match t.and_then(|t| t.get(key)) {
+        None => default,
+        Some(i) => match i.as_integer() {
+            Some(n) if (lo..=hi).contains(&n) => n,
+            _ => {
+                w.push(format!(
+                    "{MANIFEST}: {section}.{key} must be an integer {lo}..{hi}; using {default}"
+                ));
+                default
+            }
+        },
+    }
+}
+
+/// Tolerant parse: invalid TOML or a too-new/invalid `format` is an error; everything else
+/// falls back to defaults with a warning (like settings.json, S-UI-10).
+pub fn parse_manifest(text: &str) -> Result<(Manifest, Vec<String>), String> {
+    let doc: DocumentMut = text
+        .parse()
+        .map_err(|e| format!("{MANIFEST}: invalid TOML: {e}"))?;
+    let mut w = Vec::new();
+
+    let format = match doc.get("format") {
+        None => {
+            w.push(format!("{MANIFEST}: format missing; assuming {FORMAT}"));
+            FORMAT
+        }
+        Some(i) => match i.as_integer() {
+            Some(n) if n > FORMAT => {
+                return Err(format!(
+                    "project format {n} is newer than this Ost-ory supports ({FORMAT}); please update Ost-ory"
+                ))
+            }
+            Some(n) if n >= 1 => n,
+            _ => return Err(format!("{MANIFEST}: format must be a positive integer")),
+        },
+    };
+
+    let name = match doc.get("name") {
+        None => String::new(),
+        Some(i) => match i.as_str() {
+            Some(s) => s.trim().to_string(),
+            None => {
+                w.push(format!("{MANIFEST}: name must be a string; ignored"));
+                String::new()
+            }
+        },
+    };
+
+    let tabs = match doc.get("tabs") {
+        None => None,
+        Some(i) if i.is_table_like() => Some(item_to_json(i)),
+        Some(_) => {
+            w.push(format!("{MANIFEST}: [tabs] must be a table; ignored"));
+            None
+        }
+    };
+
+    let run_t = doc.get("run");
+    let run = Run {
+        timeout_s: int_in(run_t, "timeout_s", 1, 3600, 30, &mut w, "run"),
+        network: match run_t.and_then(|t| t.get("network")) {
+            None => false,
+            Some(i) => i.as_bool().unwrap_or_else(|| {
+                w.push(format!(
+                    "{MANIFEST}: run.network must be true/false; using false"
+                ));
+                false
+            }),
+        },
+    };
+    let vcs = Vcs {
+        autocommit_min: int_in(doc.get("vcs"), "autocommit_min", 0, 1440, 10, &mut w, "vcs"),
+    };
+
+    for (k, _) in doc.iter() {
+        if !["format", "name", "tabs", "run", "vcs"].contains(&k) {
+            w.push(format!("{MANIFEST}: unknown key ignored: {k}"));
+        }
+    }
+    Ok((
+        Manifest {
+            format,
+            name,
+            tabs,
+            run,
+            vcs,
+        },
+        w,
+    ))
+}
+
+/// Replace (or remove with `None`) the `[tabs]` table, keeping all other content and comments.
+pub fn set_tabs(text: &str, tabs: Option<(&[String], &[String])>) -> Result<String, String> {
+    let mut doc: DocumentMut = text
+        .parse()
+        .map_err(|e| format!("{MANIFEST}: invalid TOML: {e}"))?;
+    match tabs {
+        None => {
+            doc.remove("tabs");
+        }
+        Some((order, hidden)) => {
+            let mut t = Table::new();
+            t["order"] = value(order.iter().collect::<Array>());
+            t["hidden"] = value(hidden.iter().collect::<Array>());
+            doc["tabs"] = Item::Table(t);
+        }
+    }
+    Ok(doc.to_string())
+}
+
+pub fn new_manifest(name: &str) -> String {
+    let mut doc: DocumentMut = TEMPLATE.parse().expect("template is valid TOML");
+    doc["name"] = value(name);
+    doc.to_string()
+}
+
+/// Atomic write (temp file + rename); content is UTF-8 with LF line endings (S-FUN-32).
+pub fn atomic_write(path: &Path, content: &str) -> Result<(), String> {
+    let tmp = path.with_extension("tmp-ostory");
+    let text = content.replace("\r\n", "\n");
+    fs::write(&tmp, text).map_err(|e| format!("{}: {e}", tmp.display()))?;
+    fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+// ---------- create / open ----------
+
+/// Create a new project in `dir` (must not exist or be empty).
+pub fn create(dir: &Path, name: &str) -> Result<(), String> {
+    let name = name.trim();
+    if name.is_empty() || name.contains(['\n', '\r']) {
+        return Err("project name must be a non-empty single line".into());
+    }
+    if dir.exists() {
+        let mut it = fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        if it.next().is_some() {
+            return Err(format!("folder is not empty: {}", dir.display()));
+        }
+    }
+    fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    for (_, d) in KINDS {
+        fs::create_dir_all(dir.join(d)).map_err(|e| e.to_string())?;
+    }
+    fs::create_dir_all(dir.join(CACHE_DIR)).map_err(|e| e.to_string())?;
+    atomic_write(&dir.join(MANIFEST), &new_manifest(name))?;
+    atomic_write(&dir.join(".gitattributes"), GITATTRIBUTES)?;
+    atomic_write(&dir.join("story").join("start.md"), &format!("# {name}\n"))?;
+    Ok(())
+}
+
+pub fn open(dir: &Path) -> Result<(PathBuf, Manifest, Vec<String>), String> {
+    let root = dir
+        .canonicalize()
+        .map_err(|e| format!("{}: {e}", dir.display()))?;
+    let text = match fs::read_to_string(root.join(MANIFEST)) {
+        Ok(t) => t,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return Err(format!(
+                "not an Ost-ory project (no {MANIFEST}): {}",
+                root.display()
+            ))
+        }
+        Err(e) => return Err(format!("{MANIFEST}: {e}")),
+    };
+    let (mut m, w) = parse_manifest(&text)?;
+    if m.name.is_empty() {
+        m.name = root
+            .file_name()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_default();
+    }
+    Ok((root, m, w))
+}
+
+pub fn save_tabs(root: &Path, tabs: Option<(&[String], &[String])>) -> Result<(), String> {
+    let path = safe_join(root, MANIFEST)?;
+    let text = fs::read_to_string(&path).map_err(|e| format!("{MANIFEST}: {e}"))?;
+    atomic_write(&path, &set_tabs(&text, tabs)?)
+}
+
+// ---------- trees (S-FUN-33) ----------
+
+pub fn kind_dir(kind: &str) -> Result<&'static str, String> {
+    KINDS
+        .iter()
+        .find(|(k, _)| *k == kind)
+        .map(|(_, d)| *d)
+        .ok_or_else(|| format!("unknown tab: {kind}"))
+}
+
+/// Tree for one tab. Missing folder → empty tree. Hidden (`.`), `_order`, `*.names.toml` and
+/// symlinks are skipped; order from `_order` first, the rest alphabetically.
+pub fn tree(root: &Path, kind: &str) -> Result<(Vec<Node>, Vec<String>), String> {
+    let d = kind_dir(kind)?;
+    let base = safe_join(root, d)?;
+    let mut w = Vec::new();
+    if !base.is_dir() {
+        return Ok((vec![], w));
+    }
+    let mut count = 0;
+    let nodes = walk(&base, d, 0, &mut count, &mut w);
+    Ok((nodes, w))
+}
+
+fn read_order(dir: &Path, rel: &str, w: &mut Vec<String>) -> Vec<String> {
+    let Ok(text) = fs::read_to_string(dir.join(ORDER_FILE)) else {
+        return vec![];
+    };
+    let mut out: Vec<String> = Vec::new();
+    for line in text.lines() {
+        let l = line.trim();
+        if l.is_empty() || l.starts_with('#') {
+            continue;
+        }
+        if out.iter().any(|x| x == l) {
+            w.push(format!("{rel}/{ORDER_FILE}: duplicate entry ignored: {l}"));
+        } else {
+            out.push(l.to_string());
+        }
+    }
+    out
+}
+
+fn walk(dir: &Path, rel: &str, depth: usize, count: &mut usize, w: &mut Vec<String>) -> Vec<Node> {
+    if depth > MAX_DEPTH {
+        w.push(format!("{rel}: deeper than {MAX_DEPTH} levels; not shown"));
+        return vec![];
+    }
+    let entries = match fs::read_dir(dir) {
+        Ok(e) => e,
+        Err(e) => {
+            w.push(format!("{rel}: {e}"));
+            return vec![];
+        }
+    };
+    let mut items: Vec<(String, bool)> = Vec::new();
+    for e in entries.flatten() {
+        let Ok(name) = e.file_name().into_string() else {
+            w.push(format!("{rel}: file name is not UTF-8; ignored"));
+            continue;
+        };
+        if name.starts_with('.') || name == ORDER_FILE || name.ends_with(NAMES_SUFFIX) {
+            continue;
+        }
+        let Ok(ft) = e.file_type() else { continue };
+        if ft.is_symlink() {
+            w.push(format!("{rel}/{name}: symlink ignored"));
+            continue;
+        }
+        items.push((name, ft.is_dir()));
+    }
+    let order = read_order(dir, rel, w);
+    for o in &order {
+        if !items.iter().any(|(n, _)| n == o) {
+            w.push(format!("{rel}/{ORDER_FILE}: unknown entry ignored: {o}"));
+        }
+    }
+    items.sort_by(|a, b| {
+        let pa = order.iter().position(|o| *o == a.0);
+        let pb = order.iter().position(|o| *o == b.0);
+        match (pa, pb) {
+            (Some(x), Some(y)) => x.cmp(&y),
+            (Some(_), None) => std::cmp::Ordering::Less,
+            (None, Some(_)) => std::cmp::Ordering::Greater,
+            (None, None) => {
+                a.0.to_lowercase()
+                    .cmp(&b.0.to_lowercase())
+                    .then(a.0.cmp(&b.0))
+            }
+        }
+    });
+    let mut out = Vec::new();
+    for (name, is_dir) in items {
+        if *count >= MAX_NODES {
+            w.push(format!("more than {MAX_NODES} items; tree truncated"));
+            break;
+        }
+        *count += 1;
+        let path = format!("{rel}/{name}");
+        let children = if is_dir {
+            walk(&dir.join(&name), &path, depth + 1, count, w)
+        } else {
+            vec![]
+        };
+        out.push(Node {
+            name,
+            path,
+            dir: is_dir,
+            children,
+        });
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tmpdir(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("ost-ory-prj-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn check_rel_rejects_escapes() {
+        for bad in [
+            "",
+            "../x",
+            "a/../../x",
+            "/etc/passwd",
+            "a\\b",
+            "./a",
+            "a/./b",
+        ] {
+            assert!(check_rel(bad).is_err(), "{bad}");
+        }
+        assert!(check_rel("story/intro/a.md").is_ok());
+    }
+
+    #[test]
+    fn safe_join_confines_and_rejects_symlink_escape() {
+        let root = tmpdir("join");
+        fs::create_dir_all(root.join("story")).unwrap();
+        assert!(safe_join(&root, "story/new.md").is_ok());
+        assert!(safe_join(&root, "story/sub/deeper/new.md").is_ok());
+        assert!(safe_join(&root, "../outside").is_err());
+        #[cfg(unix)]
+        {
+            let outside = tmpdir("join-outside");
+            std::os::unix::fs::symlink(&outside, root.join("story/link")).unwrap();
+            assert!(safe_join(&root, "story/link/x.md").is_err());
+            std::os::unix::fs::symlink("/nonexistent-ostory", root.join("dangling")).unwrap();
+            assert!(safe_join(&root, "dangling").is_err());
+        }
+    }
+
+    #[test]
+    fn manifest_defaults_and_warnings() {
+        let (m, w) = parse_manifest("format = 1\nname = \"X\"\n").unwrap();
+        assert_eq!(m.name, "X");
+        assert_eq!(
+            m.run,
+            Run {
+                timeout_s: 30,
+                network: false
+            }
+        );
+        assert_eq!(m.vcs.autocommit_min, 10);
+        assert!(m.tabs.is_none());
+        assert!(w.is_empty());
+
+        let (m, w) = parse_manifest(
+            "name = 5\nbogus = 1\n[run]\ntimeout_s = 0\nnetwork = \"yes\"\n[vcs]\nautocommit_min = -1\n",
+        )
+        .unwrap();
+        assert_eq!(m.format, 1);
+        assert_eq!(m.run.timeout_s, 30);
+        assert!(!m.run.network);
+        assert_eq!(m.vcs.autocommit_min, 10);
+        assert_eq!(w.len(), 6, "{w:?}");
+    }
+
+    #[test]
+    fn manifest_format_errors() {
+        assert!(parse_manifest("format = 2\n")
+            .unwrap_err()
+            .contains("newer"));
+        assert!(parse_manifest("format = 0\n").is_err());
+        assert!(parse_manifest("format = \"1\"\n").is_err());
+        assert!(parse_manifest("not toml [").is_err());
+    }
+
+    #[test]
+    fn manifest_tabs_as_json() {
+        let (m, _) = parse_manifest(
+            "format = 1\n[tabs]\norder = [\"Code\", \"Story\"]\nhidden = [\"Sheet\"]\n",
+        )
+        .unwrap();
+        assert_eq!(
+            m.tabs.unwrap(),
+            serde_json::json!({"order": ["Code", "Story"], "hidden": ["Sheet"]})
+        );
+    }
+
+    #[test]
+    fn set_tabs_keeps_comments() {
+        let src = new_manifest("Demo");
+        let order = vec!["Code".to_string(), "Story".to_string()];
+        let hidden = vec!["Sheet".to_string()];
+        let out = set_tabs(&src, Some((&order, &hidden))).unwrap();
+        assert!(out.contains("# Ost-ory project manifest"));
+        assert!(out.contains("# auto-commit interval"));
+        let (m, w) = parse_manifest(&out).unwrap();
+        assert!(w.is_empty(), "{w:?}");
+        assert_eq!(m.name, "Demo");
+        assert_eq!(
+            m.tabs.unwrap(),
+            serde_json::json!({"order": ["Code", "Story"], "hidden": ["Sheet"]})
+        );
+        let back = set_tabs(&out, None).unwrap();
+        assert!(parse_manifest(&back).unwrap().0.tabs.is_none());
+    }
+
+    #[test]
+    fn new_manifest_escapes_name() {
+        let (m, _) = parse_manifest(&new_manifest("a \"quoted\" name = x")).unwrap();
+        assert_eq!(m.name, "a \"quoted\" name = x");
+    }
+
+    #[test]
+    fn create_and_open() {
+        let root = tmpdir("create").join("p");
+        create(&root, "My story").unwrap();
+        for (_, d) in KINDS {
+            assert!(root.join(d).is_dir());
+        }
+        assert!(root.join(CACHE_DIR).is_dir());
+        assert!(root.join(".gitattributes").is_file());
+        let (_, m, w) = open(&root).unwrap();
+        assert_eq!(m.name, "My story");
+        assert!(w.is_empty(), "{w:?}");
+        assert!(create(&root, "again").unwrap_err().contains("not empty"));
+        assert!(create(&tmpdir("create2"), " ").is_err());
+    }
+
+    #[test]
+    fn open_rejects_non_project() {
+        assert!(open(&tmpdir("noproj"))
+            .unwrap_err()
+            .contains("not an Ost-ory project"));
+    }
+
+    #[test]
+    fn tree_order_and_filters() {
+        let root = tmpdir("tree");
+        let s = root.join("story");
+        fs::create_dir_all(s.join("b-chapter")).unwrap();
+        fs::create_dir_all(s.join("a-chapter")).unwrap();
+        fs::create_dir_all(s.join(".hidden")).unwrap();
+        fs::write(s.join("b-chapter/two.md"), "").unwrap();
+        fs::write(s.join("b-chapter/one.md"), "").unwrap();
+        fs::write(s.join("Zeta.md"), "").unwrap();
+        fs::write(s.join("x.names.toml"), "").unwrap();
+        fs::write(
+            s.join(ORDER_FILE),
+            "# comment\nb-chapter\nghost\nb-chapter\n",
+        )
+        .unwrap();
+        fs::write(s.join("b-chapter").join(ORDER_FILE), "two.md\none.md\n").unwrap();
+        let (nodes, w) = tree(&root, "Story").unwrap();
+        let names: Vec<_> = nodes.iter().map(|n| n.name.as_str()).collect();
+        assert_eq!(names, ["b-chapter", "a-chapter", "Zeta.md"]);
+        assert_eq!(nodes[0].path, "story/b-chapter");
+        let kids: Vec<_> = nodes[0].children.iter().map(|n| n.path.as_str()).collect();
+        assert_eq!(kids, ["story/b-chapter/two.md", "story/b-chapter/one.md"]);
+        assert_eq!(w.len(), 2, "{w:?}"); // ghost unknown + duplicate
+        assert!(tree(&root, "Text").unwrap().0.is_empty());
+        assert!(tree(&root, "Bogus").is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn tree_skips_symlinks() {
+        let root = tmpdir("tree-link");
+        fs::create_dir_all(root.join("code")).unwrap();
+        std::os::unix::fs::symlink("/etc", root.join("code/etc")).unwrap();
+        let (nodes, w) = tree(&root, "Code").unwrap();
+        assert!(nodes.is_empty());
+        assert_eq!(w.len(), 1);
+    }
+}

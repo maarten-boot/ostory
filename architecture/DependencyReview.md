@@ -89,4 +89,5 @@ Informational (pass, noted):
 | 2026-12-09 | scaffold lockfile | web lookup secure.software | 91 transitive + typescript 6.0.3 | 64 pass, 27 warning (F-05..F-08), 0 fail, 0 vuln/malware/tampering |
 | 2026-12-09 | scaffold Cargo.lock | cargo metadata license scan | 405 crates | all permissive/OR-choice; 5 MPL-2.0 (F-09); no GPL/AGPL; advisories NOT yet checked |
 | 2026-12-09 | scaffold Cargo.lock | cargo audit 0.23.0, cargo deny 0.22.3 (src-tauri/deny.toml) | 406 crates | 0 vulnerabilities; 1 unmaintained (chrono, not compiled → F-10); deny: advisories/bans/licenses/sources ok |
+| 2026-12-10 | direct dep `toml_edit =0.25.21` (crate, default-features off: parse, display) | Cargo.lock diff | already in tree via tauri-utils | no new crate (406 unchanged), only dependency edges; covered by cargo audit/deny |
 | 2026-12-10 | crosscheck 02 | lockfile diff since e955a60; npm audit; cargo audit 0.23.0; cargo deny 0.22.3; `npm run licenses` | package-lock (only root `engines` added), Cargo.lock (no change); 65 installed npm pkgs | no new/changed packages → no secure.software lookup; 0 vulnerabilities; chrono F-10 unchanged; licences ok (MPL-2.0 = lightningcss, F-08) |

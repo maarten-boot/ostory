@@ -14,7 +14,7 @@
 - Contrast selector: presets + custom ratio + `settings.theme` (S-UI-03/04/12..14).
 - Manual UI tests on Linux: T-UI-03, T-UI-08 (UI), T-UI-13.
 - Crosscheck 2026-12-10-02 and its fixes (M-01..M-09, X-01..X-02, I-01..I-06).
-- Tests: vitest 47/47, cargo test 6/6, svelte-check clean, fmt/clippy clean, licence checks ok.
+- Tests: vitest 50/50, cargo test 17/17, svelte-check clean, fmt/clippy clean, licence checks ok.
 
 ## GitHub write actions needed (user, S-PROC-09)
 
@@ -26,7 +26,12 @@
 ## Next
 
 - [ ] Manual UI rest: skip-hidden Alt+Arrow, hidden persists, broken settings.json quarantine, invalid theme warning, T-UI-17; Windows/macOS.
-- [ ] Project file format + manifest (S-FUN-16); then per-project tab override (S-UI-07).
+- [x] Project format + manifest + trees + per-project tab override (S-FUN-29..35, S-UI-07) — 2026-12-10.
+- [ ] Manual tests T-PRJ-06..08.
+- [ ] Clarify S-FUN-36 timeframe tab (story timeline vs project schedule).
+- [ ] Native folder dialog (`tauri-plugin-dialog`; S-SEC check first).
+- [ ] Tree refresh (button or file watcher) — trees reload only on tab/project switch.
+- [ ] Editors per tab (Text/markdown first), then embeds (S-FUN-35).
 - [ ] Architecture outline (components, data flow).
 
 ## Later / before first release
