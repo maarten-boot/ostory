@@ -75,7 +75,7 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | T-PRJ-04 | S-FUN-29/34 | Create builds layout + manifest + .gitattributes; create in non-empty folder / blank name fails; open non-project fails | auto (Rust) | passing (create_and_open, open_rejects_non_project) |
 | T-PRJ-05 | S-FUN-33 | Tree: `_order` first, rest alphabetical; dot-files, `_order`, `*.names.toml` hidden; unknown/duplicate `_order` entries warn; symlinks skipped; unknown tab error | auto (Rust) | passing (tree_order_and_filters, tree_skips_symlinks) |
 | T-PRJ-06 | S-UI-07 | "Only for this project": tab changes go to ostory.toml (comments kept); unchecking removes `[tabs]`; user settings unchanged | manual | planned |
-| T-PRJ-07 | S-FUN-34 | New/Open via typed path and `~`; recent list; last project reopened at start; Close forgets it | manual | planned |
+| T-PRJ-07 | S-FUN-34 | New/Open via typed path and `~`; recent list; last project reopened at start; Close forgets it | manual | partial 2026-12-10 Linux: New + Story tree (start.md) ok; open/recent/reopen/close not yet reported |
 | T-PRJ-08 | S-FUN-33 | Tree keyboard: Up/Down/Home/End, Right expand/child, Left collapse/parent, Enter select; selected item shown in content pane | manual | planned |
 | T-PRJ-09 | S-FUN-34 | Recent list: most recent first, no duplicates, max 8, junk dropped | auto | passing (src/lib/project.test.ts) |
 | T-PRJ-10 | S-FUN-33 | Visible tree rows follow expansion; parent navigation stops at tab folder | auto | passing (src/lib/project.test.ts) |
