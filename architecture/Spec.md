@@ -1,6 +1,6 @@
 # Ost-ory — Specification
 
-Status: draft. Scaffold implemented: tab shell, configurable tabs, contrast selector (presets + custom ratio), settings.json, CI (3 OS) with Dependabot.
+Status: draft. Implemented: tab shell, configurable tabs, contrast selector (presets + custom ratio), settings.json, CI (3 OS) with Dependabot, projects (manifest, trees, path confinement), text editor with autosave/conflicts, markdown preview with `@embed` placeholders, release context-menu guard.
 
 IDs: `S-PROC-nn` process, `S-UI-nn` user interface, `S-CI-nn` CI/CD, `S-SEC-nn` dependency security, `S-FUN-nn` functional.
 
@@ -121,10 +121,10 @@ Ost-ory: desktop app that combines plain/markdown text, pictures, small spreadsh
 
 - **S-FUN-01** Desktop first, Tauri shell, web-tech UI. Core kept separable so a web/server version can reuse it later.
 - **S-FUN-24** Targets: Linux, Windows, macOS.
-- **S-FUN-25** App license MIT; all dependencies MIT-compatible (no GPL/AGPL). Allowlist in `src-tauri/deny.toml` (crates) and `scripts/check-licenses.mjs` (npm), kept identical; unused allowances not reported.
+- **S-FUN-25** App license MIT; all dependencies MIT-compatible (no GPL/AGPL). Allowlist in `src-tauri/deny.toml` (crates) and `scripts/check-licenses.mjs` (npm), kept identical; unused allowances not reported. SPDX expressions evaluated with precedence (AND before OR, parentheses, `WITH`); malformed → fail. Per-package exceptions only after an S-SEC decision, listed with their F-ID in the script's `OVERRIDES` (currently argparse, F-12).
 - **S-FUN-26** Untrusted-content hardening (F-01): mermaid `securityLevel: 'strict'`; strict CSP (production: no `'unsafe-inline'`; `devCsp` allows it for Vite dev server only); minimal Tauri capabilities; diagram rendering in sandboxed iframe without IPC access.
-- **S-FUN-28** App identifier `io.github.maarten-boot.ostory` (repo https://github.com/maarten-boot/ostory). Must not change after first release (settings dir, macOS bundle id, installer upgrades). Flatpak manifest, if any, uses `io.github.maarten_boot.ostory` (Flathub hyphen→underscore rule).
 - **S-FUN-27** OS file drag-drop handler disabled (`dragDropEnabled: false`) so HTML5 drag-and-drop works on Windows; revisit for picture import by file drop.
+- **S-FUN-28** App identifier `io.github.maarten-boot.ostory` (repo https://github.com/maarten-boot/ostory). Must not change after first release (settings dir, macOS bundle id, installer upgrades). Flatpak manifest, if any, uses `io.github.maarten_boot.ostory` (Flathub hyphen→underscore rule).
 
 ### 4.1a Tech stack
 
@@ -153,6 +153,12 @@ All entries subject to S-SEC check before adoption.
 - **S-FUN-06** Sheet: small spreadsheet for configuration and what-if, live formula evaluation.
 - **S-FUN-07** Code: Python, C/C++, Go, Rust, others (syntax highlighting per language).
 
+### 4.2a Editing
+
+- **S-FUN-38** Text items: open any UTF-8 file under a tab folder (≤ 5 MiB; binary/non-UTF-8 → message), edit, save. Save checks the file did not change on disk since it was opened (content fingerprint); on conflict nothing is written and the user is told. Reserved names in any path segment (dot-names, `_order`, `*.names.toml`, same as the tree filter S-FUN-33) and paths outside tab folders refused. File deleted outside → "not found"; "Overwrite with my version" recreates it. New item: name typed ("New item…" above the tree; `.md` added if no extension; created in the selected folder, else the tab folder), file must not exist. "Refresh" reloads the tree.
+- **S-FUN-39** Editor: CodeMirror 6 for every text item of every tab; markdown mode for `.md`/`.markdown`, plain otherwise. Autosave 1.5 s after the last edit, on Ctrl/Cmd+S, and before switching item or tab, opening another project or closing the project (Zim-style, no unsaved buffers); saves run one at a time. If that save fails (conflict/error) the switch/close is refused with a warning and the buffer stays. Conflict (S-FUN-38) stops autosave and offers "Reload from disk" or "Overwrite with my version". Mounted in a shadow root so CodeMirror's runtime styles use constructable stylesheets, allowed by the production CSP without `'unsafe-inline'`. Colours only from theme variables; native text selection uses `--fg-selected`/`--bg-selected`.
+- **S-FUN-40** Markdown preview (`.md`, toggle, side by side): markdown-it with raw HTML disabled; `javascript:`/`vbscript:`/`file:` links dropped; clicking a link never navigates the app window (opening in the system browser: later). `@embed` lines (S-FUN-35) shown as placeholder blocks; invalid ones as warning blocks.
+
 ### 4.3 Story and embedding
 
 - **S-FUN-08** Story paragraphs either hold own text or embed an item from another type, addressed by (type, path).
@@ -173,24 +179,20 @@ All entries subject to S-SEC check before adoption.
 - **S-FUN-14** Weave: export story to PDF for sharing/printing.
 - **S-FUN-15** Tangle: Code tab is source of truth; tangle exports its files into a compilable source tree. Story only references code. (noweb-style chunks in story: possible later.)
 
-- **S-FUN-38** Text items: open any UTF-8 file under a tab folder (≤ 5 MiB; binary/non-UTF-8 → message), edit, save. Save checks the file did not change on disk since it was opened (content fingerprint); on conflict nothing is written and the user is told. Reserved names (`_order`, dot-files) and paths outside tab folders refused. New item: name typed ("New item…" above the tree; `.md` added if no extension; created in the selected folder, else the tab folder), file must not exist. "Refresh" reloads the tree.
-- **S-FUN-39** Editor: CodeMirror 6 for every text item of every tab; markdown mode for `.md`, plain otherwise. Autosave 1.5 s after the last edit, before switching items and on Ctrl/Cmd+S (Zim-style, no unsaved buffers). Conflict (S-FUN-38) stops autosave and offers "Reload from disk" or "Overwrite with my version". Mounted in a shadow root so CodeMirror's runtime styles use constructable stylesheets, allowed by the production CSP without `'unsafe-inline'`. Colours only from theme variables; native text selection uses `--fg-selected`/`--bg-selected`.
-- **S-FUN-40** Markdown preview (`.md`, toggle, side by side): markdown-it with raw HTML disabled; `javascript:`/`vbscript:`/`file:` links dropped; clicking a link never navigates the app window (opening in the system browser: later). `@embed` lines (S-FUN-35) shown as placeholder blocks; invalid ones as warning blocks.
-
 ### 4.6 Storage and versioning
 
 - **S-FUN-16** Project = folder of plain-text source files plus manifest; all diagram/sheet content in text form (git friendly).
-- **S-FUN-29** Project folder layout: `ostory.toml`, `story/`, `text/`, `picture/`, `sheet/`, `code/` (tab → folder), `.ostory/cache/` (run output, committed to git, S-FUN-21), `.gitattributes` (`* text=auto eol=lf`, images binary). Missing tab folders = empty tree.
-- **S-FUN-30** Manifest `ostory.toml` (TOML): `format` (int, current 1), `name`, optional `[tabs]` (S-UI-07), `[run] timeout_s` (1..3600, default 30), `network` (default false), `[vcs] autocommit_min` (0..1440, 0 = off, default 10). Invalid TOML, `format` not a positive integer, or `format` newer than supported → project not opened, clear message. Other invalid/unknown values → default + warning. App edits keep the user's comments and layout (`toml_edit`). Empty name → folder name.
-- **S-FUN-31** Path confinement: every project file access goes through the Rust backend with a project-relative `/` path; segments must be plain names (no empty, `.`, `..`, `\`, `:`, NUL); the resolved path (symlinks followed) must stay inside the project root; dangling symlinks rejected.
-- **S-FUN-32** Text files UTF-8 with LF; writes are atomic (temp file + rename), CRLF converted to LF.
-- **S-FUN-33** Tree per tab = folder hierarchy of that tab's folder. Order per folder from optional `_order` file (one name per line, `#` comments; unknown/duplicate entries → warning), unlisted items alphabetically after. Not shown: dot-files, `_order`, `*.names.toml`, symlinks (warning). Limits: depth 32, 20 000 items (warning). Tree reloaded on tab or project switch. Keyboard per WAI-ARIA tree pattern.
-- **S-FUN-34** Open/New project: folder typed as absolute path or `~/…` (native folder dialog later: needs `tauri-plugin-dialog` → S-SEC check). New: folder must not exist or be empty; creates layout, manifest from commented template, `story/start.md`. Recent projects (max 8) and last project in `settings.json` (`recentProjects`, `lastProject`); last project reopened at start (failure → warning).
-- **S-FUN-35** Content formats (defined now, implemented with the editors): story embed = line on its own `@embed <tab-folder>/<path>[#<marker or range name>] [show=code|output|both]`; sheets = CSV, cells may hold `=formula`, named ranges in `<name>.names.toml` next to it; run cache key = sha256(source + language + runner version).
 - **S-FUN-17** Built-in version control (git, like Zim's version-control plugin): history, diff, rollback from inside the app.
+- **S-FUN-18** Group collaboration v1 via git remotes; live multi-user server later.
 - **S-FUN-22** Auto-commit on save, batched every N minutes (configurable); manual snapshot with message.
 - **S-FUN-23** Rollback per item or whole project.
-- **S-FUN-18** Group collaboration v1 via git remotes; live multi-user server later.
+- **S-FUN-29** Project folder layout: `ostory.toml`, `story/`, `text/`, `picture/`, `sheet/`, `code/` (tab → folder), `.ostory/cache/` (run output, committed to git, S-FUN-21), `.gitattributes` (`* text=auto eol=lf`; `png jpg jpeg gif webp ico` binary, svg stays text). Missing tab folders = empty tree.
+- **S-FUN-30** Manifest `ostory.toml` (TOML): `format` (int, current 1), `name`, optional `[tabs]` (S-UI-07), `[run] timeout_s` (1..3600, default 30), `network` (default false), `[vcs] autocommit_min` (0..1440, 0 = off, default 10). Invalid TOML, `format` not a positive integer, or `format` newer than supported → project not opened, clear message. Missing `format` → assumed 1 + warning. Other invalid values, unknown keys (top level and inside `[tabs]`, `[run]`, `[vcs]`) and non-table sections → default + warning. App edits keep the user's comments and layout (`toml_edit`). Empty name → folder name.
+- **S-FUN-31** Path confinement: every project file access goes through the Rust backend with a project-relative `/` path; segments must be plain names (no empty, `.`, `..`, `\`, `:`, NUL); the resolved path (symlinks followed) must stay inside the project root; dangling symlinks rejected.
+- **S-FUN-32** Text files UTF-8 with LF; writes are atomic (temp file `.<name>.tmp-ostory` in the same folder + rename; removed on failure), CRLF converted to LF.
+- **S-FUN-33** Tree per tab = folder hierarchy of that tab's folder. Order per folder from optional `_order` file (one name per line, `#` comments; unknown/duplicate entries → warning), unlisted items alphabetically after. Not shown: dot-files, `_order`, `*.names.toml`, symlinks (warning). Limits: 32 folder levels below the tab folder (deeper contents not listed), 20 000 items (warning). Tree reloaded on tab or project switch. Keyboard per WAI-ARIA tree pattern.
+- **S-FUN-34** Open/New project: folder typed as absolute path or `~/…` (native folder dialog later: needs `tauri-plugin-dialog` → S-SEC check). New: folder must not exist or be empty; creates layout, manifest from commented template, `story/start.md`. Recent projects (max 8) and last project in `settings.json` (`recentProjects`, `lastProject`); last project reopened at start (failure → warning).
+- **S-FUN-35** Content formats (defined now, implemented with the editors): story embed = line on its own (also ends a running paragraph; at most one `#`) `@embed <tab-folder>/<path>[#<marker or range name>] [show=code|output|both]`; sheets = CSV, cells may hold `=formula`, named ranges in `<name>.names.toml` next to it; run cache key = sha256(source + language + runner version).
 
 ### 4.7 Backlog (ideas, not scheduled)
 

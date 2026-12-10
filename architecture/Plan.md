@@ -14,7 +14,12 @@
 - Contrast selector: presets + custom ratio + `settings.theme` (S-UI-03/04/12..14).
 - Manual UI tests on Linux: T-UI-03, T-UI-08 (UI), T-UI-13.
 - Crosscheck 2026-12-10-02 and its fixes (M-01..M-09, X-01..X-02, I-01..I-06).
-- Tests: vitest 56/56, cargo test 19/19, svelte-check clean, fmt/clippy clean, licence checks ok.
+- Project format + manifest + trees + per-project tab override (S-FUN-29..35, S-UI-07).
+- S-FUN-36/37 clarified (Timeframe tab = project schedule; event log later).
+- Text editor + markdown preview + autosave + conflicts + New item/Refresh (S-FUN-38..40); T-TXT-07 (Linux dev), T-TXT-08 (Linux release) pass.
+- Release context-menu guard (S-UI-15); T-UI-20 pass (Linux release).
+- Crosscheck 2026-12-10-03 and its fixes (C3-01..C3-19): editor save safety, SPDX parser, reserved names, embed lines, manifest sub-key warnings, tree limits, temp file name; Spec §4.2a Editing.
+- Tests: vitest 66/66, cargo test 22/22, svelte-check clean, fmt/clippy clean, licence checks ok.
 
 ## GitHub write actions needed (user, S-PROC-09)
 
@@ -22,20 +27,15 @@
 - [x] Push CI commits (2026-12-10).
 - [x] Push crosscheck-02 fixes; CI green (run 48519385105).
 - [ ] Enable Dependabot version updates if not auto-enabled (Settings → Code security); check under Insights → Dependency graph → Dependabot.
-- [ ] Rerun macOS job of run 48572433757 (no runner, cancelled twice): `gh run rerun 48572433757 -R maarten-boot/ostory --failed`; if it hangs again → switch to macos-15.
+- [x] macOS runner gap (run 48572433757) resolved itself; runs 48633991884 and 48636361160 green on all OS.
+- [ ] Push crosscheck-03 fixes: `git push origin scaffold architecture`.
 
 ## Next
 
 - [ ] Manual UI rest: skip-hidden Alt+Arrow, hidden persists, broken settings.json quarantine, invalid theme warning, T-UI-17; Windows/macOS.
-- [x] Project format + manifest + trees + per-project tab override (S-FUN-29..35, S-UI-07) — 2026-12-10.
 - [ ] Manual tests T-PRJ-06..08.
-- [x] S-FUN-36 clarified: Timeframe tab = project schedule (milestones, constraints, optional Gantt); S-FUN-37 event log later.
+- [ ] Manual test T-TXT-09 (editor save safety, C3-01..04).
 - [ ] Native folder dialog (`tauri-plugin-dialog`; S-SEC check first).
-- [x] Text editor + markdown preview + autosave + conflict handling + New item/Refresh (S-FUN-38..40) — 2026-12-10.
-- [x] T-TXT-07 pass (Linux dev).
-- [x] T-TXT-08 pass (Linux release).
-- [x] Block webview context menu in release builds (S-UI-15) — 2026-12-10.
-- [x] T-UI-20 pass (Linux release).
 - [ ] Windows/macOS release: right-click menu blocked; check F5/Ctrl+R do not reload (WebView2 may) — block only if they do.
 - [ ] File watcher for automatic tree refresh (optional).
 - [ ] Open links from preview in system browser (needs opener plugin → S-SEC).

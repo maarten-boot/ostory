@@ -18,6 +18,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - Projects: New/Open/Close, recent list, reopen last project; `ostory.toml` manifest; tree per tab with `_order`; per-project tab order; path confinement for all project file access.
 - Text editor (CodeMirror 6) for all text items: autosave, Ctrl+S, conflict detection with reload/overwrite, markdown preview, New item, tree Refresh.
 - Node ≥ 22.12 required (`engines`, `engine-strict`, `.nvmrc`).
+- Release builds block the webview's own right-click menu (Reload, Back, Inspect) except in text fields and the editor (S-UI-15).
+- CI runs on push to `main`/`scaffold`, pull requests to `main`, and manually.
 
 ### Fixed
 - Windows build: placeholder icon set incl. `icon.ico` (required by tauri-build on Windows).
@@ -25,6 +27,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - Alt+Arrow tab move now skips hidden tabs (B-01).
 - Broken settings.json is moved aside instead of being overwritten (B-02).
 - Contrast checks cover panel, focus ring and disabled colours (B-03).
+- Editor: typing was lost when closing/opening a project or switching item/tab right after typing, or after a failed save; a running save could give the next item a false conflict; a file deleted outside could not be recreated (C3-01..04).
+- Reserved names (`.x`, `_order`, `*.names.toml`) refused in every path segment and for new items (C3-06/07).
+- `@embed` line directly after paragraph text now recognised; more than one `#` is an error (C3-08).
+- Unknown keys inside `[run]`, `[vcs]`, `[tabs]` of `ostory.toml` now warned (C3-09); tree depth limit exactly 32 levels (C3-10).
+- Atomic save no longer uses `<name>.tmp-ostory` (could hit a user file); temp file removed on failure (C3-18).
+- `.gitattributes` of new projects marks jpeg/gif/webp/ico binary too (C3-11).
 
 ### Security
+- Licence check parses SPDX expressions correctly (AND before OR, parentheses, WITH); `(MIT OR ISC) AND GPL-3.0` was accepted before (C3-05).
+- New npm deps for the editor checked on secure.software; F-11 and F-12 accepted (override-ok).
 - Production CSP without 'unsafe-inline' for styles.

@@ -20,10 +20,10 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | T-UI-12 | S-UI-10 | Unknown/duplicate ignored, missing appended, non-list → default, warnings emitted | auto | passing |
 | T-UI-13 | S-UI-07 | Reorder in UI persists across app restart | manual | pass 2026-12-10 (order, Ubuntu 24.04); hidden-tab persistence not yet confirmed |
 | T-UI-14 | S-UI-02 | Contrast formula correct (black/white 21, equal 1, #767676/white 4.54) | auto | passing |
+| T-UI-15 | S-UI-11 | Every preset defines all PAIRS colours; extra pairs (panel, focus, disabled) meet minRatio | auto | passing |
 | T-UI-16 | S-UI-04/13 | Custom theme for ratios 4.5..21: all pairs ≥ ratio, white bg, black fg; 21 → pure black/white | auto | passing (src/lib/theme.test.ts) |
 | T-UI-17 | S-UI-14 | Start with saved non-AA theme: no AA flash; with dark OS/GTK theme, select popup and spinners are light and readable | manual | planned |
 | T-UI-18 | S-UI-10/12 | Spec examples E-01, E-03, E-04 (read from Spec.md) give documented results | auto | passing (src/lib/examples.test.ts) |
-| T-UI-15 | S-UI-11 | Every preset defines all PAIRS colours; extra pairs (panel, focus, disabled) meet minRatio | auto | passing |
 | T-UI-19 | S-UI-15 | Guard: blocks on plain elements, buttons, checkboxes, select, read-only fields; allows in text inputs, textarea, contenteditable | auto | passing (src/lib/contextmenu.test.ts) |
 | T-UI-20 | S-UI-15 | Release build (`npx tauri build --no-bundle`): right-click on tab bar/tree/preview → no menu; in editor and text fields → Cut/Copy/Paste menu. `--debug` build → full menu with Inspect | manual | pass (Linux release, 2026-12-10); F5/Ctrl+R: no effect on Linux release; Windows/macOS open |
 
@@ -37,8 +37,8 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | T-CI-04 | S-CI-05 | `.github/dependabot.yml` contains `github-actions`, `npm`, `cargo` ecosystems — `src/ci.test.ts` | auto | pass |
 | T-CI-05 | S-CI-06 | CI run green on push: frontend, rust ×3 OS, rust-audit | auto (CI) | pass: run 48519385105 @ 58118f3, all 5 jobs green (earlier run 48447679027 failed on Windows: missing icon.ico) |
 | T-CI-06 | S-CI-07 | Workflow has `permissions: contents: read`, every checkout `persist-credentials: false`, only `actions/*` | manual | pass |
-| T-CI-08 | S-CI-06 | `cargo fmt --check` and `cargo clippy --all-targets -D warnings` clean | auto | passing locally; CI job `rust` (Linux) |
 | T-CI-07 | §4.1a | `npm ci` with Node < 22.12 fails with EBADENGINE | manual | planned |
+| T-CI-08 | S-CI-06 | `cargo fmt --check` and `cargo clippy --all-targets -D warnings` clean | auto | passing locally; CI job `rust` (Linux) |
 
 ## Functional
 
@@ -72,10 +72,10 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | ID | Spec | Description | Type | Status |
 |----|------|-------------|------|--------|
 | T-PRJ-01 | S-FUN-31 | Relative-path check rejects empty, `.`, `..`, absolute, `\\`, `:`, `//`; symlink escape and dangling symlink rejected | auto (Rust) | passing (project.rs: check_rel_rejects_escapes, safe_join_confines_and_rejects_symlink_escape) |
-| T-PRJ-02 | S-FUN-30 | Manifest defaults; invalid values → default + warning; unknown key warning; format missing → warning; format 0/"1"/newer/invalid TOML → error | auto (Rust) | passing (manifest_defaults_and_warnings, manifest_format_errors) |
+| T-PRJ-02 | S-FUN-30 | Manifest defaults; invalid values → default + warning; unknown key warning (top level and inside `[tabs]`/`[run]`/`[vcs]`, C3-09); non-table section warning; format missing → warning; format 0/"1"/newer/invalid TOML → error | auto (Rust) | passing (manifest_defaults_and_warnings, manifest_format_errors) |
 | T-PRJ-03 | S-FUN-30, S-UI-07 | `[tabs]` read as JSON; set/remove `[tabs]` keeps comments; name with quotes escaped | auto (Rust) | passing (manifest_tabs_as_json, set_tabs_keeps_comments, new_manifest_escapes_name) |
 | T-PRJ-04 | S-FUN-29/34 | Create builds layout + manifest + .gitattributes; create in non-empty folder / blank name fails; open non-project fails | auto (Rust) | passing (create_and_open, open_rejects_non_project) |
-| T-PRJ-05 | S-FUN-33 | Tree: `_order` first, rest alphabetical; dot-files, `_order`, `*.names.toml` hidden; unknown/duplicate `_order` entries warn; symlinks skipped; unknown tab error | auto (Rust) | passing (tree_order_and_filters, tree_skips_symlinks) |
+| T-PRJ-05 | S-FUN-33 | Tree: `_order` first, rest alphabetical; dot-files, `_order`, `*.names.toml` hidden; unknown/duplicate `_order` entries warn; symlinks skipped; unknown tab error; depth limit (levels below tab folder) and node limit warn (C3-10) | auto (Rust) | passing (tree_order_and_filters, tree_skips_symlinks, tree_limits) |
 | T-PRJ-06 | S-UI-07 | "Only for this project": tab changes go to ostory.toml (comments kept); unchecking removes `[tabs]`; user settings unchanged | manual | planned |
 | T-PRJ-07 | S-FUN-34 | New/Open via typed path and `~`; recent list; last project reopened at start; Close forgets it | manual | partial 2026-12-10 Linux: New + Story tree (start.md) ok; open/recent/reopen/close not yet reported |
 | T-PRJ-08 | S-FUN-33 | Tree keyboard: Up/Down/Home/End, Right expand/child, Left collapse/parent, Enter select; selected item shown in content pane | manual | planned |
@@ -88,12 +88,13 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 |----|------|-------------|------|--------|
 | T-TXT-01 | S-FUN-40 | Markdown renders headings, emphasis, code | auto | passing (src/lib/markdown.test.ts) |
 | T-TXT-02 | S-FUN-40, S-FUN-26 | Raw HTML/script escaped; javascript:/vbscript:/file: links dropped | auto | passing |
-| T-TXT-03 | S-FUN-35 | `@embed` parse: valid forms; bad paths/options rejected | auto | passing |
-| T-TXT-04 | S-FUN-35/40 | `@embed` rendered as escaped placeholder; invalid → warning block | auto | passing |
-| T-TXT-05 | S-FUN-38 | New item name: `.md` added, extension kept, bad names rejected | auto | passing (src/lib/project.test.ts) |
-| T-TXT-06 | S-FUN-38 | Read/write: CRLF→LF, create must not exist, rev conflict leaves file untouched, reserved/outside paths and non-UTF-8 rejected | auto (Rust) | passing (text_read_write_conflict, text_rejects_bad_targets) |
+| T-TXT-03 | S-FUN-35 | `@embed` parse: valid forms; bad paths/options and more than one `#` rejected | auto | passing |
+| T-TXT-04 | S-FUN-35/40 | `@embed` rendered as escaped placeholder; invalid → warning block; embed line directly after a paragraph line ends it (C3-08) | auto | passing |
+| T-TXT-05 | S-FUN-38 | New item name: `.md` added, extension kept, bad names rejected (incl. `*.names.toml`, C3-07) | auto | passing (src/lib/project.test.ts) |
+| T-TXT-06 | S-FUN-38 | Read/write: CRLF→LF, create must not exist, rev conflict leaves file untouched, reserved names in any segment / outside paths and non-UTF-8 rejected (C3-06); missing file → "not found" (C3-04); temp file `.<name>.tmp-ostory` never touches a user file (C3-18) | auto (Rust) | passing (text_read_write_conflict, text_rejects_bad_targets, read_missing_says_not_found, atomic_write_temp_name) |
 | T-TXT-07 | S-FUN-38/39/40 | In app: open, edit, autosave, Ctrl+S, preview toggle; edit file outside → Conflict + Reload/Overwrite; New item; Refresh | manual | pass (Linux dev, 2026-12-10) |
 | T-TXT-08 | S-FUN-39, S-FUN-26 | Production build (`npx tauri build --debug --no-bundle`): editor styled (CSP ok), selection readable in AA and Max | manual | pass (Linux release, 2026-12-10) |
+| T-TXT-09 | S-FUN-39 | Save safety (C3-01..04): type then Close project at once → text saved; type, change file outside, then click other item / tab / Close → refused with warning, buffer kept; delete file outside, type → Conflict, "Overwrite with my version" recreates it | manual | planned |
 
 ## Dependency security
 
@@ -104,7 +105,7 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | T-SEC-03 | S-SEC-05 | Release blocked when any status `pending`/`rejected` | manual | planned |
 | T-SEC-04 | S-SEC-06 | `cargo audit` and `cargo deny check` pass | auto | passing locally; CI job `rust-audit` |
 | T-SEC-05a | S-FUN-25 | Crate licences within allowlist (`cargo deny check licenses`) | auto | passing locally; CI job `rust-audit` |
-| T-SEC-05b | S-FUN-25 | npm licences within allowlist (`npm run licenses`); negative check: GPL / missing licence fail, `MIT OR GPL` passes | auto | passing locally; CI job `frontend` |
+| T-SEC-05b | S-FUN-25 | npm licences within allowlist (`npm run licenses`); SPDX parser: OR/AND precedence, parentheses, `WITH`, malformed fails (C3-05) | auto | passing (scripts/spdx.test.mjs; licence run in CI job `frontend`) |
 
 ## Process
 
@@ -119,5 +120,5 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 |----|------|-------------|------|--------|
 | T-HARD-01 | S-FUN-26 | Mermaid initialized with `securityLevel: 'strict'` | auto | planned |
 | T-HARD-02 | S-FUN-26 | Production CSP forbids inline script/style and remote origins | auto | passing (src/lib/config.test.ts) |
-| T-HARD-04 | S-FUN-28 | tauri.conf.json identifier == `io.github.maarten-boot.ostory` | auto | passing (src/lib/config.test.ts) |
 | T-HARD-03 | S-FUN-26 | Hostile mermaid sample (script/onerror payloads) renders without script execution or IPC call | auto | planned |
+| T-HARD-04 | S-FUN-28 | tauri.conf.json identifier == `io.github.maarten-boot.ostory` | auto | passing (src/lib/config.test.ts) |
