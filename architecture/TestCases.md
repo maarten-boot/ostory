@@ -25,7 +25,7 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | T-UI-18 | S-UI-10/12 | Spec examples E-01, E-03, E-04 (read from Spec.md) give documented results | auto | passing (src/lib/examples.test.ts) |
 | T-UI-15 | S-UI-11 | Every preset defines all PAIRS colours; extra pairs (panel, focus, disabled) meet minRatio | auto | passing |
 | T-UI-19 | S-UI-15 | Guard: blocks on plain elements, buttons, checkboxes, select, read-only fields; allows in text inputs, textarea, contenteditable | auto | passing (src/lib/contextmenu.test.ts) |
-| T-UI-20 | S-UI-15 | Release build (`npx tauri build --no-bundle`): right-click on tab bar/tree/preview → no menu; in editor and text fields → Cut/Copy/Paste menu. `--debug` build → full menu with Inspect | manual | planned |
+| T-UI-20 | S-UI-15 | Release build (`npx tauri build --no-bundle`): right-click on tab bar/tree/preview → no menu; in editor and text fields → Cut/Copy/Paste menu. `--debug` build → full menu with Inspect | manual | pass (Linux release, 2026-12-10); F5/Ctrl+R: no effect on Linux release; Windows/macOS open |
 
 ## CI
 
@@ -93,7 +93,7 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | T-TXT-05 | S-FUN-38 | New item name: `.md` added, extension kept, bad names rejected | auto | passing (src/lib/project.test.ts) |
 | T-TXT-06 | S-FUN-38 | Read/write: CRLF→LF, create must not exist, rev conflict leaves file untouched, reserved/outside paths and non-UTF-8 rejected | auto (Rust) | passing (text_read_write_conflict, text_rejects_bad_targets) |
 | T-TXT-07 | S-FUN-38/39/40 | In app: open, edit, autosave, Ctrl+S, preview toggle; edit file outside → Conflict + Reload/Overwrite; New item; Refresh | manual | pass (Linux dev, 2026-12-10) |
-| T-TXT-08 | S-FUN-39, S-FUN-26 | Production build (`npx tauri build --debug --no-bundle`): editor styled (CSP ok), selection readable in AA and Max | manual | planned |
+| T-TXT-08 | S-FUN-39, S-FUN-26 | Production build (`npx tauri build --debug --no-bundle`): editor styled (CSP ok), selection readable in AA and Max | manual | pass (Linux release, 2026-12-10) |
 
 ## Dependency security
 

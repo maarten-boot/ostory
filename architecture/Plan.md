@@ -33,9 +33,10 @@
 - [ ] Native folder dialog (`tauri-plugin-dialog`; S-SEC check first).
 - [x] Text editor + markdown preview + autosave + conflict handling + New item/Refresh (S-FUN-38..40) — 2026-12-10.
 - [x] T-TXT-07 pass (Linux dev).
-- [ ] T-TXT-08: production build, editor styled under CSP.
+- [x] T-TXT-08 pass (Linux release).
 - [x] Block webview context menu in release builds (S-UI-15) — 2026-12-10.
-- [ ] T-UI-20 manual (release build without `--debug`).
+- [x] T-UI-20 pass (Linux release).
+- [ ] Windows/macOS release: right-click menu blocked; check F5/Ctrl+R do not reload (WebView2 may) — block only if they do.
 - [ ] File watcher for automatic tree refresh (optional).
 - [ ] Open links from preview in system browser (needs opener plugin → S-SEC).
 - [ ] Code-split CodeMirror (bundle 680 kB) — low priority for a desktop app.
