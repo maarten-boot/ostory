@@ -130,7 +130,7 @@ Ost-ory: desktop app that combines plain/markdown text, pictures, small spreadsh
 
 | Area | Choice |
 |---|---|
-| Shell / backend | Tauri 2, Rust |
+| Shell / backend | Tauri 2, Rust ≥ 1.94 (MSRV, `rust-version`; set by tauri-plugin-dialog 2.9.0) |
 | Frontend | Svelte 5 + TypeScript |
 | Editor | CodeMirror 6 |
 | Markdown | markdown-it |
@@ -191,7 +191,7 @@ All entries subject to S-SEC check before adoption.
 - **S-FUN-31** Path confinement: every project file access goes through the Rust backend with a project-relative `/` path; segments must be plain names (no empty, `.`, `..`, `\`, `:`, NUL); the resolved path (symlinks followed) must stay inside the project root; dangling symlinks rejected.
 - **S-FUN-32** Text files UTF-8 with LF; writes are atomic (temp file `.<name>.tmp-ostory` in the same folder + rename; removed on failure), CRLF converted to LF.
 - **S-FUN-33** Tree per tab = folder hierarchy of that tab's folder. Order per folder from optional `_order` file (one name per line, `#` comments; unknown/duplicate entries → warning), unlisted items alphabetically after. Not shown: dot-files, `_order`, `*.names.toml`, symlinks (warning). Limits: 32 folder levels below the tab folder (deeper contents not listed), 20 000 items (warning). Tree reloaded on tab or project switch. Keyboard per WAI-ARIA tree pattern.
-- **S-FUN-34** Open/New project: folder typed as absolute path or `~/…` (native folder dialog later: needs `tauri-plugin-dialog` → S-SEC check). New: folder must not exist or be empty; creates layout, manifest from commented template, `story/start.md`. Recent projects (max 8) and last project in `settings.json` (`recentProjects`, `lastProject`); last project reopened at start (failure → warning).
+- **S-FUN-34** Open/New project: folder typed as absolute path or `~/…`, or chosen with "Browse…" (native dialog, `tauri-plugin-dialog`, only permission `dialog:allow-open`; F-13). Open: picked folder is opened at once. New: picked folder is the parent; project folder = parent + name (unsafe characters → `-`, empty → `new-story`), follows the Name field until the folder is edited by hand. The chosen path goes through the same checks as a typed one. New: folder must not exist or be empty; creates layout, manifest from commented template, `story/start.md`. Recent projects (max 8) and last project in `settings.json` (`recentProjects`, `lastProject`); last project reopened at start (failure → warning).
 - **S-FUN-35** Content formats (defined now, implemented with the editors): story embed = line on its own (also ends a running paragraph; at most one `#`) `@embed <tab-folder>/<path>[#<marker or range name>] [show=code|output|both]`; sheets = CSV, cells may hold `=formula`, named ranges in `<name>.names.toml` next to it; run cache key = sha256(source + language + runner version).
 
 ### 4.7 Backlog (ideas, not scheduled)

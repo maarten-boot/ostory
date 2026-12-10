@@ -81,3 +81,21 @@ export function newItemPath(folder: string, typed: string): string | { error: st
   if (/[\\/:\0]/.test(name) || name.startsWith(".") || name === "_order" || name.endsWith(".names.toml")) return { error: `invalid name: ${name}` };
   return `${folder}/${/\.[^.]+$/.test(name) ? name : `${name}.md`}`;
 }
+
+/** Folder of a new project: `<parent>/<name as folder name>` (S-FUN-34). Unsafe characters → "-"; empty → "new-story". */
+export function newProjectFolder(parent: string, name: string): string {
+  const folder = name.trim()
+    .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "-")
+    .replace(/\s+/g, "-")
+    .replace(/^[.\-]+|[.\-]+$/g, "") || "new-story";
+  const sep = parent.includes("\\") && !parent.includes("/") ? "\\" : "/";
+  return parent.replace(/[\\/]+$/, "") + sep + folder;
+}
+
+/** Native folder picker (S-FUN-34); null if cancelled or outside Tauri. */
+export async function pickFolder(title: string, defaultPath?: string): Promise<string | null> {
+  if (!isTauri()) return null;
+  const { open } = await import("@tauri-apps/plugin-dialog");
+  const r = await open({ directory: true, multiple: false, title, defaultPath: defaultPath || undefined });
+  return typeof r === "string" ? r : null;
+}

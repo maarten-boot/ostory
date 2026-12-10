@@ -81,6 +81,8 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | T-PRJ-08 | S-FUN-33 | Tree keyboard: Up/Down/Home/End, Right expand/child, Left collapse/parent, Enter select; selected item shown in content pane | manual | planned |
 | T-PRJ-09 | S-FUN-34 | Recent list: most recent first, no duplicates, max 8, junk dropped | auto | passing (src/lib/project.test.ts) |
 | T-PRJ-10 | S-FUN-33 | Visible tree rows follow expansion; parent navigation stops at tab folder | auto | passing (src/lib/project.test.ts) |
+| T-PRJ-11 | S-FUN-34 | New project folder from parent + name: separator of parent kept, unsafe characters → `-`, empty/dots → `new-story` | auto | passing (src/lib/project.test.ts) |
+| T-PRJ-12 | S-FUN-34 | Browse…: Open picks folder and opens it; New picks parent, folder follows Name; Cancel changes nothing; dialog is native and readable | manual | planned |
 
 ## Text items and editor
 

@@ -35,7 +35,9 @@
 - [ ] Manual UI rest: skip-hidden Alt+Arrow, hidden persists, broken settings.json quarantine, invalid theme warning, T-UI-17; Windows/macOS.
 - [ ] Manual tests T-PRJ-06..08.
 - [x] T-TXT-09 pass (Linux dev).
-- [ ] Native folder dialog (`tauri-plugin-dialog`; S-SEC check first).
+- [x] Native folder dialog "Browse…" (tauri-plugin-dialog 2.9.0, F-13; MSRV 1.94) — 2026-12-10.
+- [ ] Manual test T-PRJ-12 (Browse…; Linux, later Windows/macOS).
+- [ ] User machine: Rust ≥ 1.94 via rustup (distro rustc too old).
 - [ ] Windows/macOS release: right-click menu blocked; check F5/Ctrl+R do not reload (WebView2 may) — block only if they do.
 - [ ] File watcher for automatic tree refresh (optional).
 - [ ] Open links from preview in system browser (needs opener plugin → S-SEC).

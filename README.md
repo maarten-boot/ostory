@@ -7,7 +7,7 @@ Desktop app (Tauri 2 + Svelte 5) that combines text, pictures, sheets and code i
 ## Requirements
 
 - Node.js ≥ 22.12 (`.nvmrc`; `npm ci` refuses older versions). Ubuntu 24.04 apt ships 18.x → install Node 22 from nodejs.org.
-- Rust stable (rustup).
+- Rust ≥ 1.94 via rustup (`rust-version` in `src-tauri/Cargo.toml`); distro packages are often too old.
 - Linux: `build-essential pkg-config libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev libssl-dev`.
 
 ## Develop

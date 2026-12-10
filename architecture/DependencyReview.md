@@ -50,6 +50,7 @@ Hunting issues (TH…) = informational heuristics, non-blocking.
 | F-10 | chrono (crate) | 0.4.45 | RUSTSEC-2026-0543 unmaintained (no vulnerability) | In Cargo.lock only via optional serde_with feature; not in compiled graph (`cargo tree -i chrono` empty); cargo deny passes. | None; watch | info | 2026-12-09 |
 | F-11 | @lezer/markdown | 1.8.3 | SQ34302 "web-service credential in URI", TH17115 non-standard port | Verified in tarball: matches are CommonMark test fixtures in `test/` (`MAILTO:FOO@BAR.BAZ`, `foo@bar.example.com`, `irc://foo.bar:2233/baz`); not in `dist/`, not shipped; no real credential. False positive. | Accept | override-ok | 2026-12-10, user approved |
 | F-12 | argparse (via markdown-it) | 3.0.4 | License PSF-2.0, not on allowlist | PSF-2.0 is permissive (MIT-compatible, attribution notice). Used only by markdown-it's CLI (`bin/markdown-it.mjs`); the library does not import it → not in app bundle. | Accept: add as named exception in `scripts/check-licenses.mjs` OVERRIDES (not to the global allowlist) | override-ok | 2026-12-10, user approved |
+| F-13 | @tauri-apps/plugin-dialog | 2.9.0 | secure.software verdict SAFE, but header "License: unknown"; behaviour "executes files during installation or upon launch" (informational) | Same metadata issue as F-03: package.json `"MIT OR Apache-2.0"`, `LICENSE.spdx` (tauri) in tarball. No install scripts (only `build`), and `.npmrc` has ignore-scripts. | Override-ok (like F-03) | override-ok | 2026-12-10: tarball inspected (`npm pack`, not executed); user approved |
 
 ## Text editor dependencies — check 2026-12-10
 
@@ -82,6 +83,20 @@ Direct: @codemirror/state 6.7.6, @codemirror/view 6.44.2, @codemirror/commands 6
 | style-mod | 4.1.5 | pass | MIT | — |
 | uc.micro | 3.0.0 | pass | MIT | "possibly obfuscated" = Unicode tables |
 | w3c-keyname | 2.2.8 | pass | MIT | — |
+
+## Folder dialog dependencies — check 2026-12-10
+
+npm: `@tauri-apps/plugin-dialog` 2.9.0 (only dependency `@tauri-apps/api` ^2.13.0, already installed) → 1 new package.
+Crate: `tauri-plugin-dialog =2.9.0` (3.0.0-alpha.* not used) → 5 new crates in Cargo.lock (406 → 411), no version changes of existing crates. Checked in a scratch copy, not yet in the repo.
+
+| Package | Version | Verdict | License | Notes |
+|---|---|---|---|---|
+| @tauri-apps/plugin-dialog (npm) | 2.9.0 | pass (SAFE; 0 vulns, no malware/tampering/secrets) | MIT OR Apache-2.0 (page: unknown) | F-13 |
+| tauri-plugin-dialog | 2.9.0 | cargo audit/deny ok | Apache-2.0 OR MIT | — |
+| tauri-plugin-fs | 2.8.0 | cargo audit/deny ok | Apache-2.0 OR MIT | pulled in by dialog; no `fs:*` permission granted, so not reachable from the UI |
+| tauri-plugin | 2.8.0 | cargo audit/deny ok | Apache-2.0 OR MIT | plugin build helper |
+| rfd | 0.18.0 | cargo audit/deny ok | MIT | native dialogs (GTK on Linux, already in tree via tauri) |
+| objc2-uniform-type-identifiers | 0.3.2 | cargo audit/deny ok | Zlib OR Apache-2.0 OR MIT | macOS only |
 
 ## Transitive npm dependencies — scaffold lockfile 2026-12-09
 
@@ -127,3 +142,4 @@ Informational (pass, noted):
 | 2026-12-10 | crosscheck 02 | lockfile diff since e955a60; npm audit; cargo audit 0.23.0; cargo deny 0.22.3; `npm run licenses` | package-lock (only root `engines` added), Cargo.lock (no change); 65 installed npm pkgs | no new/changed packages → no secure.software lookup; 0 vulnerabilities; chrono F-10 unchanged; licences ok (MPL-2.0 = lightningcss, F-08) |
 | 2026-12-10 | text editor deps (CodeMirror 6, markdown-it) | web lookup secure.software (subagent); `npm run licenses` | 29 new npm packages (section "Text editor dependencies"); 25 looked up | 24 pass; F-11 (@lezer/markdown, false-positive secret in test fixtures) and F-12 (argparse PSF-2.0, CLI only) override-ok by user 2026-12-10 |
 | 2026-12-10 | crosscheck 03 | lockfile diff since 660df63; npm audit; cargo audit 0.23.0; cargo deny 0.22.3; `npm run licenses` (new SPDX parser) | package-lock = the 29 checked editor packages; Cargo.lock: edges only, 406 crates | no unchecked package; 0 vulnerabilities; chrono F-10 unchanged; licences ok (95 pkgs) |
+| 2026-12-10 | folder dialog (S-FUN-34) | secure.software web lookup (npm); cargo audit 0.23.0 + cargo deny 0.22.3 on scratch copy; `npm pack` inspection | 1 npm pkg, 5 new crates (411) | npm pass with licence-metadata note (F-13 override-ok, user 2026-12-10); crates: 0 vulns, chrono F-10 unchanged, deny ok |

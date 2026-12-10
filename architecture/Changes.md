@@ -18,6 +18,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - Projects: New/Open/Close, recent list, reopen last project; `ostory.toml` manifest; tree per tab with `_order`; per-project tab order; path confinement for all project file access.
 - Text editor (CodeMirror 6) for all text items: autosave, Ctrl+S, conflict detection with reload/overwrite, markdown preview, New item, tree Refresh.
 - Node ≥ 22.12 required (`engines`, `engine-strict`, `.nvmrc`).
+- "Browse…" folder dialog for Open/New project (tauri-plugin-dialog 2.9.0).
+- Rust ≥ 1.94 required (`rust-version`).
 - Release builds block the webview's own right-click menu (Reload, Back, Inspect) except in text fields and the editor (S-UI-15).
 - CI runs on push to `main`/`scaffold`, pull requests to `main`, and manually.
 

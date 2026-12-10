@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addRecent, recentList, parentPath, visibleRows, type TreeNode } from "./project";
+import { addRecent, recentList, parentPath, visibleRows, newProjectFolder, type TreeNode } from "./project";
 
 const n = (path: string, children?: TreeNode[]): TreeNode =>
   ({ name: path.split("/").pop()!, path, dir: !!children, children: children ?? [] });
@@ -32,5 +32,20 @@ describe("new item name (S-FUN-38)", () => {
     expect(newItemPath("text", "notes")).toBe("text/notes.md");
     expect(newItemPath("code/src", "main.rs")).toBe("code/src/main.rs");
     for (const bad of ["", " ", "a/b", "..", ".hidden", "_order", "c:x", "a\\b", "x.names.toml"]) expect(newItemPath("text", bad)).toHaveProperty("error");
+  });
+});
+
+describe("T-PRJ-11 new project folder from parent + name (S-FUN-34)", () => {
+  it("joins with the parent's separator and makes a safe folder name", () => {
+    expect(newProjectFolder("/home/u/stories", "My Story")).toBe("/home/u/stories/My-Story");
+    expect(newProjectFolder("/home/u/stories/", "a/b:c")).toBe("/home/u/stories/a-b-c");
+    expect(newProjectFolder("/", "x")).toBe("/x");
+    expect(newProjectFolder("C:\\Users\\u", "Plan")).toBe("C:\\Users\\u\\Plan");
+    expect(newProjectFolder("C:\\", "Plan")).toBe("C:\\Plan");
+  });
+  it("empty or only-dots name → new-story", () => {
+    expect(newProjectFolder("/p", "")).toBe("/p/new-story");
+    expect(newProjectFolder("/p", " .. ")).toBe("/p/new-story");
+    expect(newProjectFolder("/p", ".hidden.")).toBe("/p/hidden");
   });
 });

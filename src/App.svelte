@@ -6,7 +6,7 @@
   import { onMount } from "svelte";
   import { ALL_TABS, UNHIDEABLE, moveTab, normalize, setHidden, shiftTab, visibleTabs, type TabConfig, type TabName, type RawTabConfig } from "./lib/tabs";
   import { saveSettings, settingsPath, type Settings } from "./lib/settings";
-  import { addRecent, recentList, closeProject, createProject, newItemPath, openProject, projectTree, saveProjectTabs, writeText, type ProjectInfo, type TreeNode } from "./lib/project";
+  import { addRecent, recentList, closeProject, createProject, newItemPath, newProjectFolder, openProject, pickFolder, projectTree, saveProjectTabs, writeText, type ProjectInfo, type TreeNode } from "./lib/project";
   import Tree from "./components/Tree.svelte";
   import Editor from "./components/Editor.svelte";
   import { DEFAULT_THEME, MIN_RATIO_FLOOR, PRESET_NAMES, applyTheme, clampRatio, normalizeTheme, themeFor, type PresetName, type ThemeConfig } from "./lib/theme";
@@ -21,6 +21,18 @@
   let showProject: "open" | "new" | null = $state(null);
   let projDir = $state("");
   let projName = $state("");
+  let newParent: string | null = null; // parent picked with Browse… for New; folder follows the name
+
+  /** Browse… (S-FUN-34): Open → pick the project folder and open it; New → pick the parent folder. */
+  async function browse() {
+    const isNew = showProject === "new";
+    let p: string | null;
+    try { p = await pickFolder(isNew ? "Parent folder for the new project" : "Open project folder", projDir.trim() || undefined); }
+    catch (e) { warn(`folder dialog failed: ${e}`); return; }
+    if (!p) return;
+    if (isNew) { newParent = p; projDir = newProjectFolder(p, projName); }
+    else { projDir = p; await submitProject(); }
+  }
   let treeNodes: TreeNode[] = $state([]);
   let selected: string | null = $state(null);
   let recent: string[] = $state([]);
@@ -220,8 +232,10 @@
 
   {#if showProject}
     <form id="project-panel" class="panel" onsubmit={(e) => { e.preventDefault(); submitProject(); }}>
-      <label>Folder <input type="text" size="40" bind:value={projDir} required placeholder="~/stories/my-story" /></label>
-      {#if showProject === "new"}<label>Name <input type="text" size="20" bind:value={projName} required /></label>{/if}
+      <label>Folder <input type="text" size="40" bind:value={projDir} required placeholder="~/stories/my-story" oninput={() => (newParent = null)} /></label>
+      <button type="button" onclick={browse}>Browse…</button>
+      {#if showProject === "new"}<label>Name <input type="text" size="20" bind:value={projName} required
+        oninput={() => { if (newParent) projDir = newProjectFolder(newParent, projName); }} /></label>{/if}
       <button type="submit">{showProject === "new" ? "Create" : "Open"}</button>
       {#if showProject === "open" && recent.length}
         <span class="muted">Recent:</span>

@@ -23,6 +23,7 @@
     "@codemirror/view": "6.44.2",
     "@lezer/highlight": "1.2.5",
     "@tauri-apps/api": "2.13.0",
+    "@tauri-apps/plugin-dialog": "2.9.0",
     "markdown-it": "15.0.3"
   },
   "devDependencies": {

@@ -146,6 +146,8 @@ fn project_save_tabs(
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // S-FUN-34: native folder picker; only `dialog:allow-open` granted (capabilities/default.json).
+        .plugin(tauri_plugin_dialog::init())
         .manage(Current::default())
         .invoke_handler(tauri::generate_handler![
             load_settings,
