@@ -12,7 +12,7 @@
 
 ## GitHub write actions needed (user, S-PROC-09)
 
-- [ ] Push branches: `git push -u origin main scaffold architecture`
+- [ ] Push branches: `git push -u origin main scaffold architecture` (after token fix; see Handover-2026-12-10.md)
 
 ## Next
 
