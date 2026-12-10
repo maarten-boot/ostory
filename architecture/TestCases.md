@@ -8,8 +8,8 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 |----|------|-------------|------|--------|
 | T-UI-01 | S-UI-01 | Default theme: background #FFFFFF, text #000000 | auto | passing (src/lib/theme.test.ts) |
 | T-UI-02 | S-UI-02 | Every fg/bg pair in each theme ≥ 4.5:1 (computed WCAG ratio) | auto | passing (src/lib/theme.test.ts) |
-| T-UI-03 | S-UI-03 | Interactive control raises contrast; change applied live | manual/auto | planned |
-| T-UI-04 | S-UI-03 | Config file setting loads and applies contrast level | auto | planned |
+| T-UI-03 | S-UI-03/12 | Contrast select + Min ratio field change colours live and persist across restart | manual | planned |
+| T-UI-04 | S-UI-03/12 | `theme` from settings.json parsed; invalid preset/ratio → default/clamp + warnings | auto | passing (src/lib/theme.test.ts) |
 | T-UI-05 | S-UI-04 | Presets AA/AAA/Max give all pairs ≥ 4.5 / 7 / 21 | auto | passing (src/lib/theme.test.ts) |
 | T-UI-06 | S-UI-05 | Custom ratio < 4.5 rejected or clamped to 4.5 | auto | passing (src/lib/theme.test.ts) |
 | T-UI-07 | S-UI-06 | `tabs.order` from config applied | auto | passing (src/lib/tabs.test.ts) |
@@ -20,6 +20,7 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | T-UI-12 | S-UI-10 | Unknown/duplicate ignored, missing appended, non-list → default, warnings emitted | auto | passing |
 | T-UI-13 | S-UI-07 | Reorder in UI persists across app restart | manual | pass 2026-12-10 (order, Ubuntu 24.04); hidden-tab persistence not yet confirmed |
 | T-UI-14 | S-UI-02 | Contrast formula correct (black/white 21, equal 1, #767676/white 4.54) | auto | passing |
+| T-UI-16 | S-UI-04/13 | Custom theme for ratios 4.5..21: all pairs ≥ ratio, white bg, black fg; 21 → pure black/white | auto | passing (src/lib/theme.test.ts) |
 | T-UI-15 | S-UI-11 | Every preset defines all PAIRS colours; extra pairs (panel, focus, disabled) meet minRatio | auto | passing |
 
 ## CI

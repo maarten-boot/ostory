@@ -28,3 +28,6 @@
 16. **User**: use /etc/ssl/certs/ca-certificates.crt? **Claude**: yes: `npm config set cafile /etc/ssl/certs/ca-certificates.crt` + `NODE_EXTRA_CA_CERTS` same file; cargo/git/curl already use system store.
 17. **User**: npm ci works; starting `npm run tauri dev` (manual UI test).
 18. **User**: drag and Alt+Arrow work, restart keeps order. **Claude**: T-UI-08 UI + T-UI-13 marked pass (Linux); skip-hidden, hidden persistence, quarantine still open.
+19. **User**: after app ends, arrow keys show escape sequences; Ctrl-C fixes it. **Claude**: `tauri dev` still running in foreground (watcher); Ctrl-C is the normal end. User: Ctrl-C fine.
+20. **User**: next: contrast preset selector.
+   **Claude**: theme.ts: `customTheme(r)` (lighten panel, darken greys/accent per hue until all pairs ≥ r), `normalizeTheme` (tolerant, warnings), `themeFor`. App.svelte: "Contrast" select (AA/AAA/Max/Custom…) + "Min ratio" field, live apply, saved as `settings.theme`. No Rust change (generic JSON). Spec S-UI-12/13, T-UI-03/04/16. vitest 44/44, svelte-check 0/0, build ok. Manual T-UI-03 pending.

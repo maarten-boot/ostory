@@ -13,6 +13,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - Tauri 2 + Svelte 5 scaffold: tabbed shell, WCAG theme module with AA/AAA/Max presets.
 - Configurable tab order and visibility (drag, Alt+Arrow, settings.json).
 - CI workflow (frontend, cargo test on Linux/Windows/macOS, cargo audit/deny), Dependabot (actions, npm, cargo), pin tests.
+- Contrast selector in tab bar: AA, AAA, Max, Custom minimum ratio; saved in settings.json (`theme`).
 - Node ≥ 22.12 required (`engines`, `engine-strict`, `.nvmrc`).
 
 ### Fixed

@@ -38,6 +38,8 @@ IDs: `S-PROC-nn` process, `S-UI-nn` user interface, `S-CI-nn` CI/CD, `S-SEC-nn` 
 - **S-UI-08** Tabs can be hidden (`tabs.hidden`, "Tabs…" panel); Story tab can never be hidden.
 - **S-UI-09** Default order: Story, Text, Picture, Sheet, Code.
 - **S-UI-10** Invalid config: unknown/duplicate names ignored, missing tabs appended; unreadable file moved to `settings.json.broken-<unix-time>` (never overwritten) and defaults used; warnings shown to user. Reset to default available.
+- **S-UI-12** Contrast control: "Contrast" select in the tab bar (AA (4.5:1), AAA (7:1), Max (21:1), Custom…); Custom shows a "Min ratio" number field (4.5–21, step 0.5, applied on change/Enter). Applied live, saved to `settings.json` as `theme: { preset, customRatio }`. Invalid config: unknown preset → AA, non-number ratio → 4.5, out-of-range ratio clamped to 4.5..21; warning shown for each.
+- **S-UI-13** Custom theme generation: white background, black text and focus ring kept; panel grey lightened, and greys/accent darkened (same hue) just enough that every S-UI-02 pair meets the ratio; result rounded away from failure. At ≥ ~19:1 the result is pure black/white.
 - **S-UI-11** Contrast test covers all theme pairs incl. panel background, focus ring and disabled text (`--fg-disabled`). Focus ring black, 2px, offset 2px. Unhideable controls use `aria-disabled` (native disabled styling is not themeable).
 
 Example `settings.json`:
@@ -47,7 +49,8 @@ Example `settings.json`:
   "tabs": {
     "order": ["Story", "Code", "Text", "Picture", "Sheet"],
     "hidden": ["Sheet"]
-  }
+  },
+  "theme": { "preset": "Custom", "customRatio": 9 }
 }
 ```
 

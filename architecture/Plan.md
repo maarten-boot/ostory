@@ -8,7 +8,7 @@
 - S-SEC checks: direct + transitive npm on secure.software; crates via cargo metadata, cargo audit, cargo deny. Findings F-01..F-10 decided.
 - Scaffold Tauri 2 + Svelte 5 (branch `scaffold`): tab shell, theme presets AA/AAA/Max, configurable tab order/visibility, settings.json.
 - Crosscheck 2026-12-10-01 and its fixes (B-01..B-03, M-01..M-09, E-01..E-02).
-- Tests: vitest 23/23, cargo test 6/6, svelte-check clean.
+- Tests: vitest 44/44, cargo test 6/6, svelte-check clean.
 
 ## GitHub write actions needed (user, S-PROC-09)
 
@@ -21,7 +21,8 @@
 - [x] Bundle identifier `io.github.maarten-boot.ostory`; GitHub remote maarten-boot/ostory.
 - [x] Manual UI test Linux: drag, Alt+Arrow, order persists (T-UI-08 UI, T-UI-13) — 2026-12-10.
 - [ ] Manual UI rest: skip-hidden Alt+Arrow, hidden persists, broken settings.json quarantine; Windows/macOS.
-- [ ] Contrast preset selector in UI + custom ratio + `theme` in settings.json (S-UI-03/04).
+- [x] Contrast preset selector + custom ratio + `theme` in settings.json (S-UI-03/04/12/13) — 2026-12-10.
+- [ ] Manual test T-UI-03 (contrast control live + persists).
 - [x] CI workflow + Dependabot written (S-CI-01..07), pin tests T-CI-01/02/04 automated.
 - [ ] First CI run green (T-CI-05) — after user push.
 - [x] Node ≥ 22.12 on user's Ubuntu 24.04 host.

@@ -1,9 +1,11 @@
 <script lang="ts">
   // S-FUN-02/03: one notebook tab per type, tree left, content pane center.
   // S-UI-06..10: user-configurable tab order (drag, keyboard, settings.json) and hiding.
+  // S-UI-03/04: contrast preset selector (AA/AAA/Max/Custom ratio), stored as settings.theme.
   import { onMount } from "svelte";
   import { ALL_TABS, UNHIDEABLE, moveTab, normalize, setHidden, shiftTab, visibleTabs, type TabConfig, type TabName, type RawTabConfig } from "./lib/tabs";
   import { loadSettings, saveSettings, settingsPath, type Settings } from "./lib/settings";
+  import { DEFAULT_THEME, MIN_RATIO_FLOOR, PRESET_NAMES, applyTheme, clampRatio, normalizeTheme, themeFor, type PresetName, type ThemeConfig } from "./lib/theme";
 
   let settings: Settings = {};
   let cfg: TabConfig = $state(normalize(undefined).config);
@@ -12,7 +14,11 @@
   let dragging: TabName | null = $state(null);
   let showConfig = $state(false);
   let path = $state("");
+  let themeCfg: ThemeConfig = $state({ ...DEFAULT_THEME });
+  let ratioInput: number | null = $state(DEFAULT_THEME.customRatio); // bind:value on type=number yields number | null
   const tabs = $derived(visibleTabs(cfg));
+
+  $effect(() => applyTheme(document.documentElement, themeFor(themeCfg)));
 
   onMount(async () => {
     path = await settingsPath();
@@ -20,15 +26,33 @@
     settings = r.settings;
     const n = normalize(settings.tabs as RawTabConfig | undefined);
     cfg = n.config;
-    warnings = r.error ? [`settings file ignored: ${r.error}`, ...n.warnings] : n.warnings;
+    const th = normalizeTheme(settings.theme);
+    themeCfg = th.config;
+    ratioInput = th.config.customRatio;
+    warnings = [...(r.error ? [`settings file ignored: ${r.error}`] : []), ...n.warnings, ...th.warnings];
     if (!visibleTabs(cfg).includes(active)) active = visibleTabs(cfg)[0];
   });
+
+  async function persist(patch: Settings) {
+    settings = { ...settings, ...patch };
+    try { await saveSettings(settings); } catch (e) { warnings = [...warnings, `could not save settings: ${e}`]; }
+  }
 
   async function update(next: TabConfig) {
     cfg = next;
     if (!visibleTabs(cfg).includes(active)) active = visibleTabs(cfg)[0];
-    settings = { ...settings, tabs: { order: cfg.order, hidden: cfg.hidden } };
-    try { await saveSettings(settings); } catch (e) { warnings = [...warnings, `could not save settings: ${e}`]; }
+    await persist({ tabs: { order: cfg.order, hidden: cfg.hidden } });
+  }
+
+  async function setTheme(next: ThemeConfig) {
+    themeCfg = next;
+    ratioInput = next.customRatio;
+    await persist({ theme: { preset: next.preset, customRatio: next.customRatio } });
+  }
+
+  function commitRatio() {
+    const v = clampRatio(ratioInput ?? NaN); // empty/invalid -> 4.5 (S-UI-05)
+    setTheme({ ...themeCfg, customRatio: v });
   }
 
   function onKey(e: KeyboardEvent, t: TabName) {
@@ -63,7 +87,26 @@
         >{t}</button>
       {/each}
     </div>
+    <div class="tools">
+      <label class="contrast">Contrast
+        <select value={themeCfg.preset}
+          onchange={(e) => setTheme({ ...themeCfg, preset: (e.currentTarget as HTMLSelectElement).value as PresetName })}>
+          {#each PRESET_NAMES as p}
+            <option value={p}>{p === "AA" ? "AA (4.5:1)" : p === "AAA" ? "AAA (7:1)" : p === "Max" ? "Max (21:1)" : "Custom…"}</option>
+          {/each}
+        </select>
+      </label>
+      {#if themeCfg.preset === "Custom"}
+        <label class="contrast">Min ratio
+          <input type="number" min={MIN_RATIO_FLOOR} max="21" step="0.5" inputmode="decimal" size="4"
+            bind:value={ratioInput} onchange={commitRatio}
+            onkeydown={(e) => { if (e.key === "Enter") commitRatio(); }}
+            aria-describedby="ratio-hint" />:1
+        </label>
+        <span id="ratio-hint" class="sr-only">4.5 to 21; lower values are raised to 4.5</span>
+      {/if}
     <button class="cfg" aria-expanded={showConfig} aria-controls="tab-config" onclick={() => (showConfig = !showConfig)}>Tabs…</button>
+    </div>
   </div>
 
   {#if showConfig}
@@ -105,7 +148,12 @@
   .tabs button { border-bottom: none; }
   .tabs button.selected { background: var(--bg-selected); color: var(--fg-selected); }
   .tabs button.dragging { outline: 2px dashed var(--focus); }
-  button:focus-visible, input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .tools { display: flex; align-items: center; gap: 12px; padding: 0 0 0 8px; }
+  .contrast { display: flex; align-items: center; gap: 6px; color: var(--fg); }
+  select, input[type="number"] { background: var(--bg); color: var(--fg); border: 1px solid var(--border); font: inherit; padding: 3px 4px; }
+  input[type="number"] { width: 5em; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  select:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   input[type="checkbox"] { accent-color: var(--accent); }
   label:has(input[aria-disabled="true"]) { color: var(--fg-disabled); }
   .panel { display: flex; gap: 16px; align-items: center; margin: 0; border: 0; border-bottom: 1px solid var(--border); background: var(--bg-panel); color: var(--fg); padding: 8px; }
