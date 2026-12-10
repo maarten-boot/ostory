@@ -24,7 +24,7 @@ describe("@embed lines (S-FUN-35)", () => {
     expect(parseEmbed("@embedded")).toBeNull();
   });
   it("T-TXT-03 parseEmbed rejects bad paths/options", () => {
-    for (const bad of ["@embed", "@embed ../x", "@embed other/x", "@embed code/../x", "@embed code", "@embed code/a show=all", "@embed code/a\\b"]) {
+    for (const bad of ["@embed", "@embed ../x", "@embed other/x", "@embed code/../x", "@embed code", "@embed code/a show=all", "@embed code/a\\b", "@embed code/a#b#c"]) {
       expect(parseEmbed(bad), bad).toHaveProperty("error");
     }
   });
@@ -34,5 +34,11 @@ describe("@embed lines (S-FUN-35)", () => {
     expect(h).toContain("code/a&lt;b&gt;.py#x");
     expect(h).toContain("embed-error");
     expect(h).not.toContain("<b>");
+  });
+  it("T-TXT-04 embed line directly after a paragraph line ends the paragraph (C3-08)", () => {
+    const h = renderMarkdown("Intro text\n@embed code/a.py\nmore\n");
+    expect(h).toContain("<p>Intro text</p>");
+    expect(h).toContain('class="embed"');
+    expect(h).toContain("<p>more</p>");
   });
 });

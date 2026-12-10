@@ -13,7 +13,9 @@ export function parseEmbed(line: string): Embed | { error: string } | null {
   const parts = (m[1] ?? "").trim().split(/\s+/).filter(Boolean);
   if (!parts.length) return { error: "@embed needs a path" };
   const [target, ...opts] = parts;
-  const [path, name = null] = target.split("#", 2) as [string, string?];
+  const hashes = target.split("#");
+  if (hashes.length > 2) return { error: `more than one # in embed target: ${target}` }; // C3-08
+  const [path, name = null] = hashes as [string, string?];
   const segs = path.split("/");
   if (segs.length < 2 || !KIND_DIRS.includes(segs[0]) || segs.some((s) => s === "." || s === ".." || !SEG.test(s))) {
     return { error: `invalid embed path: ${path}` };
@@ -42,7 +44,7 @@ export function createMarkdown() {
     tok.map = [startLine, startLine + 1];
     state.line = startLine + 1;
     return true;
-  });
+  }, { alt: ["paragraph"] }); // C3-08: an @embed line also ends a running paragraph
   md.renderer.rules.ost_embed = (tokens, i) => {
     const e = (tokens[i].meta as { embed: Embed | { error: string } }).embed;
     const esc = md.utils.escapeHtml;

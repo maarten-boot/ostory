@@ -31,6 +31,6 @@ describe("new item name (S-FUN-38)", () => {
   it("T-TXT-05 adds .md, keeps extension, rejects bad names", () => {
     expect(newItemPath("text", "notes")).toBe("text/notes.md");
     expect(newItemPath("code/src", "main.rs")).toBe("code/src/main.rs");
-    for (const bad of ["", " ", "a/b", "..", ".hidden", "_order", "c:x", "a\\b"]) expect(newItemPath("text", bad)).toHaveProperty("error");
+    for (const bad of ["", " ", "a/b", "..", ".hidden", "_order", "c:x", "a\\b", "x.names.toml"]) expect(newItemPath("text", bad)).toHaveProperty("error");
   });
 });

@@ -45,7 +45,8 @@ network = false
 autocommit_min = 10
 "#;
 
-const GITATTRIBUTES: &str = "* text=auto eol=lf\n*.png binary\n*.jpg binary\n";
+const GITATTRIBUTES: &str =
+    "* text=auto eol=lf\n*.png binary\n*.jpg binary\n*.jpeg binary\n*.gif binary\n*.webp binary\n*.ico binary\n";
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct Run {
@@ -177,6 +178,21 @@ fn int_in(
     }
 }
 
+/// Warn about keys of a table section that Ost-ory does not know (C3-09).
+fn unknown_keys(t: Option<&Item>, section: &str, known: &[&str], w: &mut Vec<String>) {
+    let Some(t) = t else { return };
+    match t.as_table_like() {
+        Some(tl) => {
+            for (k, _) in tl.iter() {
+                if !known.contains(&k) {
+                    w.push(format!("{MANIFEST}: unknown key ignored: {section}.{k}"));
+                }
+            }
+        }
+        None => w.push(format!("{MANIFEST}: [{section}] must be a table; ignored")),
+    }
+}
+
 /// Tolerant parse: invalid TOML or a too-new/invalid `format` is an error; everything else
 /// falls back to defaults with a warning (like settings.json, S-UI-10).
 pub fn parse_manifest(text: &str) -> Result<(Manifest, Vec<String>), String> {
@@ -238,6 +254,11 @@ pub fn parse_manifest(text: &str) -> Result<(Manifest, Vec<String>), String> {
         autocommit_min: int_in(doc.get("vcs"), "autocommit_min", 0, 1440, 10, &mut w, "vcs"),
     };
 
+    if doc.get("tabs").is_some_and(|i| i.is_table_like()) {
+        unknown_keys(doc.get("tabs"), "tabs", &["order", "hidden"], &mut w);
+    }
+    unknown_keys(run_t, "run", &["timeout_s", "network"], &mut w);
+    unknown_keys(doc.get("vcs"), "vcs", &["autocommit_min"], &mut w);
     for (k, _) in doc.iter() {
         if !["format", "name", "tabs", "run", "vcs"].contains(&k) {
             w.push(format!("{MANIFEST}: unknown key ignored: {k}"));
@@ -282,10 +303,19 @@ pub fn new_manifest(name: &str) -> String {
 
 /// Atomic write (temp file + rename); content is UTF-8 with LF line endings (S-FUN-32).
 pub fn atomic_write(path: &Path, content: &str) -> Result<(), String> {
-    let tmp = path.with_extension("tmp-ostory");
+    // C3-18: temp = ".<full name>.tmp-ostory" (dot → hidden in tree; cannot hit a user file "x.tmp-ostory").
+    let name = path
+        .file_name()
+        .ok_or_else(|| format!("{}: no file name", path.display()))?;
+    let tmp = path.with_file_name(format!(".{}.tmp-ostory", name.to_string_lossy()));
     let text = content.replace("\r\n", "\n");
-    fs::write(&tmp, text).map_err(|e| format!("{}: {e}", tmp.display()))?;
-    fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))
+    let r = fs::write(&tmp, text)
+        .map_err(|e| format!("{}: {e}", tmp.display()))
+        .and_then(|_| fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display())));
+    if r.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    r
 }
 
 // ---------- create / open ----------
@@ -372,9 +402,11 @@ fn check_item_rel(rel: &str) -> Result<(), String> {
     if !KINDS.iter().any(|(_, d)| *d == top) || parts.next().is_none() {
         return Err(format!("not an item path: {rel:?}"));
     }
-    let name = rel.rsplit('/').next().unwrap_or_default();
-    if name.starts_with('.') || name == ORDER_FILE {
-        return Err(format!("reserved file name: {name:?}"));
+    // C3-06/C3-07: every segment, not only the last; same filter as the tree (S-FUN-33).
+    for seg in rel.split('/').skip(1) {
+        if seg.starts_with('.') || seg == ORDER_FILE || seg.ends_with(NAMES_SUFFIX) {
+            return Err(format!("reserved name: {seg:?}"));
+        }
     }
     Ok(())
 }
@@ -382,7 +414,11 @@ fn check_item_rel(rel: &str) -> Result<(), String> {
 pub fn read_text(root: &Path, rel: &str) -> Result<TextItem, String> {
     check_item_rel(rel)?;
     let p = safe_join(root, rel)?;
-    let meta = fs::metadata(&p).map_err(|e| format!("{rel}: {e}"))?;
+    let meta = fs::metadata(&p).map_err(|e| match e.kind() {
+        // Fixed text: the editor recognises it to recreate a file deleted outside (C3-04).
+        std::io::ErrorKind::NotFound => format!("{rel}: not found"),
+        _ => format!("{rel}: {e}"),
+    })?;
     if !meta.is_file() {
         return Err(format!("{rel}: not a file"));
     }
@@ -459,8 +495,18 @@ pub fn tree(root: &Path, kind: &str) -> Result<(Vec<Node>, Vec<String>), String>
         return Ok((vec![], w));
     }
     let mut count = 0;
-    let nodes = walk(&base, d, 0, &mut count, &mut w);
+    let lim = Limits {
+        depth: MAX_DEPTH,
+        nodes: MAX_NODES,
+    };
+    let nodes = walk(&base, d, 0, &lim, &mut count, &mut w);
     Ok((nodes, w))
+}
+
+/// Tree limits (S-FUN-33); parameter so tests can use small values.
+struct Limits {
+    depth: usize,
+    nodes: usize,
 }
 
 fn read_order(dir: &Path, rel: &str, w: &mut Vec<String>) -> Vec<String> {
@@ -482,9 +528,20 @@ fn read_order(dir: &Path, rel: &str, w: &mut Vec<String>) -> Vec<String> {
     out
 }
 
-fn walk(dir: &Path, rel: &str, depth: usize, count: &mut usize, w: &mut Vec<String>) -> Vec<Node> {
-    if depth > MAX_DEPTH {
-        w.push(format!("{rel}: deeper than {MAX_DEPTH} levels; not shown"));
+/// `depth` = folder levels below the tab folder; contents of level `lim.depth` folders are not listed.
+fn walk(
+    dir: &Path,
+    rel: &str,
+    depth: usize,
+    lim: &Limits,
+    count: &mut usize,
+    w: &mut Vec<String>,
+) -> Vec<Node> {
+    if depth >= lim.depth {
+        w.push(format!(
+            "{rel}: deeper than {} levels; not shown",
+            lim.depth
+        ));
         return vec![];
     }
     let entries = match fs::read_dir(dir) {
@@ -532,14 +589,14 @@ fn walk(dir: &Path, rel: &str, depth: usize, count: &mut usize, w: &mut Vec<Stri
     });
     let mut out = Vec::new();
     for (name, is_dir) in items {
-        if *count >= MAX_NODES {
-            w.push(format!("more than {MAX_NODES} items; tree truncated"));
+        if *count >= lim.nodes {
+            w.push(format!("more than {} items; tree truncated", lim.nodes));
             break;
         }
         *count += 1;
         let path = format!("{rel}/{name}");
         let children = if is_dir {
-            walk(&dir.join(&name), &path, depth + 1, count, w)
+            walk(&dir.join(&name), &path, depth + 1, lim, count, w)
         } else {
             vec![]
         };
@@ -621,6 +678,22 @@ mod tests {
         assert!(!m.run.network);
         assert_eq!(m.vcs.autocommit_min, 10);
         assert_eq!(w.len(), 6, "{w:?}");
+
+        // C3-09: unknown keys inside sections, non-table section
+        let (_, w) = parse_manifest(
+            "format = 1\n[run]\nfoo = 1\n[vcs]\nbar = 2\n[tabs]\norder = []\nextra = 1\n",
+        )
+        .unwrap();
+        assert_eq!(
+            w,
+            [
+                "ostory.toml: unknown key ignored: tabs.extra",
+                "ostory.toml: unknown key ignored: run.foo",
+                "ostory.toml: unknown key ignored: vcs.bar"
+            ]
+        );
+        let (_, w) = parse_manifest("format = 1\nrun = 5\n").unwrap();
+        assert_eq!(w, ["ostory.toml: [run] must be a table; ignored"]);
     }
 
     #[test]
@@ -721,6 +794,69 @@ mod tests {
         assert!(tree(&root, "Bogus").is_err());
     }
 
+    #[test]
+    fn tree_limits() {
+        // C3-10: depth = folder levels below the tab folder; node limit truncates with a warning.
+        let root = tmpdir("tree-lim");
+        let deep = root.join("text/l1/l2/l3");
+        fs::create_dir_all(&deep).unwrap();
+        fs::write(deep.join("x.md"), "").unwrap();
+        let base = root.join("text");
+        let lim = Limits {
+            depth: 3,
+            nodes: 100,
+        };
+        let (mut n, mut w) = (0, Vec::new());
+        let nodes = walk(&base, "text", 0, &lim, &mut n, &mut w);
+        let l3 = &nodes[0].children[0].children[0];
+        assert_eq!(l3.path, "text/l1/l2/l3");
+        assert!(l3.children.is_empty());
+        assert_eq!(w, ["text/l1/l2/l3: deeper than 3 levels; not shown"]);
+
+        for i in 0..5 {
+            fs::write(base.join(format!("f{i}.md")), "").unwrap();
+        }
+        let lim = Limits { depth: 3, nodes: 4 };
+        let (mut n, mut w) = (0, Vec::new());
+        let nodes = walk(&base, "text", 0, &lim, &mut n, &mut w);
+        assert_eq!(n, 4);
+        assert_eq!(nodes.len(), 4);
+        assert!(
+            w.contains(&"more than 4 items; tree truncated".to_string()),
+            "{w:?}"
+        );
+    }
+
+    #[test]
+    fn atomic_write_temp_name() {
+        // C3-18: a user file "a.tmp-ostory" is not touched; no temp left behind.
+        let root = tmpdir("atomic");
+        fs::write(root.join("a.tmp-ostory"), "mine").unwrap();
+        atomic_write(&root.join("a.md"), "x\r\n").unwrap();
+        assert_eq!(fs::read_to_string(root.join("a.md")).unwrap(), "x\n");
+        assert_eq!(
+            fs::read_to_string(root.join("a.tmp-ostory")).unwrap(),
+            "mine"
+        );
+        let left: Vec<_> = fs::read_dir(&root)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().into_string().unwrap())
+            .collect();
+        assert_eq!(left.len(), 2, "{left:?}");
+    }
+
+    #[test]
+    fn read_missing_says_not_found() {
+        // C3-04: fixed text the editor uses to recreate a file deleted outside.
+        let root = tmpdir("missing");
+        create(&root.join("p"), "T").unwrap();
+        assert_eq!(
+            read_text(&root.join("p"), "text/gone.md").unwrap_err(),
+            "text/gone.md: not found"
+        );
+    }
+
     #[cfg(unix)]
     #[test]
     fn tree_skips_symlinks() {
@@ -769,6 +905,9 @@ mod tests {
             "other/a.md",
             "text/_order",
             "text/.hidden",
+            "text/.hidden/a.md",
+            "text/_order/a.md",
+            "text/x.names.toml",
             "../x.md",
         ] {
             assert!(write_text(&r, bad, "x", None).is_err(), "{bad}");

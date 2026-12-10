@@ -1,7 +1,7 @@
 <script lang="ts">
   // S-FUN-38: text item editor (CodeMirror 6) with autosave, conflict handling, markdown preview (S-FUN-04).
   // Colours only from theme variables (S-UI-02); native selection uses the checked --fg-selected/--bg-selected pair.
-  import { onDestroy } from "svelte";
+  import { onDestroy, untrack } from "svelte";
   import { EditorState } from "@codemirror/state";
   import { EditorView, keymap, lineNumbers } from "@codemirror/view";
   import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
@@ -18,7 +18,7 @@
   let view: EditorView | null = null;
   let shadow: ShadowRoot | null = null;
   let rev: string | null = null;
-  let loadedPath = "";
+  let loadedPath = $state("");
   let status: "loading" | "saved" | "modified" | "saving" | "conflict" | "error" = $state("loading");
   let message = $state("");
   let doc = $state("");
@@ -79,30 +79,53 @@
     } catch (e) { status = "error"; message = String(e); loadedPath = ""; }
   }
 
-  /** Save current buffer; `force` overwrites a file changed outside the app (after explicit user choice). */
-  async function save(force = false) {
+  // Saves run one after another (C3-03): a save never starts with a rev that an earlier save will replace.
+  let chain: Promise<void> = Promise.resolve();
+  function save(force = false): Promise<void> {
     clearTimeout(timer);
+    chain = chain.then(() => doSave(force));
+    return chain;
+  }
+
+  /** Save current buffer; `force` overwrites a file changed or deleted outside the app (after explicit user choice). */
+  async function doSave(force: boolean) {
     if (!view || !loadedPath || (status !== "modified" && !force)) return;
     const p = loadedPath, text = view.state.doc.toString();
     status = "saving";
     try {
-      const base = force ? (await readText(p)).rev : rev;
-      rev = await writeText(p, text, base);
-      if (loadedPath === p) status = view.state.doc.toString() === text ? "saved" : "modified";
+      let base = rev;
+      if (force) {
+        // C3-04: file deleted outside → recreate it (rev null) instead of failing on the read.
+        try { base = (await readText(p)).rev; } catch (e) { if (/: not found$/.test(String(e))) base = null; else throw e; }
+      }
+      const next = await writeText(p, text, base);
+      if (loadedPath !== p) return; // item switched meanwhile (should not happen: switching waits for saves)
+      rev = next;
+      status = view.state.doc.toString() === text ? "saved" : "modified";
       message = "";
+      if (status === "modified") schedule();
     } catch (e) {
+      if (loadedPath !== p) return;
       message = String(e);
       status = /changed outside|deleted outside/.test(message) ? "conflict" : "error";
     }
   }
 
+  /** Save pending changes now. true when nothing is left unsaved (C3-01/C3-02: callers keep the item if false). */
+  export async function flush(): Promise<boolean> {
+    if (status === "modified" || status === "saving") await save();
+    if (status === "modified") await save(); // typed during the save
+    return !view || !loadedPath || status === "saved";
+  }
+
   async function reloadFromDisk() { await load(loadedPath); }
 
   // Switching items: save the old one first (Zim-style autosave), then load the new one.
+  // If the save fails (conflict/error) the old buffer stays, with its message (C3-02).
   $effect(() => {
     const p = path;
-    if (p === loadedPath) return;
-    (async () => { if (status === "modified") await save(); await load(p); })();
+    if (p === untrack(() => loadedPath)) return;
+    (async () => { if (loadedPath && !(await flush())) return; if (p === path) await load(p); })();
   });
 
   onDestroy(() => { if (status === "modified") void save(); clearTimeout(timer); view?.destroy(); });
@@ -115,7 +138,7 @@
 
 <div class="editor">
   <div class="toolbar">
-    <code class="path">{path}</code>
+    <code class="path">{loadedPath || path}</code>
     <span class="status" role="status">
       {status === "saved" ? "Saved" : status === "modified" ? "Modified" : status === "saving" ? "Saving…" : status === "loading" ? "Loading…" : status === "conflict" ? "Conflict" : "Error"}
     </span>

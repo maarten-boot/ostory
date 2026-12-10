@@ -71,6 +71,16 @@
       .catch((e) => warn(`${kind} tree: ${e}`));
   });
 
+  // C3-01/C3-02: pending editor changes are saved before anything unmounts or switches the editor.
+  let editor: ReturnType<typeof Editor> | undefined = $state();
+  async function editorFlushed(): Promise<boolean> {
+    if (!editor || (await editor.flush())) return true;
+    warn(`Unsaved changes in ${selected}: resolve the problem shown above the editor first.`);
+    return false;
+  }
+  async function selectItem(p: string | null) { if (p !== selected && (await editorFlushed())) selected = p; }
+  async function selectTab(t: TabName) { if (t !== active && (await editorFlushed())) active = t; }
+
   async function useProject(info: ProjectInfo) {
     project = info;
     selected = null;
@@ -84,6 +94,7 @@
   }
 
   async function submitProject() {
+    if (!(await editorFlushed())) return;
     try {
       await useProject(showProject === "new" ? await createProject(projDir, projName) : await openProject(projDir));
     } catch (e) { warn(`${showProject === "new" ? "create" : "open"} project failed: ${e}`); }
@@ -99,7 +110,8 @@
     if (typeof p !== "string") { warn(p.error); return; }
     try {
       await writeText(p, "", null);
-      newName = ""; showNew = false; selected = p; treeTick++;
+      newName = ""; showNew = false; treeTick++;
+      await selectItem(p);
     } catch (e) { warn(`create item failed: ${e}`); }
   }
   function treeNodesFind(path: string, nodes: TreeNode[] = treeNodes): TreeNode | undefined {
@@ -107,6 +119,7 @@
   }
 
   async function close() {
+    if (!(await editorFlushed())) return;
     await closeProject();
     project = null; projTabs = null; selected = null; treeNodes = [];
     const { lastProject: _drop, ...rest } = settings;
@@ -157,8 +170,7 @@
     } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
       e.preventDefault();
       const n = tabs[(i + (e.key === "ArrowLeft" ? -1 : 1) + tabs.length) % tabs.length];
-      active = n;
-      document.getElementById(`tab-${n}`)?.focus();
+      void selectTab(n).then(() => document.getElementById(`tab-${active}`)?.focus());
     }
   }
 </script>
@@ -175,7 +187,7 @@
           ondragend={() => (dragging = null)}
           ondragover={(e) => e.preventDefault()}
           ondrop={(e) => { e.preventDefault(); if (dragging) update({ ...cfg, order: moveTab(cfg.order, dragging, t) }); dragging = null; }}
-          onclick={() => (active = t)}
+          onclick={() => selectTab(t)}
           onkeydown={(e) => onKey(e, t)}
         >{t}</button>
       {/each}
@@ -259,13 +271,13 @@
             <button type="submit">Create</button>
           </form>
         {/if}
-        <Tree nodes={treeNodes} label="{active} items" {selected} onselect={(n) => (selected = n.path)} />
+        <Tree nodes={treeNodes} label="{active} items" {selected} onselect={(n) => selectItem(n.path)} />
       {:else}
         <p class="muted">No project open.</p>
       {/if}
     </aside>
     <section class="content" aria-label="{active} content">
-      {#if selected && !treeNodesFind(selected)?.dir && selected.startsWith(KIND_DIR[active] + "/")}<Editor path={selected} />
+      {#if selected && !treeNodesFind(selected)?.dir && selected.startsWith(KIND_DIR[active] + "/")}<Editor bind:this={editor} path={selected} />
       {:else}<p class="muted">Select an item in the {active} tree.</p>{/if}
     </section>
   </div>

@@ -77,6 +77,7 @@ export async function writeText(path: string, content: string, rev: string | nul
 export function newItemPath(folder: string, typed: string): string | { error: string } {
   const name = typed.trim();
   if (!name) return { error: "name is empty" };
-  if (/[\\/:\0]/.test(name) || name.startsWith(".") || name === "_order") return { error: `invalid name: ${name}` };
+  // Same reserved names as the tree filter (S-FUN-33, C3-07): hidden, _order, *.names.toml.
+  if (/[\\/:\0]/.test(name) || name.startsWith(".") || name === "_order" || name.endsWith(".names.toml")) return { error: `invalid name: ${name}` };
   return `${folder}/${/\.[^.]+$/.test(name) ? name : `${name}.md`}`;
 }

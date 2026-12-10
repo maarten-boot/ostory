@@ -3,6 +3,7 @@
 // No dependencies. Usage: node scripts/check-licenses.mjs   (run after `npm ci`)
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { spdxAllowed } from "./spdx.mjs";
 
 // Same policy as src-tauri/deny.toml [licenses].allow. Keep in sync. New licences only after S-SEC decision.
 const ALLOW = new Set([
@@ -15,13 +16,7 @@ const OVERRIDES = {
   argparse: "F-12 (PSF-2.0, used only by markdown-it CLI, not bundled), override-ok 2026-12-10",
 };
 
-/** true if SPDX expression is satisfiable with allowed licences (OR: any side; AND: both sides). */
-export function allowed(expr) {
-  const e = expr.trim().replace(/^\((.*)\)$/, "$1");
-  if (/ OR /i.test(e)) return e.split(/ OR /i).some(allowed);
-  if (/ AND /i.test(e)) return e.split(/ AND /i).every(allowed);
-  return ALLOW.has(e.replace(/[()]/g, "").trim());
-}
+const allowed = (expr) => spdxAllowed(expr, ALLOW);
 
 const root = process.cwd();
 const lock = JSON.parse(readFileSync(join(root, "package-lock.json"), "utf8"));
