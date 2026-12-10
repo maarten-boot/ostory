@@ -8,7 +8,7 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 |----|------|-------------|------|--------|
 | T-UI-01 | S-UI-01 | Default theme: background #FFFFFF, text #000000 | auto | passing (src/lib/theme.test.ts) |
 | T-UI-02 | S-UI-02 | Every fg/bg pair in each theme ≥ 4.5:1 (computed WCAG ratio) | auto | passing (src/lib/theme.test.ts) |
-| T-UI-03 | S-UI-03/12 | Contrast select + Min ratio field change colours live and persist across restart | manual | planned |
+| T-UI-03 | S-UI-03/12 | Contrast select + Min ratio field change colours live and persist across restart | manual | pass 2026-12-10 (Ubuntu 24.04) |
 | T-UI-04 | S-UI-03/12 | `theme` from settings.json parsed; invalid preset/ratio → default/clamp + warnings | auto | passing (src/lib/theme.test.ts) |
 | T-UI-05 | S-UI-04 | Presets AA/AAA/Max give all pairs ≥ 4.5 / 7 / 21 | auto | passing (src/lib/theme.test.ts) |
 | T-UI-06 | S-UI-05 | Custom ratio < 4.5 rejected or clamped to 4.5 | auto | passing (src/lib/theme.test.ts) |

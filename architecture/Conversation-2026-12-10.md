@@ -31,3 +31,4 @@
 19. **User**: after app ends, arrow keys show escape sequences; Ctrl-C fixes it. **Claude**: `tauri dev` still running in foreground (watcher); Ctrl-C is the normal end. User: Ctrl-C fine.
 20. **User**: next: contrast preset selector.
    **Claude**: theme.ts: `customTheme(r)` (lighten panel, darken greys/accent per hue until all pairs ≥ r), `normalizeTheme` (tolerant, warnings), `themeFor`. App.svelte: "Contrast" select (AA/AAA/Max/Custom…) + "Min ratio" field, live apply, saved as `settings.theme`. No Rust change (generic JSON). Spec S-UI-12/13, T-UI-03/04/16. vitest 44/44, svelte-check 0/0, build ok. Manual T-UI-03 pending.
+21. **User**: contrast selector works, settings persist. **Claude**: T-UI-03 pass (Linux). Not reported: invalid theme warning (step 4), dropdown popup contrast (step 5).

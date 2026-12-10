@@ -22,7 +22,7 @@
 - [x] Manual UI test Linux: drag, Alt+Arrow, order persists (T-UI-08 UI, T-UI-13) — 2026-12-10.
 - [ ] Manual UI rest: skip-hidden Alt+Arrow, hidden persists, broken settings.json quarantine; Windows/macOS.
 - [x] Contrast preset selector + custom ratio + `theme` in settings.json (S-UI-03/04/12/13) — 2026-12-10.
-- [ ] Manual test T-UI-03 (contrast control live + persists).
+- [x] Manual test T-UI-03 (contrast control live + persists) — 2026-12-10 Linux.
 - [x] CI workflow + Dependabot written (S-CI-01..07), pin tests T-CI-01/02/04 automated.
 - [ ] First CI run green (T-CI-05) — after user push.
 - [x] Node ≥ 22.12 on user's Ubuntu 24.04 host.
