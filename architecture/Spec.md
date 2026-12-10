@@ -69,7 +69,9 @@ Result: order Code, Story, Text, Picture, Sheet; hidden Sheet. Warnings:
 - **S-CI-02** Version comment after SHA, e.g. `uses: actions/checkout@<40-hex-sha> # vX.Y.Z`.
 - **S-CI-03** Use latest stable (non-pre-release) version compatible with runner and other steps.
 - **S-CI-04** When pinning or latest version impossible: reason as inline comment in workflow and listed in §3.1 below.
-- **S-CI-05** Dependabot keeps pinned SHAs updated (`.github/dependabot.yml`, ecosystem `github-actions`).
+- **S-CI-05** Dependabot keeps pinned SHAs updated (`.github/dependabot.yml`, ecosystem `github-actions`); also `npm` (/) and `cargo` (/src-tauri); weekly, 7-day cooldown. Dependabot PRs need the S-SEC check before merge (S-SEC-04).
+- **S-CI-06** Workflow `.github/workflows/ci.yml` on push, pull request, manual: (a) frontend on Linux: `npm ci`, vitest, svelte-check, `vite build`, `npm audit --audit-level=high`; (b) `cargo test --locked` on Linux, Windows, macOS (current runner images, explicit labels); (c) `cargo audit` + `cargo deny check` with tool versions pinned (S-SEC-06).
+- **S-CI-07** Least privilege: `permissions: contents: read`; checkout with `persist-credentials: false`; no secrets used; only GitHub-owned actions (`actions/*`); Rust via preinstalled rustup, no third-party toolchain action.
 
 ### 3.1 Pinning exceptions
 
@@ -122,6 +124,7 @@ Ost-ory: desktop app that combines plain/markdown text, pictures, small spreadsh
 | Python execution | system `python3` subprocess from Rust |
 | Version control | git2 (libgit2) |
 | PDF | Typst (embedded Rust library) |
+| Runtime (dev/build) | Node.js ≥ 22.12 (Vite 8/rolldown need ^20.19 or ≥22.12); enforced by `engines` + `engine-strict`; `.nvmrc` = 22 |
 | Tests | Vitest, cargo test, Playwright (UI e2e, mocked IPC, all OS), WebdriverIO + tauri-driver (smoke e2e, Linux/Windows) |
 
 All entries subject to S-SEC check before adoption.

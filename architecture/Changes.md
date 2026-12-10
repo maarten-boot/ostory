@@ -12,6 +12,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - Dependency security rules (S-SEC) and DependencyReview.md.
 - Tauri 2 + Svelte 5 scaffold: tabbed shell, WCAG theme module with AA/AAA/Max presets.
 - Configurable tab order and visibility (drag, Alt+Arrow, settings.json).
+- CI workflow (frontend, cargo test on Linux/Windows/macOS, cargo audit/deny), Dependabot (actions, npm, cargo), pin tests.
+- Node ≥ 22.12 required (`engines`, `engine-strict`, `.nvmrc`).
 
 ### Fixed
 - Alt+Arrow tab move now skips hidden tabs (B-01).

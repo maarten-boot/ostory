@@ -8,19 +8,22 @@
 - S-SEC checks: direct + transitive npm on secure.software; crates via cargo metadata, cargo audit, cargo deny. Findings F-01..F-10 decided.
 - Scaffold Tauri 2 + Svelte 5 (branch `scaffold`): tab shell, theme presets AA/AAA/Max, configurable tab order/visibility, settings.json.
 - Crosscheck 2026-12-10-01 and its fixes (B-01..B-03, M-01..M-09, E-01..E-02).
-- Tests: vitest 19/19, cargo test 6/6, svelte-check clean.
+- Tests: vitest 23/23, cargo test 6/6, svelte-check clean.
 
 ## GitHub write actions needed (user, S-PROC-09)
 
 - [x] Push branches main/scaffold/architecture (2026-12-10; repo recreated as SHA-1, origin via SSH).
-- [ ] Push new local commits on `scaffold`/`architecture`: `git push origin scaffold architecture`
+- [ ] Push new local commits incl. CI (token/SSH key needs workflow scope for `.github/workflows`): `git push origin scaffold architecture`
+- [ ] Check Actions tab: CI run green; enable Dependabot version updates if not auto-enabled (Settings → Code security).
 
 ## Next
 
 - [x] Bundle identifier `io.github.maarten-boot.ostory`; GitHub remote maarten-boot/ostory.
 - [ ] Manual UI test: tab drag, Alt+Arrow, hide, persistence across restart (T-UI-08 UI, T-UI-13).
 - [ ] Contrast preset selector in UI + custom ratio + `theme` in settings.json (S-UI-03/04).
-- [ ] CI (Linux/Windows/macOS): vitest, svelte-check, cargo test, cargo audit/deny; SHA-pinned actions (S-CI-01..04); Dependabot for github-actions, npm, cargo (S-CI-05).
+- [x] CI workflow + Dependabot written (S-CI-01..07), pin tests T-CI-01/02/04 automated.
+- [ ] First CI run green (T-CI-05) — after user push.
+- [ ] Node ≥ 22.12 on user's Ubuntu 24.04 host (apt has 18.19.1) → then manual UI test.
 - [ ] Project file format + manifest (S-FUN-16); then per-project tab override (S-UI-07).
 - [ ] Architecture outline (components, data flow).
 

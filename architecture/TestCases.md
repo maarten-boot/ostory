@@ -26,10 +26,13 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 
 | ID | Spec | Description | Type | Status |
 |----|------|-------------|------|--------|
-| T-CI-01 | S-CI-01 | Every `uses:` in workflows references 40-hex SHA (except local `./`) | auto | planned |
-| T-CI-02 | S-CI-02 | Every pinned `uses:` has `# vX.Y.Z` comment | auto | planned |
-| T-CI-03 | S-CI-04 | Every unpinned/non-latest action has reason comment + Spec §3.1 entry | manual | planned |
-| T-CI-04 | S-CI-05 | `.github/dependabot.yml` contains `github-actions` ecosystem | auto | planned |
+| T-CI-01 | S-CI-01 | Every `uses:` in workflows references 40-hex SHA (except local `./`) — `src/ci.test.ts` | auto | pass |
+| T-CI-02 | S-CI-02 | Every pinned `uses:` has `# vX.Y.Z` comment — `src/ci.test.ts` | auto | pass |
+| T-CI-03 | S-CI-04 | Every unpinned/non-latest action has reason comment + Spec §3.1 entry (none: all pinned, latest 2026-12-10) | manual | pass |
+| T-CI-04 | S-CI-05 | `.github/dependabot.yml` contains `github-actions`, `npm`, `cargo` ecosystems — `src/ci.test.ts` | auto | pass |
+| T-CI-05 | S-CI-06 | CI run green on push: frontend, rust ×3 OS, rust-audit | manual | planned (after push) |
+| T-CI-06 | S-CI-07 | Workflow has `permissions: contents: read`, every checkout `persist-credentials: false`, only `actions/*` | manual | pass |
+| T-CI-07 | §4.1a | `npm ci` with Node < 22.12 fails with EBADENGINE | manual | planned |
 
 ## Functional
 
