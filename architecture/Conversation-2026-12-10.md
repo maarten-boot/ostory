@@ -13,3 +13,9 @@
 6. **User**: Claude cannot push; tell user when GitHub write actions are needed. **Claude**: added S-PROC-09, Plan section "GitHub write actions needed".
 7. **User**: project folder will move (needed for git push); write handover before move; fresh session at new path. "lockdown" → handover note confirmed. **Claude**: wrote Handover-2026-12-10.md, froze state, cleaned scratchpad (Rust target 4.7G, downloads, temp files). New path not given → placeholder in handover.
 8. **User**: new path /net/192.168.122.1/home/mboot/share-local/DEV/github.com/maarten-boot/ostory. **Claude**: handover updated.
+9. **User** (new session, new path): read Handover-2026-12-10.md and continue.
+   **Claude**: verified per handover §1: git clean on `scaffold` @ 885e971, origin ok, node 22.22.1, cargo-audit 0.23.0, cargo-deny 0.22.3. `npm ci` ok (0 vulns), vitest 19/19, svelte-check 0/0. Rust build with local CARGO_TARGET_DIR (scratchpad). cargo test 6/6, cargo audit 0 vulns + 1 allowed warning (chrono, F-10), cargo deny ok (note: warning only: licence allowance "ISC" unmatched in deny.toml). Remote `origin` still empty → push pending (user, S-PROC-09). No releases/CI yet → no cleanup warning.
+10. **User**: push fails: "fatal: the receiving end does not support this repository's hash algorithm".
+   **Claude**: cause: GitHub repo maarten-boot/ostory was created as SHA-256 (advertises `object-format=sha256`); local repo is SHA-1. Remote empty. Proposed: (1) delete + recreate GitHub repo as SHA-1 (recommended; hashes in docs stay valid, better tool support), or (2) convert local to SHA-256 (all hashes change). Noted: origin now SSH (user's key), HTTPS token still 403. Awaiting choice.
+11. **User**: option 1; recreated repo as SHA-1; push ok.
+   **Claude**: verified remote `object-format=sha1`; origin main f44da32, scaffold/architecture 885e971 = local. Plan updated. Lesson: when creating a GitHub repo, pick SHA-1 hash (GitHub offers SHA-256).

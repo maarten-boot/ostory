@@ -12,7 +12,8 @@
 
 ## GitHub write actions needed (user, S-PROC-09)
 
-- [ ] Push branches: `git push -u origin main scaffold architecture` (after token fix; see Handover-2026-12-10.md)
+- [x] Push branches main/scaffold/architecture (2026-12-10; repo recreated as SHA-1, origin via SSH).
+- [ ] Push new local commits on `scaffold`/`architecture`: `git push origin scaffold architecture`
 
 ## Next
 
