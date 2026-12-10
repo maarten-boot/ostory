@@ -80,5 +80,6 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | ID | Spec | Description | Type | Status |
 |----|------|-------------|------|--------|
 | T-HARD-01 | S-FUN-26 | Mermaid initialized with `securityLevel: 'strict'` | auto | planned |
-| T-HARD-02 | S-FUN-26 | Production CSP forbids inline script/style and remote origins | auto | planned (manually verified 2026-12-10) |
+| T-HARD-02 | S-FUN-26 | Production CSP forbids inline script/style and remote origins | auto | passing (src/lib/config.test.ts) |
+| T-HARD-04 | S-FUN-28 | tauri.conf.json identifier == `io.github.maarten-boot.ostory` | auto | passing (src/lib/config.test.ts) |
 | T-HARD-03 | S-FUN-26 | Hostile mermaid sample (script/onerror payloads) renders without script execution or IPC call | auto | planned |

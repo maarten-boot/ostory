@@ -105,6 +105,7 @@ Ost-ory: desktop app that combines plain/markdown text, pictures, small spreadsh
 - **S-FUN-24** Targets: Linux, Windows, macOS.
 - **S-FUN-25** App license MIT; all dependencies MIT-compatible (no GPL/AGPL).
 - **S-FUN-26** Untrusted-content hardening (F-01): mermaid `securityLevel: 'strict'`; strict CSP (production: no `'unsafe-inline'`; `devCsp` allows it for Vite dev server only); minimal Tauri capabilities; diagram rendering in sandboxed iframe without IPC access.
+- **S-FUN-28** App identifier `io.github.maarten-boot.ostory` (repo https://github.com/maarten-boot/ostory). Must not change after first release (settings dir, macOS bundle id, installer upgrades). Flatpak manifest, if any, uses `io.github.maarten_boot.ostory` (Flathub hyphen→underscore rule).
 - **S-FUN-27** OS file drag-drop handler disabled (`dragDropEnabled: false`) so HTML5 drag-and-drop works on Windows; revisit for picture import by file drop.
 
 ### 4.1a Tech stack
