@@ -34,6 +34,8 @@
 - [x] Text editor + markdown preview + autosave + conflict handling + New item/Refresh (S-FUN-38..40) — 2026-12-10.
 - [x] T-TXT-07 pass (Linux dev).
 - [ ] T-TXT-08: production build, editor styled under CSP.
+- [x] Block webview context menu in release builds (S-UI-15) — 2026-12-10.
+- [ ] T-UI-20 manual (release build without `--debug`).
 - [ ] File watcher for automatic tree refresh (optional).
 - [ ] Open links from preview in system browser (needs opener plugin → S-SEC).
 - [ ] Code-split CodeMirror (bundle 680 kB) — low priority for a desktop app.

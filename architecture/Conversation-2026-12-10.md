@@ -49,3 +49,5 @@
 33. **User**: conflict and New item work. **Claude**: T-TXT-07: only Refresh open.
 34. **Claude**: CI run 48572433757: macOS job got no runner (queued 15 min, cancelled, no steps), twice incl. rerun; other jobs green; GitHub status operational. Suggested rerun later; fallback macos-15 if it persists.
 35. **User**: Refresh works. **Claude**: T-TXT-07 pass (Linux dev). T-TXT-08 (production build) open.
+36. **User**: do we need Inspect in the right-click menu? **Claude**: only in dev/debug builds (devtools feature off for release); release still shows webview menu (Reload, Back). Proposed blocking it except in editable places.
+37. **User**: yes, block in release builds. **Claude**: S-UI-15: Rust `debug_build` command (`cfg!(debug_assertions)`); `contextmenu.ts` guard via composedPath (reaches CodeMirror in shadow root); T-UI-19 (auto, 4 tests), T-UI-20 (manual). vitest 60/60, cargo 19/19, clippy/fmt clean, svelte-check 0/0, build ok.

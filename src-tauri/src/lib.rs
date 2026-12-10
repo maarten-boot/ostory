@@ -27,6 +27,12 @@ fn settings_path(app: AppHandle) -> Result<String, String> {
         .to_string())
 }
 
+/// True in dev and `--debug` builds (S-UI-15: native context menu kept there for Inspect).
+#[tauri::command]
+fn debug_build() -> bool {
+    cfg!(debug_assertions)
+}
+
 // ---------- project (S-FUN-16, S-FUN-29..35) ----------
 
 /// Root of the currently open project; all project commands work relative to it.
@@ -145,6 +151,7 @@ pub fn run() {
             load_settings,
             save_settings,
             settings_path,
+            debug_build,
             project_create,
             project_open,
             project_close,

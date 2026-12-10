@@ -24,6 +24,8 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | T-UI-17 | S-UI-14 | Start with saved non-AA theme: no AA flash; with dark OS/GTK theme, select popup and spinners are light and readable | manual | planned |
 | T-UI-18 | S-UI-10/12 | Spec examples E-01, E-03, E-04 (read from Spec.md) give documented results | auto | passing (src/lib/examples.test.ts) |
 | T-UI-15 | S-UI-11 | Every preset defines all PAIRS colours; extra pairs (panel, focus, disabled) meet minRatio | auto | passing |
+| T-UI-19 | S-UI-15 | Guard: blocks on plain elements, buttons, checkboxes, select, read-only fields; allows in text inputs, textarea, contenteditable | auto | passing (src/lib/contextmenu.test.ts) |
+| T-UI-20 | S-UI-15 | Release build (`npx tauri build --no-bundle`): right-click on tab bar/tree/preview → no menu; in editor and text fields → Cut/Copy/Paste menu. `--debug` build → full menu with Inspect | manual | planned |
 
 ## CI
 
