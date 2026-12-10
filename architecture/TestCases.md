@@ -94,7 +94,7 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | T-TXT-06 | S-FUN-38 | Read/write: CRLF→LF, create must not exist, rev conflict leaves file untouched, reserved names in any segment / outside paths and non-UTF-8 rejected (C3-06); missing file → "not found" (C3-04); temp file `.<name>.tmp-ostory` never touches a user file (C3-18) | auto (Rust) | passing (text_read_write_conflict, text_rejects_bad_targets, read_missing_says_not_found, atomic_write_temp_name) |
 | T-TXT-07 | S-FUN-38/39/40 | In app: open, edit, autosave, Ctrl+S, preview toggle; edit file outside → Conflict + Reload/Overwrite; New item; Refresh | manual | pass (Linux dev, 2026-12-10) |
 | T-TXT-08 | S-FUN-39, S-FUN-26 | Production build (`npx tauri build --debug --no-bundle`): editor styled (CSP ok), selection readable in AA and Max | manual | pass (Linux release, 2026-12-10) |
-| T-TXT-09 | S-FUN-39 | Save safety (C3-01..04): type then Close project at once → text saved; type, change file outside, then click other item / tab / Close → refused with warning, buffer kept; delete file outside, type → Conflict, "Overwrite with my version" recreates it | manual | planned |
+| T-TXT-09 | S-FUN-39 | Save safety (C3-01..04): type then Close project at once → text saved; type, change file outside, then click other item / tab / Close → refused with warning, buffer kept; delete file outside, type → Conflict, "Overwrite with my version" recreates it | manual | pass (Linux dev, 2026-12-10) |
 
 ## Dependency security
 

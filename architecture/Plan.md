@@ -28,13 +28,13 @@
 - [x] Push crosscheck-02 fixes; CI green (run 48519385105).
 - [ ] Enable Dependabot version updates if not auto-enabled (Settings → Code security); check under Insights → Dependency graph → Dependabot.
 - [x] macOS runner gap (run 48572433757) resolved itself; runs 48633991884 and 48636361160 green on all OS.
-- [ ] Push crosscheck-03 fixes: `git push origin scaffold architecture`.
+- [x] Push crosscheck-03 fixes.
 
 ## Next
 
 - [ ] Manual UI rest: skip-hidden Alt+Arrow, hidden persists, broken settings.json quarantine, invalid theme warning, T-UI-17; Windows/macOS.
 - [ ] Manual tests T-PRJ-06..08.
-- [ ] Manual test T-TXT-09 (editor save safety, C3-01..04).
+- [x] T-TXT-09 pass (Linux dev).
 - [ ] Native folder dialog (`tauri-plugin-dialog`; S-SEC check first).
 - [ ] Windows/macOS release: right-click menu blocked; check F5/Ctrl+R do not reload (WebView2 may) — block only if they do.
 - [ ] File watcher for automatic tree refresh (optional).
