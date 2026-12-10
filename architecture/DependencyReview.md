@@ -41,6 +41,8 @@ Hunting issues (TH…) = informational heuristics, non-blocking.
 | F-01 | mermaid | 12.4.1 | CVE-2025-15599, CVE-2026-65901 (DOMPurify XSS, CVSS 5.1, medium, no fix yet) | Real issue. Shared projects (git) may contain hostile diagrams → XSS in Tauri webview, which can reach the IPC. Medium = non-blocking by S-SEC-02. | Accept with mitigations: mermaid `securityLevel: 'strict'`, strict CSP, minimal Tauri capabilities, render in sandboxed iframe; bump when DOMPurify fix lands | pending | |
 | F-02 | @hpcc-js/wasm | 2.38.1 | 4 URLs with basic-auth credentials | Probably placeholder/test strings, not verified. | Do not use; use @hpcc-js/wasm-graphviz (clean, 0 deps, only Graphviz needed) | rejected | 2026-12-09, user: replaced by @hpcc-js/wasm-graphviz |
 | F-03 | @tauri-apps/api, @tauri-apps/cli | 2.13.0 | License shown "unknown" | Upstream is "Apache-2.0 OR MIT" (dual); likely metadata parse issue. Verify LICENSE files in package at scaffold. | Override-ok after verification | override-ok | 2026-12-09: verified via cargo metadata, tauri 2.13.0 = "Apache-2.0 OR MIT"; user approved conditional |
+| F-11 | @lezer/markdown | 1.8.3 | SQ34302 "web-service credential in URI", TH17115 non-standard port | Verified in tarball: matches are CommonMark test fixtures in `test/` (`MAILTO:FOO@BAR.BAZ`, `foo@bar.example.com`, `irc://foo.bar:2233/baz`); not in `dist/`, not shipped; no real credential. False positive. | Accept | pending | |
+| F-12 | argparse (via markdown-it) | 3.0.4 | License PSF-2.0, not on allowlist | PSF-2.0 is permissive (MIT-compatible, attribution notice). Used only by markdown-it's CLI (`bin/markdown-it.mjs`); the library does not import it → not in app bundle. | Accept: add as named exception in `scripts/check-licenses.mjs` OVERRIDES (not to the global allowlist) | pending | |
 | F-05 | 26 native build-tool binaries (rolldown, lightningcss, tauri-cli, napi-windows-process-start-time) | see table above | Hardening flags (no stack canary/FORTIFY, no SDL/CFG) | Upstream compiler-flag issue. Build-time only, run locally on dev/CI machines on trusted input; not in shipped app. Most are for non-target platforms. | Accept; recheck on bump | override-ok |  2026-12-09, user approved |
 | F-06 | lightningcss-freebsd-x64 | 1.33.0 | Debug symbols with source paths | No risk; FreeBSD not a target, never installed. | Accept | override-ok |  2026-12-09, user approved |
 | F-07 | @tauri-apps/cli-linux-* | 2.13.0 | Weak-copyleft static component + distribution-restricting license; license unknown | CLI is a dev tool, not redistributed with our app → no obligation on our MIT release. Component unidentified (site does not name it). Verify at scaffold via Tauri CLI third-party license list. | Accept for dev use; verify component | override-ok |  2026-12-09, user approved |
@@ -48,6 +50,38 @@ Hunting issues (TH…) = informational heuristics, non-blocking.
 | F-09 | cssparser 0.38.0, cssparser-macros 0.7.1, selectors 0.41.0, dtoa-short 0.3.5, option-ext 0.2.0 (crates, via tauri/wry) | | MPL-2.0 (file-level weak copyleft), compiled into shipped binary | Compatible with MIT app if MPL files unmodified; obligation: third-party notice + pointer to MPL source (crates.io). | Accept; add THIRD-PARTY-NOTICES at bundle time | override-ok |  2026-12-09, user approved |
 | F-10 | chrono (crate) | 0.4.45 | RUSTSEC-2026-0543 unmaintained (no vulnerability) | In Cargo.lock only via optional serde_with feature; not in compiled graph (`cargo tree -i chrono` empty); cargo deny passes. | None; watch | info | 2026-12-09 |
 | F-04 | webdriverio | 10.2.0 | 3 removal incidents (unpublishes, old versions) | Common for big projects; not a risk for current version. Needed only for real-app e2e via tauri-driver (Linux/Windows; no macOS WebDriver). | Adopted for smoke e2e Linux/Windows only | info | 2026-12-09 |
+
+## Text editor dependencies — check 2026-12-10
+
+Direct: @codemirror/state 6.7.6, @codemirror/view 6.44.2, @codemirror/commands 6.11.2, @codemirror/language 6.13.1, @codemirror/lang-markdown 6.5.3, markdown-it 15.0.3. New packages in lockfile: 29, all runtime (shipped in app bundle, except argparse — see F-12). Already checked 2026-12-09 at same version: state, view, lang-markdown, markdown-it. Looked up now (secure.software, 25): 24 pass, 1 warning (F-11). 0 vulnerabilities, no malware, no tampering.
+
+| Package | Version | Verdict | License | Notes |
+|---|---|---|---|---|
+| @codemirror/autocomplete | 6.20.4 | pass | MIT | — |
+| @codemirror/commands | 6.11.2 | pass | MIT | — |
+| @codemirror/lang-css | 6.3.1 | pass | MIT | TH30106 |
+| @codemirror/lang-html | 6.4.12 | pass | MIT | TH30106 |
+| @codemirror/lang-javascript | 6.2.5 | pass | MIT | — |
+| @codemirror/language | 6.13.1 | pass | MIT | — |
+| @codemirror/lint | 6.9.8 | pass | MIT | — |
+| @codemirror/streamparser | 6.0.0 | pass | MIT | TH30105 |
+| @lezer/common | 1.5.7 | pass | MIT | — |
+| @lezer/css | 1.3.9 | pass | MIT | TH30106 |
+| @lezer/highlight | 1.2.5 | pass | MIT | — |
+| @lezer/html | 1.3.13 | pass | MIT | TH30106 |
+| @lezer/javascript | 1.5.7 | pass | MIT | TH30106; "possibly obfuscated" (parser tables) |
+| @lezer/lr | 1.4.13 | pass | MIT | — |
+| @lezer/markdown | 1.8.3 | **warning** | MIT | SQ34302 credentials in URL; TH30106, TH17115 → F-11 |
+| @marijn/find-cluster-break | 1.0.4 | pass | MIT | — |
+| argparse | 3.0.4 | pass | **PSF-2.0** | not on allowlist → F-12 |
+| crelt | 1.0.7 | pass | MIT | — |
+| entities | 8.1.0 | pass | BSD-2-Clause | — |
+| linkify-it | 6.1.0 | pass | MIT | — |
+| mdurl | 2.1.0 | pass | MIT | — |
+| punycode.js | 2.3.1 | pass | MIT | — |
+| style-mod | 4.1.5 | pass | MIT | — |
+| uc.micro | 3.0.0 | pass | MIT | "possibly obfuscated" = Unicode tables |
+| w3c-keyname | 2.2.8 | pass | MIT | — |
 
 ## Transitive npm dependencies — scaffold lockfile 2026-12-09
 

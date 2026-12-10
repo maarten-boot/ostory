@@ -172,6 +172,8 @@ All entries subject to S-SEC check before adoption.
 - **S-FUN-14** Weave: export story to PDF for sharing/printing.
 - **S-FUN-15** Tangle: Code tab is source of truth; tangle exports its files into a compilable source tree. Story only references code. (noweb-style chunks in story: possible later.)
 
+- **S-FUN-38** Text items: open any UTF-8 file under a tab folder (≤ 5 MiB; binary/non-UTF-8 → message), edit, save. Save checks the file did not change on disk since it was opened (content fingerprint); on conflict nothing is written and the user is told. Reserved names (`_order`, dot-files) and paths outside tab folders refused. New item: name typed, file must not exist.
+
 ### 4.6 Storage and versioning
 
 - **S-FUN-16** Project = folder of plain-text source files plus manifest; all diagram/sheet content in text form (git friendly).
@@ -189,7 +191,7 @@ All entries subject to S-SEC check before adoption.
 
 ### 4.7 Backlog (ideas, not scheduled)
 
-- **S-FUN-36** Timeframe tab (project schedule, user 2026-12-10): what still has to be done and by when — milestones and constraints (deadlines, dependencies between tasks); Gantt view optional (candidate: mermaid `gantt`, already in stack). Stored as text in its own tab folder (S-FUN-29/33). Format to be designed when scheduled.
+- **S-FUN-36** Timeframe tab (project schedule, user 2026-12-10): what still has to be done and by when — milestones and constraints (deadlines, dependencies between tasks, people's availability, budget); Gantt view optional (candidate: mermaid `gantt`, already in stack). Stored as text in its own tab folder (S-FUN-29/33). Format to be designed when scheduled.
 - **S-FUN-37** Event log (later): record of what already happened (dated entries), as evidence/history; separate from S-FUN-36.
 
 ### 4.8 Open questions

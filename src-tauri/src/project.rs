@@ -343,6 +343,102 @@ pub fn save_tabs(root: &Path, tabs: Option<(&[String], &[String])>) -> Result<()
     atomic_write(&path, &set_tabs(&text, tabs)?)
 }
 
+// ---------- text items (S-FUN-38) ----------
+
+/// Largest text item the editor opens.
+pub const MAX_TEXT: u64 = 5 * 1024 * 1024;
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct TextItem {
+    pub path: String,
+    pub content: String,
+    /// Fingerprint of the content on disk; passed back on save to detect outside changes.
+    pub rev: String,
+}
+
+/// Content fingerprint (SipHash via std, stable within one app run; no extra crate).
+pub fn rev_of(content: &str) -> String {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    content.hash(&mut h);
+    format!("{:016x}-{}", h.finish(), content.len())
+}
+
+/// Item must sit inside one of the tab folders, not be the folder itself, and not be a reserved file.
+fn check_item_rel(rel: &str) -> Result<(), String> {
+    check_rel(rel)?;
+    let mut parts = rel.split('/');
+    let top = parts.next().unwrap_or_default();
+    if !KINDS.iter().any(|(_, d)| *d == top) || parts.next().is_none() {
+        return Err(format!("not an item path: {rel:?}"));
+    }
+    let name = rel.rsplit('/').next().unwrap_or_default();
+    if name.starts_with('.') || name == ORDER_FILE {
+        return Err(format!("reserved file name: {name:?}"));
+    }
+    Ok(())
+}
+
+pub fn read_text(root: &Path, rel: &str) -> Result<TextItem, String> {
+    check_item_rel(rel)?;
+    let p = safe_join(root, rel)?;
+    let meta = fs::metadata(&p).map_err(|e| format!("{rel}: {e}"))?;
+    if !meta.is_file() {
+        return Err(format!("{rel}: not a file"));
+    }
+    if meta.len() > MAX_TEXT {
+        return Err(format!(
+            "{rel}: {} bytes, larger than {MAX_TEXT}; not opened",
+            meta.len()
+        ));
+    }
+    let bytes = fs::read(&p).map_err(|e| format!("{rel}: {e}"))?;
+    let content =
+        String::from_utf8(bytes).map_err(|_| format!("{rel}: not UTF-8 text (binary file?)"))?;
+    let rev = rev_of(&content);
+    Ok(TextItem {
+        path: rel.to_string(),
+        content,
+        rev,
+    })
+}
+
+/// Save. `expected_rev`: rev from the last read/save; None = create, file must not exist.
+/// If the file changed on disk since then, nothing is written and an error says so.
+pub fn write_text(
+    root: &Path,
+    rel: &str,
+    content: &str,
+    expected_rev: Option<&str>,
+) -> Result<String, String> {
+    check_item_rel(rel)?;
+    if content.len() as u64 > MAX_TEXT {
+        return Err(format!("{rel}: content larger than {MAX_TEXT} bytes"));
+    }
+    let p = safe_join(root, rel)?;
+    let on_disk = match fs::read(&p) {
+        Ok(b) => Some(String::from_utf8_lossy(&b).into_owned()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(e) => return Err(format!("{rel}: {e}")),
+    };
+    match (expected_rev, &on_disk) {
+        (None, Some(_)) => return Err(format!("{rel}: already exists")),
+        (Some(_), None) => return Err(format!("{rel}: was deleted outside the app")),
+        (Some(r), Some(d)) if rev_of(d) != r => {
+            return Err(format!(
+                "{rel}: changed outside the app since it was opened; not saved"
+            ))
+        }
+        _ => {}
+    }
+    if let Some(parent) = p.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("{rel}: {e}"))?;
+    }
+    let text = content.replace("\r\n", "\n");
+    atomic_write(&p, &text)?;
+    Ok(rev_of(&text))
+}
+
 // ---------- trees (S-FUN-33) ----------
 
 pub fn kind_dir(kind: &str) -> Result<&'static str, String> {
@@ -634,5 +730,53 @@ mod tests {
         let (nodes, w) = tree(&root, "Code").unwrap();
         assert!(nodes.is_empty());
         assert_eq!(w.len(), 1);
+    }
+
+    #[test]
+    fn text_read_write_conflict() {
+        let root = tmpdir("text");
+        create(&root.join("p"), "T").unwrap();
+        let r = root.join("p");
+        // create
+        let rev = write_text(&r, "text/notes/a.md", "x\r\ny\n", None).unwrap();
+        let it = read_text(&r, "text/notes/a.md").unwrap();
+        assert_eq!(it.content, "x\ny\n");
+        assert_eq!(it.rev, rev);
+        assert!(write_text(&r, "text/notes/a.md", "again", None)
+            .unwrap_err()
+            .contains("exists"));
+        // save with matching rev
+        let rev2 = write_text(&r, "text/notes/a.md", "v2\n", Some(&rev)).unwrap();
+        // outside change -> conflict, file untouched
+        fs::write(r.join("text/notes/a.md"), "outside\n").unwrap();
+        assert!(write_text(&r, "text/notes/a.md", "v3\n", Some(&rev2))
+            .unwrap_err()
+            .contains("changed outside"));
+        assert_eq!(
+            fs::read_to_string(r.join("text/notes/a.md")).unwrap(),
+            "outside\n"
+        );
+    }
+
+    #[test]
+    fn text_rejects_bad_targets() {
+        let root = tmpdir("text-bad");
+        create(&root.join("p"), "T").unwrap();
+        let r = root.join("p");
+        for bad in [
+            "ostory.toml",
+            "text",
+            "other/a.md",
+            "text/_order",
+            "text/.hidden",
+            "../x.md",
+        ] {
+            assert!(write_text(&r, bad, "x", None).is_err(), "{bad}");
+        }
+        fs::write(r.join("picture/img.png"), [0xff_u8, 0xfe, 0x00, 0x80]).unwrap();
+        assert!(read_text(&r, "picture/img.png")
+            .unwrap_err()
+            .contains("not UTF-8"));
+        assert!(read_text(&r, "text").is_err());
     }
 }

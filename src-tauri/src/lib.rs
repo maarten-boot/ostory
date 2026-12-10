@@ -108,6 +108,22 @@ fn project_tree(cur: State<Current>, kind: String) -> Result<TreeInfo, String> {
     Ok(TreeInfo { nodes, warnings })
 }
 
+#[tauri::command]
+fn project_read_text(cur: State<Current>, path: String) -> Result<project::TextItem, String> {
+    project::read_text(&root_of(&cur)?, &path)
+}
+
+/// `rev = None` creates a new file (must not exist). Returns the new rev.
+#[tauri::command]
+fn project_write_text(
+    cur: State<Current>,
+    path: String,
+    content: String,
+    rev: Option<String>,
+) -> Result<String, String> {
+    project::write_text(&root_of(&cur)?, &path, &content, rev.as_deref())
+}
+
 /// `tabs = None` removes the project override (S-UI-07).
 #[tauri::command]
 fn project_save_tabs(
@@ -133,7 +149,9 @@ pub fn run() {
             project_open,
             project_close,
             project_tree,
-            project_save_tabs
+            project_save_tabs,
+            project_read_text,
+            project_write_text
         ])
         .run(tauri::generate_context!())
         .expect("error while running Ost-ory");
