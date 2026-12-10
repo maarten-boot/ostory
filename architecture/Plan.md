@@ -28,7 +28,7 @@
 - [ ] Manual UI rest: skip-hidden Alt+Arrow, hidden persists, broken settings.json quarantine, invalid theme warning, T-UI-17; Windows/macOS.
 - [x] Project format + manifest + trees + per-project tab override (S-FUN-29..35, S-UI-07) — 2026-12-10.
 - [ ] Manual tests T-PRJ-06..08.
-- [ ] Clarify S-FUN-36 timeframe tab (story timeline vs project schedule).
+- [x] S-FUN-36 clarified: Timeframe tab = project schedule (milestones, constraints, optional Gantt); S-FUN-37 event log later.
 - [ ] Native folder dialog (`tauri-plugin-dialog`; S-SEC check first).
 - [ ] Tree refresh (button or file watcher) — trees reload only on tab/project switch.
 - [ ] Editors per tab (Text/markdown first), then embeds (S-FUN-35).

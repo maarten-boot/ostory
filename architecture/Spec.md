@@ -189,7 +189,8 @@ All entries subject to S-SEC check before adoption.
 
 ### 4.7 Backlog (ideas, not scheduled)
 
-- **S-FUN-36** Timeframe tab: "project timeframes as an extra tab" (user, 2026-12-10). Meaning to clarify: timeline of the story's events, or project schedule (milestones/Gantt)? New tab type → same folder/tree rules (S-FUN-29/33).
+- **S-FUN-36** Timeframe tab (project schedule, user 2026-12-10): what still has to be done and by when — milestones and constraints (deadlines, dependencies between tasks); Gantt view optional (candidate: mermaid `gantt`, already in stack). Stored as text in its own tab folder (S-FUN-29/33). Format to be designed when scheduled.
+- **S-FUN-37** Event log (later): record of what already happened (dated entries), as evidence/history; separate from S-FUN-36.
 
 ### 4.8 Open questions
 
