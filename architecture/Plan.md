@@ -19,11 +19,12 @@
 ## Next
 
 - [x] Bundle identifier `io.github.maarten-boot.ostory`; GitHub remote maarten-boot/ostory.
-- [ ] Manual UI test: tab drag, Alt+Arrow, hide, persistence across restart (T-UI-08 UI, T-UI-13).
+- [x] Manual UI test Linux: drag, Alt+Arrow, order persists (T-UI-08 UI, T-UI-13) — 2026-12-10.
+- [ ] Manual UI rest: skip-hidden Alt+Arrow, hidden persists, broken settings.json quarantine; Windows/macOS.
 - [ ] Contrast preset selector in UI + custom ratio + `theme` in settings.json (S-UI-03/04).
 - [x] CI workflow + Dependabot written (S-CI-01..07), pin tests T-CI-01/02/04 automated.
 - [ ] First CI run green (T-CI-05) — after user push.
-- [ ] Node ≥ 22.12 on user's Ubuntu 24.04 host (apt has 18.19.1) → then manual UI test.
+- [x] Node ≥ 22.12 on user's Ubuntu 24.04 host.
 - [ ] Project file format + manifest (S-FUN-16); then per-project tab override (S-UI-07).
 - [ ] Architecture outline (components, data flow).
 

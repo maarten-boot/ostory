@@ -23,3 +23,8 @@
    **Claude**: `.github/workflows/ci.yml`: frontend (ubuntu-26.04: npm ci, vitest, svelte-check, build, npm audit high), rust matrix ubuntu-26.04/windows-2025/macos-26 (`cargo test --locked`, dist built first), rust-audit (cargo-audit 0.23.0, cargo-deny 0.22.3, cached). Actions: checkout v7.0.1, setup-node v7.2.0, cache v6.1.0 — latest stable, SHA-pinned. `contents: read`, `persist-credentials: false`. `.github/dependabot.yml`: actions/npm/cargo weekly, 7-day cooldown. `src/ci.test.ts` (T-CI-01/02/04) via `import.meta.glob` raw (no @types/node → no new dep); negative test verified. Spec S-CI-05..07, TestCases T-CI-05..07.
 13. **User** (mid-turn): `npm run tauri dev` on Ubuntu 24.04 host fails: rolldown `styleText` missing, Node 18.19.1.
    **Claude**: cause: apt Node 18; Vite 8/rolldown need ^20.19 or ≥22.12 (VM has 22.22.1). Added `engines.node >=22.12.0`, `engine-strict=true`, `.nvmrc` 22. User installs Node 22 on host.
+14. **User**: `npm ci` on host fails (EUSAGE, no lockfile). **Claude**: wrong cwd after Node install (`cd ~/dl/node`); cd to project.
+15. **User**: company intercepting VPN proxy breaks npm downloads. **Claude**: trust company CA, never `strict-ssl=false`; user-level config only (no company CA in repo).
+16. **User**: use /etc/ssl/certs/ca-certificates.crt? **Claude**: yes: `npm config set cafile /etc/ssl/certs/ca-certificates.crt` + `NODE_EXTRA_CA_CERTS` same file; cargo/git/curl already use system store.
+17. **User**: npm ci works; starting `npm run tauri dev` (manual UI test).
+18. **User**: drag and Alt+Arrow work, restart keeps order. **Claude**: T-UI-08 UI + T-UI-13 marked pass (Linux); skip-hidden, hidden persistence, quarantine still open.
