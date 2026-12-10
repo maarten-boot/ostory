@@ -14,9 +14,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - Configurable tab order and visibility (drag, Alt+Arrow, settings.json).
 - CI workflow (frontend, cargo test on Linux/Windows/macOS, cargo audit/deny), Dependabot (actions, npm, cargo), pin tests.
 - Contrast selector in tab bar: AA, AAA, Max, Custom minimum ratio; saved in settings.json (`theme`).
+- npm licence check (`npm run licenses`), cargo fmt/clippy in CI; Spec examples tested from Spec.md.
 - Node ≥ 22.12 required (`engines`, `engine-strict`, `.nvmrc`).
 
 ### Fixed
+- Windows build: placeholder icon set incl. `icon.ico` (required by tauri-build on Windows).
+- Saved contrast theme applied before first paint (no AA flash); native controls forced light (`color-scheme`).
 - Alt+Arrow tab move now skips hidden tabs (B-01).
 - Broken settings.json is moved aside instead of being overwritten (B-02).
 - Contrast checks cover panel, focus ring and disabled colours (B-03).

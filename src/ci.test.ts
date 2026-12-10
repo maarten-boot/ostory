@@ -25,7 +25,7 @@ function usesLines() {
 }
 
 describe("CI workflows", () => {
-  it("has at least one workflow with uses:", () => {
+  it("T-CI-01: at least one workflow with uses: exists", () => {
     expect(workflows.length).toBeGreaterThan(0);
     expect(usesLines().length).toBeGreaterThan(0);
   });

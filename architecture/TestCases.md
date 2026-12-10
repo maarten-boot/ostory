@@ -21,6 +21,8 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | T-UI-13 | S-UI-07 | Reorder in UI persists across app restart | manual | pass 2026-12-10 (order, Ubuntu 24.04); hidden-tab persistence not yet confirmed |
 | T-UI-14 | S-UI-02 | Contrast formula correct (black/white 21, equal 1, #767676/white 4.54) | auto | passing |
 | T-UI-16 | S-UI-04/13 | Custom theme for ratios 4.5..21: all pairs ≥ ratio, white bg, black fg; 21 → pure black/white | auto | passing (src/lib/theme.test.ts) |
+| T-UI-17 | S-UI-14 | Start with saved non-AA theme: no AA flash; with dark OS/GTK theme, select popup and spinners are light and readable | manual | planned |
+| T-UI-18 | S-UI-10/12 | Spec examples E-01, E-03, E-04 (read from Spec.md) give documented results | auto | passing (src/lib/examples.test.ts) |
 | T-UI-15 | S-UI-11 | Every preset defines all PAIRS colours; extra pairs (panel, focus, disabled) meet minRatio | auto | passing |
 
 ## CI
@@ -31,8 +33,9 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | T-CI-02 | S-CI-02 | Every pinned `uses:` has `# vX.Y.Z` comment — `src/ci.test.ts` | auto | pass |
 | T-CI-03 | S-CI-04 | Every unpinned/non-latest action has reason comment + Spec §3.1 entry (none: all pinned, latest 2026-12-10) | manual | pass |
 | T-CI-04 | S-CI-05 | `.github/dependabot.yml` contains `github-actions`, `npm`, `cargo` ecosystems — `src/ci.test.ts` | auto | pass |
-| T-CI-05 | S-CI-06 | CI run green on push: frontend, rust ×3 OS, rust-audit | manual | planned (after push) |
+| T-CI-05 | S-CI-06 | CI run green on push: frontend, rust ×3 OS, rust-audit | manual | run 48447679027: all green except Windows (`icons/icon.ico` missing) → fixed, rerun pending |
 | T-CI-06 | S-CI-07 | Workflow has `permissions: contents: read`, every checkout `persist-credentials: false`, only `actions/*` | manual | pass |
+| T-CI-08 | S-CI-06 | `cargo fmt --check` and `cargo clippy --all-targets -D warnings` clean | auto | passing locally; CI job `rust` (Linux) |
 | T-CI-07 | §4.1a | `npm ci` with Node < 22.12 fails with EBADENGINE | manual | planned |
 
 ## Functional
@@ -69,8 +72,9 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | T-SEC-01 | S-SEC-01 | Lockfiles (package-lock, Cargo.lock) fully covered in DependencyReview check log | manual | planned |
 | T-SEC-02 | S-SEC-03 | Every non-clean item has assessment + status in DependencyReview.md | manual | planned |
 | T-SEC-03 | S-SEC-05 | Release blocked when any status `pending`/`rejected` | manual | planned |
-| T-SEC-04 | S-SEC-06 | `cargo audit` and `cargo deny check` pass (local done 2026-12-09; CI pending) | auto | implemented (local) |
-| T-SEC-05 | S-FUN-25 | License check: no GPL/AGPL in dependency tree (`cargo deny`, npm license checker) | auto | planned |
+| T-SEC-04 | S-SEC-06 | `cargo audit` and `cargo deny check` pass | auto | passing locally; CI job `rust-audit` |
+| T-SEC-05a | S-FUN-25 | Crate licences within allowlist (`cargo deny check licenses`) | auto | passing locally; CI job `rust-audit` |
+| T-SEC-05b | S-FUN-25 | npm licences within allowlist (`npm run licenses`); negative check: GPL / missing licence fail, `MIT OR GPL` passes | auto | passing locally; CI job `frontend` |
 
 ## Process
 

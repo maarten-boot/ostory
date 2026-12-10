@@ -3,6 +3,23 @@
 Desktop app (Tauri 2 + Svelte 5) that combines text, pictures, sheets and code into a story.
 
 - Docs: `architecture/` (Spec, Plan, TestCases, Changes, DependencyReview, Crosschecks, Conversation logs).
-- Dev: `npm ci` (install scripts disabled via `.npmrc`), `npm test`, `npm run check`, `npm run tauri dev`.
-- Rust: `cd src-tauri && cargo test && cargo audit && cargo deny check`.
-- Tip: on network filesystems set `CARGO_TARGET_DIR` to a local disk for faster builds.
+
+## Requirements
+
+- Node.js ≥ 22.12 (`.nvmrc`; `npm ci` refuses older versions). Ubuntu 24.04 apt ships 18.x → install Node 22 from nodejs.org.
+- Rust stable (rustup).
+- Linux: `build-essential pkg-config libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev libssl-dev`.
+
+## Develop
+
+- `npm ci` (install scripts disabled via `.npmrc`), `npm test`, `npm run check`, `npm run licenses`.
+- `npm run tauri dev` — stop with Ctrl+C in the terminal (closing the window leaves the dev watcher running).
+- Rust: `cd src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test && cargo audit && cargo deny check`.
+- CI: `.github/workflows/ci.yml` (Linux/Windows/macOS); Dependabot for actions, npm, cargo.
+
+## Tips
+
+- Network filesystems: set `CARGO_TARGET_DIR` to a local disk for faster builds.
+- TLS-intercepting company proxy: trust the system CA bundle (user level, never in the repo):
+  `npm config set cafile /etc/ssl/certs/ca-certificates.crt` and
+  `export NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt`. cargo/git/curl use the system store already.

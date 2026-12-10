@@ -4,9 +4,11 @@
   // S-UI-03/04: contrast preset selector (AA/AAA/Max/Custom ratio), stored as settings.theme.
   import { onMount } from "svelte";
   import { ALL_TABS, UNHIDEABLE, moveTab, normalize, setHidden, shiftTab, visibleTabs, type TabConfig, type TabName, type RawTabConfig } from "./lib/tabs";
-  import { loadSettings, saveSettings, settingsPath, type Settings } from "./lib/settings";
+  import { saveSettings, settingsPath, type Settings } from "./lib/settings";
   import { DEFAULT_THEME, MIN_RATIO_FLOOR, PRESET_NAMES, applyTheme, clampRatio, normalizeTheme, themeFor, type PresetName, type ThemeConfig } from "./lib/theme";
 
+  // Settings are loaded once in main.ts (before mount, so the theme applies before first paint).
+  let { initial }: { initial: { settings: Settings; error?: string } } = $props();
   let settings: Settings = {};
   let cfg: TabConfig = $state(normalize(undefined).config);
   let warnings: string[] = $state([]);
@@ -22,7 +24,7 @@
 
   onMount(async () => {
     path = await settingsPath();
-    const r = await loadSettings();
+    const r = initial;
     settings = r.settings;
     const n = normalize(settings.tabs as RawTabConfig | undefined);
     cfg = n.config;
@@ -139,6 +141,7 @@
 </div>
 
 <style>
+  :global(:root) { color-scheme: light; } /* I-05: native controls (select popup, spinners) drawn light */
   :global(html, body) { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font-family: system-ui, sans-serif; }
   :global(#app) { height: 100%; }
   .app { display: flex; flex-direction: column; height: 100%; }

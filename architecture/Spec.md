@@ -1,6 +1,6 @@
 # Ost-ory — Specification
 
-Status: draft. Scaffold implemented (tabs shell, theme presets, tab configuration).
+Status: draft. Scaffold implemented: tab shell, configurable tabs, contrast selector (presets + custom ratio), settings.json, CI (3 OS) with Dependabot.
 
 IDs: `S-PROC-nn` process, `S-UI-nn` user interface, `S-CI-nn` CI/CD, `S-SEC-nn` dependency security, `S-FUN-nn` functional.
 
@@ -11,7 +11,6 @@ IDs: `S-PROC-nn` process, `S-UI-nn` user interface, `S-CI-nn` CI/CD, `S-SEC-nn` 
 - **S-PROC-03** Test cases in `architecture/TestCases.md`, each traced to a Spec ID.
 - **S-PROC-04** Changes between releases in `architecture/Changes.md`, Keep-a-Changelog style.
 - **S-PROC-05** Docs live in the `architecture/` folder and travel with the code on feature branches; merged to `main` on user request. Branch `architecture` kept as alias, fast-forwarded with the docs.
-- **S-PROC-09** Claude has read-only access to github.com. Every write action (push, PR, release, tag push, settings, deleting artifacts) is done by the user: Claude lists it under "GitHub write actions needed" with exact commands, and records it in Plan.md until done.
 - **S-PROC-06** Input review: user sentences with errors/uncertainties get proposed corrections; Claude waits for confirmation.
 - **S-PROC-07** Crosscheck, triggered by "crosscheck" / "do a crosscheck":
   1. Inspect all code, match against Spec.md and Plan.md.
@@ -25,6 +24,7 @@ IDs: `S-PROC-nn` process, `S-UI-nn` user interface, `S-CI-nn` CI/CD, `S-SEC-nn` 
   9. Mismatches code ↔ docs: propose fix, wait for user OK before changing either side.
   10. Post short summary in chat.
 - **S-PROC-08** Crosscheck mandatory before each release. Failing tests or open mismatches block release unless user explicitly overrides.
+- **S-PROC-09** Claude has read-only access to github.com. Every write action (push, PR, release, tag push, settings, deleting artifacts) is done by the user: Claude lists it under "GitHub write actions needed" with exact commands, and records it in Plan.md until done.
 
 ## 2. User interface (GUI and TUI)
 
@@ -38,11 +38,12 @@ IDs: `S-PROC-nn` process, `S-UI-nn` user interface, `S-CI-nn` CI/CD, `S-SEC-nn` 
 - **S-UI-08** Tabs can be hidden (`tabs.hidden`, "Tabs…" panel); Story tab can never be hidden.
 - **S-UI-09** Default order: Story, Text, Picture, Sheet, Code.
 - **S-UI-10** Invalid config: unknown/duplicate names ignored, missing tabs appended; unreadable file moved to `settings.json.broken-<unix-time>` (never overwritten) and defaults used; warnings shown to user. Reset to default available.
+- **S-UI-11** Contrast test covers all theme pairs incl. panel background, focus ring and disabled text (`--fg-disabled`). Focus ring black, 2px, offset 2px. Unhideable controls use `aria-disabled` (native disabled styling is not themeable).
 - **S-UI-12** Contrast control: "Contrast" select in the tab bar (AA (4.5:1), AAA (7:1), Max (21:1), Custom…); Custom shows a "Min ratio" number field (4.5–21, step 0.5, applied on change/Enter). Applied live, saved to `settings.json` as `theme: { preset, customRatio }`. Invalid config: unknown preset → AA, non-number ratio → 4.5, out-of-range ratio clamped to 4.5..21; warning shown for each.
 - **S-UI-13** Custom theme generation: white background, black text and focus ring kept; panel grey lightened, and greys/accent darkened (same hue) just enough that every S-UI-02 pair meets the ratio; result rounded away from failure. At ≥ ~19:1 the result is pure black/white.
-- **S-UI-11** Contrast test covers all theme pairs incl. panel background, focus ring and disabled text (`--fg-disabled`). Focus ring black, 2px, offset 2px. Unhideable controls use `aria-disabled` (native disabled styling is not themeable).
+- **S-UI-14** Saved theme applied before the app's first paint (settings read in `main.ts` before mount). `color-scheme: light` so OS-drawn controls (select popup, number spinners) stay light under a dark OS theme.
 
-Example `settings.json`:
+Example `settings.json` (E-03; tested in `src/lib/examples.test.ts`):
 
 ```json
 {
@@ -66,6 +67,16 @@ Result: order Code, Story, Text, Picture, Sheet; hidden Sheet. Warnings:
 - tab missing from tabs.order, appended: Text / Picture / Sheet (one warning each)
 - Story tab cannot be hidden
 
+Example invalid theme (E-04; tested in `src/lib/examples.test.ts`):
+
+```json
+{ "theme": { "preset": "Dark", "customRatio": 3 } }
+```
+
+Result: preset AA, customRatio 4.5. Warnings:
+- unknown theme.preset ignored: "Dark"; using AA
+- theme.customRatio 3 out of range 4.5..21; using 4.5
+
 ## 3. CI/CD
 
 - **S-CI-01** Third-party CI actions/reusable steps (GitHub Actions, GitLab CI components, etc.) pinned to full 40-char commit SHA.
@@ -73,7 +84,7 @@ Result: order Code, Story, Text, Picture, Sheet; hidden Sheet. Warnings:
 - **S-CI-03** Use latest stable (non-pre-release) version compatible with runner and other steps.
 - **S-CI-04** When pinning or latest version impossible: reason as inline comment in workflow and listed in §3.1 below.
 - **S-CI-05** Dependabot keeps pinned SHAs updated (`.github/dependabot.yml`, ecosystem `github-actions`); also `npm` (/) and `cargo` (/src-tauri); weekly, 7-day cooldown. Dependabot PRs need the S-SEC check before merge (S-SEC-04).
-- **S-CI-06** Workflow `.github/workflows/ci.yml` on push, pull request, manual: (a) frontend on Linux: `npm ci`, vitest, svelte-check, `vite build`, `npm audit --audit-level=high`; (b) `cargo test --locked` on Linux, Windows, macOS (current runner images, explicit labels); (c) `cargo audit` + `cargo deny check` with tool versions pinned (S-SEC-06).
+- **S-CI-06** Workflow `.github/workflows/ci.yml` on push to `main`/`scaffold` (`architecture` is an alias → no duplicate run), pull requests into `main`, manual: (a) frontend on Linux: `npm ci`, vitest, svelte-check, `vite build`, `npm audit --audit-level=high`, npm licence check (`npm run licenses`, S-FUN-25); (b) `cargo test --locked` on Linux, Windows, macOS (current runner images, explicit labels), plus `cargo fmt --check` and `cargo clippy -D warnings` on Linux; (c) `cargo audit` + `cargo deny check` with tool versions pinned (S-SEC-06).
 - **S-CI-07** Least privilege: `permissions: contents: read`; checkout with `persist-credentials: false`; no secrets used; only GitHub-owned actions (`actions/*`); Rust via preinstalled rustup, no third-party toolchain action.
 
 ### 3.1 Pinning exceptions
@@ -88,6 +99,7 @@ None yet.
 - **S-SEC-04** Check runs on dependency add/bump (incl. Dependabot PRs), at every crosscheck, before every release.
 - **S-SEC-05** Release blocked while any finding `pending` or `rejected`.
 - **S-SEC-06** Ecosystems not covered by secure.software (possibly crates.io): fallback `cargo audit` + `cargo deny` (RustSec, licenses); coverage gap reported.
+- **S-SEC-07** Check methods, in order of availability: (a) secure.software web lookup, (b) Spectra Assure CLI `rl-secure` incl. scan of built installers (if licensed), (c) Spectra Intelligence connector (if authenticated). Sending public package names/versions to ReversingLabs approved.
 - **S-SEC-08** Supply-chain hygiene: npm exact versions (`save-exact`) and install scripts disabled (`ignore-scripts`) via `.npmrc`; lockfiles committed; Rust policy in `src-tauri/deny.toml` (E-02):
 
 ```toml
@@ -99,7 +111,6 @@ allow = ["MIT", "Apache-2.0", "BSD-3-Clause", "ISC", "Zlib", "Unicode-3.0", "MPL
 unknown-registry = "deny"  # crates.io only
 unknown-git = "deny"
 ```
-- **S-SEC-07** Check methods, in order of availability: (a) secure.software web lookup, (b) Spectra Assure CLI `rl-secure` incl. scan of built installers (if licensed), (c) Spectra Intelligence connector (if authenticated). Sending public package names/versions to ReversingLabs approved.
 
 ## 4. Functional
 
@@ -109,7 +120,7 @@ Ost-ory: desktop app that combines plain/markdown text, pictures, small spreadsh
 
 - **S-FUN-01** Desktop first, Tauri shell, web-tech UI. Core kept separable so a web/server version can reuse it later.
 - **S-FUN-24** Targets: Linux, Windows, macOS.
-- **S-FUN-25** App license MIT; all dependencies MIT-compatible (no GPL/AGPL).
+- **S-FUN-25** App license MIT; all dependencies MIT-compatible (no GPL/AGPL). Allowlist in `src-tauri/deny.toml` (crates) and `scripts/check-licenses.mjs` (npm), kept identical; unused allowances not reported.
 - **S-FUN-26** Untrusted-content hardening (F-01): mermaid `securityLevel: 'strict'`; strict CSP (production: no `'unsafe-inline'`; `devCsp` allows it for Vite dev server only); minimal Tauri capabilities; diagram rendering in sandboxed iframe without IPC access.
 - **S-FUN-28** App identifier `io.github.maarten-boot.ostory` (repo https://github.com/maarten-boot/ostory). Must not change after first release (settings dir, macOS bundle id, installer upgrades). Flatpak manifest, if any, uses `io.github.maarten_boot.ostory` (Flathub hyphen→underscore rule).
 - **S-FUN-27** OS file drag-drop handler disabled (`dragDropEnabled: false`) so HTML5 drag-and-drop works on Windows; revisit for picture import by file drop.

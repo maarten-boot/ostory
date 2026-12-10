@@ -18,13 +18,20 @@ fn save_settings(app: AppHandle, value: serde_json::Value) -> Result<(), String>
 
 #[tauri::command]
 fn settings_path(app: AppHandle) -> Result<String, String> {
-    Ok(config_dir(&app)?.join(settings::FILE_NAME).display().to_string())
+    Ok(config_dir(&app)?
+        .join(settings::FILE_NAME)
+        .display()
+        .to_string())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![load_settings, save_settings, settings_path])
+        .invoke_handler(tauri::generate_handler![
+            load_settings,
+            save_settings,
+            settings_path
+        ])
         .run(tauri::generate_context!())
         .expect("error while running Ost-ory");
 }

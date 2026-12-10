@@ -1,10 +1,13 @@
 # CI (S-CI-01..05): third-party actions pinned to full commit SHA + version comment.
 name: CI
 
+# push: main + scaffold only (`architecture` is an alias of scaffold -> would duplicate runs).
+# pull_request: PRs into main (I-01, avoids double runs on same-repo branches).
 on:
   push:
-    branches: ["**"]
+    branches: [main, scaffold]
   pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -36,6 +39,8 @@ jobs:
       - run: npm run check
       - run: npm run build
       - run: npm audit --audit-level=high
+      - name: npm licence check (S-FUN-25, T-SEC-05b)
+        run: npm run licenses
 
   rust:
     name: Rust tests (${{ matrix.os }})
@@ -58,7 +63,7 @@ jobs:
       - name: Rust toolchain (stable, via preinstalled rustup)
         shell: bash
         run: |
-          rustup toolchain install stable --profile minimal
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
           rustup default stable
           rustc --version
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -77,6 +82,14 @@ jobs:
             src-tauri/target
           key: rust-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock') }}
           restore-keys: rust-${{ runner.os }}-
+      - name: cargo fmt --check
+        if: runner.os == 'Linux'
+        working-directory: src-tauri
+        run: cargo fmt --check
+      - name: cargo clippy
+        if: runner.os == 'Linux'
+        working-directory: src-tauri
+        run: cargo clippy --locked --all-targets -- -D warnings
       - name: cargo test
         working-directory: src-tauri
         run: cargo test --locked

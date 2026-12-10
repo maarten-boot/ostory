@@ -1,6 +1,10 @@
 import { mount } from "svelte";
 import App from "./App.svelte";
-import { applyTheme, PRESETS } from "./lib/theme";
+import { loadSettings } from "./lib/settings";
+import { applyTheme, normalizeTheme, themeFor } from "./lib/theme";
 
-applyTheme(document.documentElement, PRESETS.AA);
-export default mount(App, { target: document.getElementById("app")! });
+// I-04: read settings and apply the saved theme before the first paint of the app (no AA flash).
+loadSettings().then((initial) => {
+  applyTheme(document.documentElement, themeFor(normalizeTheme(initial.settings.theme).config));
+  mount(App, { target: document.getElementById("app")!, props: { initial } });
+});
