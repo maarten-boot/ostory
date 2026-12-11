@@ -51,9 +51,9 @@
 - [ ] Windows/macOS release: right-click menu blocked; check F5/Ctrl+R do not reload (WebView2 may) — block only if they do.
 - [ ] File watcher for automatic tree refresh (optional).
 - [ ] Open links from preview in system browser (needs opener plugin → S-SEC).
-- [ ] Code-split CodeMirror (bundle 680 kB) — low priority for a desktop app.
+- [ ] Code-split CodeMirror (bundle 690 kB; warning limit raised to 1 MB) — low priority for a desktop app.
 
-- [ ] Pictures step 2: Mermaid (F-01 open, 116 npm packages to check), Graphviz (@hpcc-js/wasm-graphviz), draw.io; sandboxed rendering (S-FUN-26).
+- [ ] Pictures step 2: Mermaid (115 packages checked 2026-12-11: 113 pass; decisions pending F-01, F-14 elkjs, F-15 khroma), Graphviz (@hpcc-js/wasm-graphviz), draw.io; sandboxed rendering (S-FUN-26).
 - [ ] Sheet viewer (then its embeds), code execution for `show=output`.
 - [ ] Architecture outline (components, data flow).
 

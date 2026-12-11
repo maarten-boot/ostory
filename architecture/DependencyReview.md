@@ -51,6 +51,8 @@ Hunting issues (TH…) = informational heuristics, non-blocking.
 | F-11 | @lezer/markdown | 1.8.3 | SQ34302 "web-service credential in URI", TH17115 non-standard port | Verified in tarball: matches are CommonMark test fixtures in `test/` (`MAILTO:FOO@BAR.BAZ`, `foo@bar.example.com`, `irc://foo.bar:2233/baz`); not in `dist/`, not shipped; no real credential. False positive. | Accept | override-ok | 2026-12-10, user approved |
 | F-12 | argparse (via markdown-it) | 3.0.4 | License PSF-2.0, not on allowlist | PSF-2.0 is permissive (MIT-compatible, attribution notice). Used only by markdown-it's CLI (`bin/markdown-it.mjs`); the library does not import it → not in app bundle. | Accept: add as named exception in `scripts/check-licenses.mjs` OVERRIDES (not to the global allowlist) | override-ok | 2026-12-10, user approved |
 | F-13 | @tauri-apps/plugin-dialog | 2.9.0 | secure.software verdict SAFE, but header "License: unknown"; behaviour "executes files during installation or upon launch" (informational) | Same metadata issue as F-03: package.json `"MIT OR Apache-2.0"`, `LICENSE.spdx` (tauri) in tarball. No install scripts (only `build`), and `.npmrc` has ignore-scripts. | Override-ok (like F-03) | override-ok | 2026-12-10: tarball inspected (`npm pack`, not executed); user approved |
+| F-14 | elkjs (via mermaid) | 0.12.2 | secure.software **warning** SQ12405 "licenses restricting software distribution"; licence `EPL-2.0 OR GPL-3.0-or-later` (tarball package.json) | Not on allowlist. EPL-2.0 = weak copyleft (module-level): unmodified distribution OK with licence notice + source offer. Only used for Mermaid `layout: elk`; default layouts (dagre) do not need it. | Exclude from app bundle: Vite alias `elkjs` → stub module (elk layout unsupported, clear error); installed but not shipped → no obligation. Alternative: accept EPL-2.0 as named exception + THIRD-PARTY-NOTICES | pending | |
+| F-15 | khroma (via mermaid) | 2.1.0 | Licence "unknown" (package.json has no `license` field) | Tarball `license` file = MIT (Fabio Spampinato, Andrew Maney). Metadata gap, like F-03. `npm run licenses` would reject it. | Override-ok: named exception in `scripts/check-licenses.mjs` OVERRIDES ("MIT, per license file") | pending | |
 
 ## Text editor dependencies — check 2026-12-10
 
@@ -83,6 +85,17 @@ Direct: @codemirror/state 6.7.6, @codemirror/view 6.44.2, @codemirror/commands 6
 | style-mod | 4.1.5 | pass | MIT | — |
 | uc.micro | 3.0.0 | pass | MIT | "possibly obfuscated" = Unicode tables |
 | w3c-keyname | 2.2.8 | pass | MIT | — |
+
+## Mermaid dependencies — check 2026-12-11
+
+Not installed yet. Resolved in scratch: `mermaid@12.4.1` → 116 packages, 115 new vs project lockfile (tinyexec 1.5.1 already present). All 115 looked up on secure.software (3 subagents): **113 pass, 2 warning**, 0 fail, 0 malware, 0 tampering.
+
+- Warnings: mermaid 12.4.1 (2 medium CVEs in DOMPurify path, = F-01, still no fix; dompurify 3.5.1 = latest), elkjs 0.12.2 (licence, F-14).
+- Licence metadata: dompurify 3.5.1 shown "unknown" but npm licence `(MPL-2.0 OR Apache-2.0)` → Apache-2.0 allowed, no finding; khroma 2.1.0 → F-15.
+- Informational threat-hunting hits only (verdict pass): TH30106 low popularity (@antfu/install-pkg, @chevrotain/cst-dts-gen, @chevrotain/gast, @iconify/types, @iconify/utils, cose-base ×2, cytoscape-cose-bilkent, cytoscape-fcose, cytoscape, dagre-d3-es, elkjs); TH17127 raw-GitHub URLs (@mermaid-js/parser, cytoscape, d3-array 2.12.1, d3-sankey, d3-shape 1.3.7, mermaid, elkjs); TH17115 non-standard port URLs (cytoscape, katex); TH16102 bidi Unicode controls (cytoscape, dayjs, iconv-lite); TH17104 paste-site URL (dagre-d3-es); TH30109 deps hosted outside repo (@upsetjs/venn.js).
+- "New, still in review" notes: cytoscape 3.35.1 (2 days old), es-toolkit 1.54.0 (8 h old) → recheck at install time.
+- Removal-incident banners concern old versions only (chevrotain, commander, cytoscape, d3-*, dompurify, elkjs, safer-buffer).
+- Licences otherwise: MIT, ISC, BSD-3-Clause, Apache-2.0, Unlicense (robust-predicates) — all on allowlist.
 
 ## Folder dialog dependencies — check 2026-12-10
 
@@ -143,3 +156,4 @@ Informational (pass, noted):
 | 2026-12-10 | text editor deps (CodeMirror 6, markdown-it) | web lookup secure.software (subagent); `npm run licenses` | 29 new npm packages (section "Text editor dependencies"); 25 looked up | 24 pass; F-11 (@lezer/markdown, false-positive secret in test fixtures) and F-12 (argparse PSF-2.0, CLI only) override-ok by user 2026-12-10 |
 | 2026-12-10 | crosscheck 03 | lockfile diff since 660df63; npm audit; cargo audit 0.23.0; cargo deny 0.22.3; `npm run licenses` (new SPDX parser) | package-lock = the 29 checked editor packages; Cargo.lock: edges only, 406 crates | no unchecked package; 0 vulnerabilities; chrono F-10 unchanged; licences ok (95 pkgs) |
 | 2026-12-10 | folder dialog (S-FUN-34) | secure.software web lookup (npm); cargo audit 0.23.0 + cargo deny 0.22.3 on scratch copy; `npm pack` inspection | 1 npm pkg, 5 new crates (411) | npm pass with licence-metadata note (F-13 override-ok, user 2026-12-10); crates: 0 vulns, chrono F-10 unchanged, deny ok |
+| 2026-12-11 | Mermaid 12.4.1 (pictures step 2, pre-install) | scratch `npm install --package-lock-only --ignore-scripts`; secure.software web lookup (3 subagents); `npm pack` inspection elkjs/khroma (not executed) | 115 new npm packages | 113 pass, 2 warning (F-01 unchanged, F-14 elkjs licence); F-15 khroma licence metadata; decisions pending |
