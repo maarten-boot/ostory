@@ -45,7 +45,9 @@
 - [x] Embed rendering for text types (S-FUN-41) — 2026-12-11.
 - [x] T-EMB-03 pass (Linux); nested embed depth 1 confirmed by user.
 - [x] Per-tab remembered open item (S-UI-16) — 2026-12-11.
-- [ ] Manual test T-UI-21.
+- [x] T-UI-21 pass (Linux, session).
+- [x] Remembered items kept across restarts (S-UI-16, `projectState`) — 2026-12-11.
+- [ ] Manual test T-UI-23 (restart).
 - [ ] Picture/Sheet viewers (then their embeds), code execution for `show=output`.
 - [ ] Architecture outline (components, data flow).
 

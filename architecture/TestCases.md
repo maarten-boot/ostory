@@ -26,7 +26,9 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | T-UI-18 | S-UI-10/12 | Spec examples E-01, E-03, E-04 (read from Spec.md) give documented results | auto | passing (src/lib/examples.test.ts) |
 | T-UI-19 | S-UI-15 | Guard: blocks on plain elements, buttons, checkboxes, select, read-only fields; allows in text inputs, textarea, contenteditable | auto | passing (src/lib/contextmenu.test.ts) |
 | T-UI-20 | S-UI-15 | Release build (`npx tauri build --no-bundle`): right-click on tab bar/tree/preview → no menu; in editor and text fields → Cut/Copy/Paste menu. `--debug` build → full menu with Inspect | manual | pass (Linux release, 2026-12-10); F5/Ctrl+R: no effect on Linux release; Windows/macOS open |
-| T-UI-21 | S-UI-16 | Open a file in Text, switch to Code and open another, back to Text → Text file open again; back to Code → Code file; open other project → nothing selected | manual | planned |
+| T-UI-21 | S-UI-16 | Open a file in Text, switch to Code and open another, back to Text → Text file open again; back to Code → Code file; open other project → its own remembered items (none for a new project) | manual | pass (Linux 2026-12-11, session part) |
+| T-UI-22 | S-UI-16 | projectState read/write: valid entry, invalid parts dropped with warnings, itemOfTab rules, pruning to recent projects | auto | passing (src/lib/session.test.ts) |
+| T-UI-23 | S-UI-16 | Restart: app reopens last project on the last active tab with each tab's last item; remembered item deleted outside → editor shows "not found" | manual | planned |
 
 ## CI
 

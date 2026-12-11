@@ -8,6 +8,7 @@
   import { saveSettings, settingsPath, type Settings } from "./lib/settings";
   import { addRecent, recentList, closeProject, createProject, newItemPath, newProjectFolder, openProject, pickFolder, projectTree, saveProjectTabs, writeText, type ProjectInfo, type TreeNode } from "./lib/project";
   import Tree from "./components/Tree.svelte";
+  import { KIND_DIR, readProjectState, writeProjectState } from "./lib/session";
   import Editor from "./components/Editor.svelte";
   import { DEFAULT_THEME, MIN_RATIO_FLOOR, PRESET_NAMES, applyTheme, clampRatio, normalizeTheme, themeFor, type PresetName, type ThemeConfig } from "./lib/theme";
 
@@ -90,10 +91,17 @@
     warn(`Unsaved changes in ${selected}: resolve the problem shown above the editor first.`);
     return false;
   }
-  async function selectItem(p: string | null) { if (p !== selected && (await editorFlushed())) selected = p; }
-  async function selectTab(t: TabName) { if (t !== active && (await editorFlushed())) setActive(t); }
+  async function selectItem(p: string | null) { if (p !== selected && (await editorFlushed())) { selected = p; await saveSession(); } }
+  async function selectTab(t: TabName) { if (t !== active && (await editorFlushed())) { setActive(t); await saveSession(); } }
 
-  // S-UI-16: each tab remembers its open item for the session (reset when the project changes).
+  async function saveSession() {
+    if (!project) return;
+    if (selected?.startsWith(KIND_DIR[active] + "/")) lastByTab[active] = selected;
+    else delete lastByTab[active];
+    await persist({ projectState: writeProjectState(settings.projectState, project.root, { active, open: lastByTab }, recent) });
+  }
+
+  // S-UI-16: each tab remembers its open item; saved per project in settings.json, restored on open.
   let lastByTab: Partial<Record<TabName, string>> = {};
   function setActive(t: TabName) {
     if (selected?.startsWith(KIND_DIR[active] + "/")) lastByTab[active] = selected;
@@ -108,9 +116,15 @@
     const n = info.manifest.tabs == null ? null : normalize(info.manifest.tabs as RawTabConfig);
     projTabs = n?.config ?? null;
     warn(...info.warnings, ...(n?.warnings ?? []).map((w) => `ostory.toml: ${w}`));
-    if (!visibleTabs(cfg).includes(active)) setActive(visibleTabs(cfg)[0]);
+    const st = readProjectState(settings.projectState, info.root);
+    warn(...st.warnings);
+    lastByTab = { ...st.state.open };
+    const tab = st.state.active && visibleTabs(cfg).includes(st.state.active) ? st.state.active : visibleTabs(cfg).includes(active) ? active : visibleTabs(cfg)[0];
+    active = tab;
+    selected = lastByTab[tab] ?? null;
     recent = addRecent(recent, info.root);
     await persist({ recentProjects: recent, lastProject: info.root });
+    await saveSession();
   }
 
   async function submitProject() {
@@ -120,7 +134,6 @@
     } catch (e) { warn(`${showProject === "new" ? "create" : "open"} project failed: ${e}`); }
   }
 
-  const KIND_DIR: Record<TabName, string> = { Story: "story", Text: "text", Picture: "picture", Sheet: "sheet", Code: "code" };
 
   /** New item in the selected item's folder, else in the tab folder (S-FUN-38). */
   async function createItem() {
