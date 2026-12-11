@@ -15,3 +15,5 @@ Continues Conversation-2026-12-10.md (entries 1–45).
 11. **User**: tested T-PIC-04, all ok. **Claude**: T-PIC-04 pass.
 12. **User**: is the build warning "chunks larger than 500 kB" relevant? **Claude**: not now: desktop app loads 690 kB (249 kB gzip) from disk; warning is a web heuristic. Relevant with Mermaid (lazy load in sandbox). Proposed raise limit to 1 MB.
 13. **User**: yes raise limit to 1 MB, and run the Mermaid check. **Claude**: `build.chunkSizeWarningLimit: 1000` in vite.config.ts. Mermaid 12.4.1 resolved in scratch: 115 new packages, all on secure.software: 113 pass, 2 warning (mermaid = F-01, elkjs licence EPL-2.0 OR GPL-3.0 = F-14), khroma licence metadata missing (MIT file) = F-15. DependencyReview section + log row. Decisions on F-01/F-14/F-15 pending.
+14. **User**: asked effect of accepting EPL-2.0 (typed "ELK2.0", corrected to EPL). **Claude**: notice + licence text + source pointer, own code stays MIT, file-level copyleft, patent clause, ~1–2 MB lazy; recommended leaving it out.
+15. **User**: pushed; all yes; leave elkjs out for now. **Claude**: F-01 override-ok (mitigations), F-14 not shipped (stub), F-15 override-ok recorded.
