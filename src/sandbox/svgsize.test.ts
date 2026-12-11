@@ -51,3 +51,14 @@ describe("pikchrResult", () => {
     expect(() => pikchrResult({ svg: "<div>x</div>", width: 5 })).toThrow("<div>x</div>");
   });
 });
+
+// T-PIC-14 (S-FUN-45): HTML entities from Pikchr labels become XML-safe.
+import { htmlEntitiesToXml } from "./svgsize";
+describe("htmlEntitiesToXml", () => {
+  const dec = (n: string) => ({ rarr: "→", nbsp: "\u00a0", fjlig: "fj" } as Record<string, string>)[n] ?? null;
+  it("named → numeric, XML entities and numeric refs kept, unknown shown literally", () => {
+    expect(htmlEntitiesToXml("<text>a &rarr; b&nbsp;&amp;&lt;&gt;&quot;&apos;&#60;&#x3c;</text>", dec))
+      .toBe("<text>a &#8594; b&#160;&amp;&lt;&gt;&quot;&apos;&#60;&#x3c;</text>");
+    expect(htmlEntitiesToXml("&unknown; &fjlig; & x;", dec)).toBe("&amp;unknown; &#102;&#106; & x;");
+  });
+});

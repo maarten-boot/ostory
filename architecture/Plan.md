@@ -70,7 +70,7 @@
     2. [x] secure.software lookup → DependencyReview section + check-log row — 2026-12-11: pikchr-js 0.1.4 pass, only TH30106 (low popularity, info), no finding.
     3. [x] Install with user OK — 2026-12-11: pikchr-js 0.1.4 (lockfile +1, files = inspected tarball, audit 0, licences 213 ok).
     4. [x] diagram-frame.ts `render()` case `pikchr`; `diagramKind()` + tests; output through `cleanSvg`/`sizeSvg` — 2026-12-11: `.pikchr` + `.pic` (`.pic` to confirm), lazy load, PLAINTEXT_ERRORS → `pikchrResult()` (error text, empty diagram), WASM crash drops instance; Editor label "Rendering Pikchr diagram…"; T-PIC-14 auto. Not yet run in WebKit (step 5).
-    5. WebKit check: normal + hostile Pikchr samples (text with HTML/script, `href`-like attributes if any).
+    5. [x] WebKit check: normal + hostile Pikchr samples — 2026-12-12: 2 normal + 6 hostile Pikchr samples, PASS (19/19 hostile rendered, clean). Found + fixed: HTML entities from Pikchr labels broke the XML view (`htmlEntitiesToXml`); check's CSS rules scoped to real CSS; result read via `evaluate_javascript` (title truncation hid negative-control results).
     6. Spec S-FUN-45, TestCases T-PIC-14+, Changes; manual test in the release build.
 - [ ] draw.io (offline bundle) — reuse sandbox frame.
 - [ ] Spike: Graphviz layout in a Worker inside the frame (C6-09; needs `worker-src blob:` in frame CSP), so a huge graph cannot block the window.

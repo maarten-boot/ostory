@@ -48,3 +48,17 @@ export function pikchrResult(r: { svg: string; width: number }): string {
   if (r.width < 0 || !r.svg.trimStart().startsWith("<svg")) throw new Error(r.svg.trim() || "Pikchr error");
   return r.svg;
 }
+
+const XML_ENTITIES = new Set(["amp", "lt", "gt", "quot", "apos"]);
+/** S-FUN-45: Pikchr passes HTML entities in labels through (`&rarr;`, `&nbsp;`), but SVG shown through <img> is
+ *  XML, which only knows the 5 XML entities: one `&nbsp;` would make the whole picture invalid. Named entities
+ *  become numeric references; an unknown name is shown literally (`&amp;name;`). `decode` maps a name to its
+ *  text or null (in the frame: the HTML parser). */
+export function htmlEntitiesToXml(svg: string, decode: (name: string) => string | null): string {
+  return svg.replace(/&([A-Za-z][A-Za-z0-9]{0,31});/g, (all, name: string) => {
+    if (XML_ENTITIES.has(name)) return all;
+    const s = decode(name);
+    if (!s) return `&amp;${name};`;
+    return Array.from(s, (c) => `&#${c.codePointAt(0)};`).join("");
+  });
+}

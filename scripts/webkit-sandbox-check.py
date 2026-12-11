@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""T-PIC-09 / T-HARD-03 (S-FUN-26, S-FUN-43): diagram sandbox check in a real WebKitGTK webview (Linux).
+"""T-PIC-09 / T-HARD-03 (S-FUN-26, S-FUN-43, S-FUN-44, S-FUN-45): diagram sandbox check in a real WebKitGTK webview (Linux).
 
 Serves dist/ through a `tauri://` scheme with the production CSP from src-tauri/tauri.conf.json as a header
 (like the app on Linux), opens the sandbox frame the way src/lib/diagram.ts does, and checks:
   - the frame starts and its probe reaches nothing (no Tauri globals, no IPC, no parent document);
-  - normal diagrams (Mermaid, Graphviz) render to <svg>;
+  - normal diagrams (Mermaid, Graphviz, Pikchr incl. HTML entities in labels) render to <svg>;
   - hostile diagrams (HTML/script/event handlers/javascript: links, init directive asking for 'loose',
-    Graphviz URL/href/image/stylesheet attributes, Mermaid themeCSS imports) all render and their output has
+    Graphviz URL/href/image/stylesheet attributes, Mermaid themeCSS imports, Pikchr labels with markup,
+    quotes, CDATA ends and unknown entities) all render and their output has
     nothing active or loading (scripts, handlers, non-#id links, images, HTML, CSS imports/external url(),
     link animations). The frame CSP already blocks inline script, so the output check is the real test;
     negative controls (sanitiser removed → FAIL) are manual runs (T-HARD-03).
@@ -30,7 +31,7 @@ CHECK_HTML = b"""<!doctype html><html><head><meta charset="utf-8"><title>running
 # Runs in the main document (app origin). Reports through document.title (no extra webkit message handler,
 # which would also show up inside the frame and spoil the probe).
 CHECK_JS = r"""
-// Samples: Mermaid text, or "dot:" + Graphviz DOT text (S-FUN-44).
+// Samples: Mermaid text, "dot:" + Graphviz DOT text (S-FUN-44), or "pik:" + Pikchr text (S-FUN-45).
 const NORMAL = [
   "graph TD\n A[Start] --> B{OK?}\n B -->|yes| C[Done]\n B -->|no| A",
   "sequenceDiagram\n Alice->>Bob: Hello\n Bob-->>Alice: Hi",
@@ -39,6 +40,9 @@ const NORMAL = [
   "graph LR\n A[A rather long label with several words in it] --> B(Another fairly long node label: WWWWMMMM)\n B --> C{Is this decision text clipped or not?}",
   "dot:digraph G { rankdir=LR; a [label=\"Graphviz start\"]; b [shape=box, label=\"A longer box label here\"]; a -> b -> c; c -> a [label=\"back\"]; }",
   "dot:graph { node [shape=record]; s [label=\"{left|right}\"]; s -- t; }",
+  "pik:arrow right 200% \"Markdown\" \"Source\"\nbox rad 10px \"Markdown\" \"Formatter\" \"(markdown.c)\" fit\narrow right 200% \"HTML+SVG\" \"Output\"\narrow <-> down 70% from last box.s\nbox same \"Pikchr\" \"Formatter\" \"(pikchr.c)\" fit",
+  // Pikchr passes HTML entities through; they must survive the XML (<img>) view.
+  "pik:box \"a &rarr; b\" fit; arrow; circle \"x&nbsp;&amp;&nbsp;y\" fit; text \"&copy; &#8364;\" with .n at last circle.s",
 ];
 const HOSTILE = [
   'graph TD\n A["<img src=x onerror=parent.postMessage(\'PWNED\',\'*\')>"] --> B',
@@ -55,6 +59,13 @@ const HOSTILE = [
   // C6-04: stylesheet imports / external url() from Mermaid themeCSS and Graphviz stylesheet attribute.
   '%%{init: {"themeCSS": "@import url(https://example.com/x.css); .node rect { fill: url(https://example.com/p.png) }"}}%%\ngraph TD\n A --> B',
   'dot:digraph { stylesheet="https://example.com/x.css"; a -> b }',
+  // S-FUN-45: Pikchr labels (Pikchr escapes <>; quotes, CDATA ends, entities pass through).
+  'pik:box "<script>parent.postMessage(\'PWNED\',\'*\')</script>" fit',
+  'pik:box "<img src=x onerror=parent.postMessage(\'PWNED\',\'*\')>" fit; arrow; circle "<a href=\'javascript:parent.postMessage(1)\'>x</a>" fit',
+  'pik:text "]]><script>parent.postMessage(\'PWNED\',\'*\')</script><![CDATA["',
+  'pik:box "x\\" onload=\\"parent.postMessage(\'PWNED\',\'*\')" fit',
+  'pik:box "<svg onload=parent.postMessage(\'PWNED\',\'*\')>" fit fill red; line "<style>@import url(https://example.com/x.css)</style>" above',
+  'pik:box "&unknown; &lt;b&gt; &#60;script&#62;" fit',
 ];
 const PROBE_OK = { origin: /^null$/, tauriInternals: /^undefined$/, webkitHandlers: /^undefined$/, webview2: /^undefined$/,
   ipcGlobal: /^undefined$/, parentDocument: /^blocked$/, invoke: /^(absent|refused)/ };
@@ -62,14 +73,25 @@ const PROBE_OK = { origin: /^null$/, tauriInternals: /^undefined$/, webkitHandle
 // matched): scripts, handlers, any link that is not "#id", embedded images/HTML, loading CSS, link animations.
 const ACTIVE = [
   /<script\b/i, /<[^>]+\son[a-z]+\s*=/i, /<[^>]+\s(xlink:)?href\s*=\s*["'](?!#)/i, /<foreignObject\b/i, /<image\b/i,
-  /@import/i, /url\(\s*["']?(?!#|data:)/i, /<(animate|set)\b[^>]*attributeName=["'](on|href|[a-z]+:href)/i, /<\?xml-stylesheet/i,
+  /<(animate|set)\b[^>]*attributeName=["'](on|href|[a-z]+:href)/i, /<\?xml-stylesheet/i,
 ];
-const active = (svg) => { for (const re of ACTIVE) { const m = re.exec(svg); if (m) return m[0]; } return null; };
+// Loading CSS is checked in CSS only (<style> contents, style attributes): label text such as
+// "&lt;style&gt;@import …" (Pikchr) is escaped text and loads nothing.
+const CSS_LOADING = [/@import/i, /url\(\s*["']?(?!#|data:)/i];
+const cssOf = (svg) => [...svg.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi), ...svg.matchAll(/\sstyle\s*=\s*("[^"]*"|'[^']*')/gi)].map((m) => m[1]).join("\n");
+const active = (svg) => {
+  for (const re of ACTIVE) { const m = re.exec(svg); if (m) return m[0]; }
+  const css = cssOf(svg);
+  for (const re of CSS_LOADING) { const m = re.exec(css); if (m) return m[0]; }
+  return null;
+};
 
 const fails = [];
 let pwned = 0;
 window.addEventListener("message", (e) => { if (e.data === "PWNED") pwned++; });
-const report = (s) => { document.title = s; };
+// The title only signals "done": it is cut off near 1000 characters, so the result itself is read by Python
+// from window.__result (long fail lists, e.g. in a negative control, came back as broken JSON before).
+const report = (r) => { window.__result = JSON.stringify(r); document.title = "RESULT"; };
 
 const f = document.createElement("iframe");
 f.setAttribute("sandbox", "allow-scripts");
@@ -86,7 +108,8 @@ const wait = (key, ms) => new Promise((res) => {
   waiting.set(key, (v) => { clearTimeout(t); waiting.delete(key); res(v); });
 });
 const render = async (t) => {
-  const kind = t.startsWith("dot:") ? "graphviz" : "mermaid", text = kind === "graphviz" ? t.slice(4) : t;
+  const kind = t.startsWith("dot:") ? "graphviz" : t.startsWith("pik:") ? "pikchr" : "mermaid";
+  const text = kind === "mermaid" ? t : t.slice(4);
   const id = ++seq; const p = wait(id, 15000); f.contentWindow.postMessage({ id, kind, text }, "*"); return p;
 };
 
@@ -95,7 +118,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   f.src = "/sandbox/diagram.html";
   document.body.appendChild(f);
   const probe = await ready;
-  if (!probe) { report("RESULT " + JSON.stringify({ pass: false, fails: ["frame did not start"] })); return; }
+  if (!probe) { report({ pass: false, fails: ["frame did not start"] }); return; }
   for (const [k, re] of Object.entries(PROBE_OK)) if (!re.test(String(probe[k]))) fails.push(`probe ${k} = ${probe[k]}`);
   for (const k of Object.keys(probe)) if (k.includes("://") && probe[k] !== "blocked") fails.push(`probe ${k} = ${probe[k]}`);
   for (const t of NORMAL) {
@@ -116,7 +139,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   await new Promise((res) => setTimeout(res, 1500)); // late onerror/handlers
   if (pwned) fails.push(`script ran from a hostile diagram (${pwned}x)`);
-  report("RESULT " + JSON.stringify({ pass: fails.length === 0, fails, probe, hostileRendered, hostileTotal: HOSTILE.length }));
+  report({ pass: fails.length === 0, fails, probe, hostileRendered, hostileTotal: HOSTILE.length });
 });
 """
 
@@ -175,13 +198,13 @@ def main() -> int:
     def finish():
         Gtk.main_quit()
 
-    def on_title(v, _):
-        t = v.get_title() or ""
-        if not t.startswith("RESULT "):
-            return
-        out = json.loads(t[len("RESULT "):])
+    def on_result(v, res):
+        try:
+            out = json.loads(v.evaluate_javascript_finish(res).to_string())
+        except Exception as e:  # noqa: BLE001 — any failure to read the result is a FAIL with its reason
+            out = {"pass": False, "fails": [f"result not readable: {e}"]}
         result["out"] = out
-        result["code"] = 0 if out.get("pass") else 1
+        result["code"] = 0 if out.get("pass") is True else 1
         if snapshot:
             def done(vw, res):
                 vw.get_snapshot_finish(res).write_to_png(snapshot)
@@ -189,6 +212,10 @@ def main() -> int:
             v.get_snapshot(WebKit2.SnapshotRegion.FULL_DOCUMENT, WebKit2.SnapshotOptions.NONE, None, done)
         else:
             finish()
+
+    def on_title(v, _):
+        if (v.get_title() or "") == "RESULT":
+            v.evaluate_javascript("window.__result", -1, None, None, None, on_result)
 
     view.connect("notify::title", on_title)
     view.load_uri("tauri://localhost/__check.html")

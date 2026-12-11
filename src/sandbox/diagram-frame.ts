@@ -3,7 +3,7 @@
 // what the frame can reach (spike).
 import mermaid from "mermaid";
 import type { Graphviz } from "@hpcc-js/wasm-graphviz";
-import { cleanSvg, pikchrResult, sizeSvg } from "./svgsize";
+import { cleanSvg, htmlEntitiesToXml, pikchrResult, sizeSvg } from "./svgsize";
 
 mermaid.initialize({
   startOnLoad: false,
@@ -74,10 +74,16 @@ function loadPikchr(): Promise<Pikchr> {
   return pikchr;
 }
 
+/** HTML entity name → text via the HTML parser (inert document, nothing runs or loads); null if unknown. */
+function decodeEntity(name: string): string | null {
+  const s = new DOMParser().parseFromString(`&${name};`, "text/html").body.textContent ?? "";
+  return s === `&${name};` ? null : s;
+}
+
 async function render(kind: string, text: string): Promise<string> {
   if (kind === "pikchr") {
     const pk = await loadPikchr();
-    try { return pikchrResult(pk.render(text, "pikchr", pk.flags.PLAINTEXT_ERRORS)); }
+    try { return htmlEntitiesToXml(pikchrResult(pk.render(text, "pikchr", pk.flags.PLAINTEXT_ERRORS)), decodeEntity); }
     catch (e) { if (isWasmCrash(e)) pikchr = null; throw e; }
   }
   if (kind === "graphviz") {
