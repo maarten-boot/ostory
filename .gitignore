@@ -7,3 +7,4 @@ build/
 .claude/settings.local.json
 src-tauri/target/
 src-tauri/gen/
+public/sandbox/*.js

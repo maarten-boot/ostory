@@ -58,12 +58,12 @@ describe("T-EMB-02 embed rendering (S-FUN-41)", () => {
     expect(err).toContain("embed-error");
     expect(err).toContain("not found");
     expect(renderMarkdown("@embed code/a.py#zz\n", src({ "code/a.py": { content: "x" } }))).toContain('marker &quot;zz&quot; not found');
-    expect(renderMarkdown("@embed picture/d.mmd\n", src({}))).toContain(".mmd pictures not rendered yet");
+    expect(renderMarkdown("@embed picture/d.dot\n", src({}))).toContain(".dot pictures not rendered yet");
     expect(renderMarkdown("@embed sheet/s.csv\n", src({}))).toContain("sheet embeds not rendered yet");
   });
   it("embedTargets lists unique text-type and image targets only", () => {
-    expect(embedTargets("@embed code/a.py#x\ntext\n@embed code/a.py#y\n@embed picture/p.svg\n@embed picture/d.mmd\n@embed ../bad\n  @embed text/n.md\n@embed picture/i.png\n"))
-      .toEqual(["code/a.py", "picture/p.svg", "text/n.md", "picture/i.png"]);
+    expect(embedTargets("@embed code/a.py#x\ntext\n@embed code/a.py#y\n@embed picture/p.svg\n@embed picture/d.dot\n@embed ../bad\n  @embed text/n.md\n@embed picture/i.png\n@embed picture/m.mmd\n"))
+      .toEqual(["code/a.py", "picture/p.svg", "text/n.md", "picture/i.png", "picture/m.mmd"]);
   });
 });
 
@@ -84,5 +84,13 @@ describe("T-PIC-02 picture embeds (S-FUN-42)", () => {
   it("#name on a picture is an error; read error shown", () => {
     expect(renderMarkdown("@embed picture/p.svg#x\n", src({}))).toContain("not supported for pictures");
     expect(renderMarkdown("@embed picture/i.png\n", src({ "picture/i.png": { error: "picture/i.png: not found" } }))).toContain("not found");
+  });
+  it("T-PIC-06 Mermaid embed (S-FUN-43): only a rendered data: URL is shown, never the source as SVG", () => {
+    const ok = renderMarkdown("@embed picture/m.mmd\n", src({ "picture/m.mmd": { url: "data:image/svg+xml;base64,PHN2Zy8+" } }));
+    expect(ok).toContain('<img src="data:image/svg+xml;base64,PHN2Zy8+" alt="picture/m.mmd">');
+    const raw = renderMarkdown("@embed picture/m.mmd\n", src({ "picture/m.mmd": { content: "graph TD; A-->B" } }));
+    expect(raw).toContain("diagram not rendered");
+    expect(raw).not.toContain("<img");
+    expect(renderMarkdown("@embed picture/m.mmd\n", src({ "picture/m.mmd": { error: "Parse error on line 1" } }))).toContain("Parse error on line 1");
   });
 });

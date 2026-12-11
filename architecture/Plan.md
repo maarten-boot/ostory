@@ -53,7 +53,9 @@
 - [ ] Open links from preview in system browser (needs opener plugin → S-SEC).
 - [ ] Code-split CodeMirror (bundle 690 kB; warning limit raised to 1 MB) — low priority for a desktop app.
 
-- [ ] Pictures step 2: Mermaid (115 packages checked 2026-12-11: 113 pass; F-01 override-ok with sandbox, elkjs stubbed out, khroma exception), Graphviz (@hpcc-js/wasm-graphviz), draw.io; sandboxed rendering (S-FUN-26).
+- [ ] Pictures step 2a Mermaid spike (S-FUN-43): implemented 2026-12-11; T-PIC-07 (probe!) on Linux release, then Windows/macOS; then remove probe, decide keep design.
+- [ ] Pictures step 2b: Graphviz (@hpcc-js/wasm-graphviz, S-SEC check), draw.io — reuse sandbox frame.
+- [ ] Other textual picture languages (candidates, each needs S-SEC check): Pikchr (pic dialect, 0BSD, C→WASM), svgbob (ASCII art → SVG, Rust, backend), WaveDrom (timing), nomnoml (UML), D2 (WASM, MPL-2.0), Vega-Lite (charts, with sheets). Not suitable: PlantUML/ditaa (Java), Kroki (server), TikZ/gnuplot (external programs).
 - [ ] Sheet viewer (then its embeds), code execution for `show=output`.
 - [ ] Architecture outline (components, data flow).
 

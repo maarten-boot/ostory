@@ -14,6 +14,8 @@ const ALLOW = new Set([
 // Per-package overrides decided in DependencyReview.md: name -> reason.
 const OVERRIDES = {
   argparse: "F-12 (PSF-2.0, used only by markdown-it CLI, not bundled), override-ok 2026-12-10",
+  elkjs: "F-14 (EPL-2.0 OR GPL-3.0-or-later), installed with mermaid but NOT shipped: aliased to src/sandbox/elk-stub.ts, 2026-12-11",
+  khroma: "F-15 (no licence field; license file is MIT), override-ok 2026-12-11",
 };
 
 const allowed = (expr) => spdxAllowed(expr, ALLOW);

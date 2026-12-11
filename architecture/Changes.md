@@ -22,6 +22,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - Rust ≥ 1.94 required (`rust-version`).
 - Preview renders `@embed` of story/text/code items: markdown inline, code as code block, `#name` marker parts; picture/sheet still placeholders.
 - Picture tab: PNG/JPG/GIF/WebP viewer, SVG editor with live preview, picture embeds in the story preview (always as isolated images).
+- Mermaid diagrams (`.mmd`): live preview and story embeds, rendered in a sandboxed frame without IPC (spike).
+- Mermaid 12.4.1 dependency (115 npm packages checked; F-01, F-15 override-ok; elkjs not shipped, F-14).
 - Each tab remembers its open item; kept per project across restarts (`projectState` in settings.json), last active tab restored.
 - Release builds block the webview's own right-click menu (Reload, Back, Inspect) except in text fields and the editor (S-UI-15).
 - CI runs on push to `main`/`scaffold`, pull requests to `main`, and manually.
@@ -51,3 +53,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - Licence check parses SPDX expressions correctly (AND before OR, parentheses, WITH); `(MIT OR ISC) AND GPL-3.0` was accepted before (C3-05).
 - New npm deps for the editor checked on secure.software; F-11 and F-12 accepted (override-ok).
 - Production CSP without 'unsafe-inline' for styles.
+- CSP `frame-ancestors 'none'` → `'self'` plus `frame-src 'self'` so the app can frame its own diagram sandbox; other sites still cannot frame the app.

@@ -11,6 +11,7 @@
   import { readBytes, readText, writeText } from "../lib/project";
   import { isRaster, isSvg, rasterMime, svgDataUrl } from "../lib/picture";
   import { embedTargets, renderMarkdown, type EmbedSource } from "../lib/markdown";
+  import { isMermaid, onProbe, renderMermaid } from "../lib/diagram";
 
   let { path }: { path: string } = $props();
 
@@ -27,7 +28,8 @@
   let timer: ReturnType<typeof setTimeout> | undefined;
   const isMd = $derived(/\.(md|markdown)$/i.test(path));
   const isSvgItem = $derived(isSvg(path));
-  const hasPreview = $derived(isMd || isSvgItem);
+  const isMmdItem = $derived(isMermaid(path));
+  const hasPreview = $derived(isMd || isSvgItem || isMmdItem);
   // S-FUN-41: embed targets are read fresh (debounced) on every edit and on load, so the preview shows
   // the current content of embedded items (live links, S-FUN-09).
   const EMBED_MS = 300;
@@ -43,7 +45,9 @@
     if (!targets.length) return;
     embedTimer = setTimeout(async () => {
       const got = await Promise.allSettled(targets.map((t): Promise<EmbedSource> =>
-        isRaster(t) ? rasterUrl(t).then((url) => ({ url })) : readText(t).then((it) => ({ content: it.content }))));
+        isRaster(t) ? rasterUrl(t).then((url) => ({ url }))
+        : isMermaid(t) ? readText(t).then((it) => renderMermaid(it.content)).then((svg) => ({ url: svgDataUrl(svg) }))
+        : readText(t).then((it) => ({ content: it.content }))));
       if (gen !== embedGen) return; // newer edit meanwhile
       sources = new Map(targets.map((t, i): [string, EmbedSource] => {
         const r = got[i];
@@ -76,8 +80,28 @@
     clearTimeout(svgTimer);
     if (!isSvgItem || !showPreview) return;
     const text = doc;
-    svgTimer = setTimeout(() => (svgUrl = svgDataUrl(text)), svgUrl ? EMBED_MS : 0);
+    svgTimer = setTimeout(() => (svgUrl = svgDataUrl(text)), untrack(() => svgUrl) ? EMBED_MS : 0);
   });
+
+  // S-FUN-43: Mermaid item preview, rendered in the sandbox 300 ms after the last edit. On a syntax error the
+  // last good picture stays and the error is shown above it.
+  let diagramError = $state("");
+  let diagramGen = 0;
+  let diagramTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    clearTimeout(diagramTimer);
+    const gen = ++diagramGen;
+    if (!isMmdItem || !showPreview) return;
+    const text = doc;
+    diagramTimer = setTimeout(() => {
+      renderMermaid(text).then(
+        (svg) => { if (gen === diagramGen) { svgUrl = svgDataUrl(svg); diagramError = ""; } },
+        (e) => { if (gen === diagramGen) diagramError = e instanceof Error ? e.message : String(e); });
+    }, untrack(() => svgUrl) ? EMBED_MS : 0);
+  });
+  // Spike: sandbox probe result (what the frame could reach), shown under Mermaid previews.
+  let probe: Record<string, string> | null = $state(null);
+  onDestroy(onProbe((p) => (probe = p)));
 
   const highlight = HighlightStyle.define([
     { tag: t.heading, fontWeight: "bold" },
@@ -119,7 +143,7 @@
     try {
       const item = await readText(p);
       if (p !== path) return; // switched meanwhile
-      rev = item.rev; loadedPath = p; sources = new Map(); dropRasters(); svgUrl = ""; doc = item.content;
+      rev = item.rev; loadedPath = p; sources = new Map(); dropRasters(); svgUrl = ""; diagramError = ""; doc = item.content;
       if (view) view.setState(makeState(item.content));
       else {
         // Shadow root: style-mod then uses constructable stylesheets instead of <style> tags,
@@ -180,7 +204,7 @@
     (async () => { if (loadedPath && !(await flush())) return; if (p === path) await load(p); })();
   });
 
-  onDestroy(() => { clearTimeout(embedTimer); clearTimeout(svgTimer); dropRasters(); if (status === "modified") void save(); clearTimeout(timer); view?.destroy(); });
+  onDestroy(() => { clearTimeout(embedTimer); clearTimeout(svgTimer); clearTimeout(diagramTimer); dropRasters(); if (status === "modified") void save(); clearTimeout(timer); view?.destroy(); });
 
   function previewClick(e: MouseEvent) {
     // Links must not navigate the app window; opening in the system browser comes later.
@@ -215,6 +239,16 @@
       <div class="preview" onclick={previewClick}><article aria-label="Preview">{@html preview}</article></div>
     {:else if isSvgItem && showPreview}
       <div class="preview svg">{#if svgUrl}<img src={svgUrl} alt="SVG preview of {path}" />{/if}</div>
+    {:else if isMmdItem && showPreview}
+      <div class="preview svg">
+        {#if diagramError}<div class="diagram-error" role="alert">⚠ {diagramError}</div>{/if}
+        {#if svgUrl}<img src={svgUrl} alt="Diagram preview of {path}" />{:else if !diagramError}<p>Rendering…</p>{/if}
+        {#if probe}
+          <details class="probe"><summary>Sandbox probe (spike)</summary>
+            <ul>{#each Object.entries(probe) as [k, v]}<li><code>{k}</code>: {v}</li>{/each}</ul>
+          </details>
+        {/if}
+      </div>
     {/if}
   </div>
 </div>
@@ -240,5 +274,7 @@
   .preview :global(.embed pre) { margin: 0; }
   .preview :global(img) { max-width: 100%; height: auto; }
   .preview.svg { padding: 8px; }
+  .diagram-error { border: 1px solid var(--border); background: var(--bg-panel); color: var(--fg); padding: 6px; margin-bottom: 8px; white-space: pre-wrap; font-family: ui-monospace, monospace; }
+  .probe { margin-top: 12px; color: var(--fg); }
   button[aria-disabled="true"] { color: var(--fg-disabled); cursor: default; }
 </style>

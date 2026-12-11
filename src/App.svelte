@@ -328,6 +328,8 @@
 </div>
 
 <style>
+  /* S-FUN-43: diagram sandbox frame — laid out (Mermaid measures text) but off-screen and invisible. */
+  :global(iframe.diagram-sandbox) { position: fixed; left: -20000px; top: 0; width: 1600px; height: 1200px; border: 0; visibility: hidden; pointer-events: none; }
   :global(:root) { color-scheme: light; } /* I-05: native controls (select popup, spinners) drawn light */
   :global(html, body) { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font-family: system-ui, sans-serif; }
   :global(#app) { height: 100%; }

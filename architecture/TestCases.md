@@ -108,6 +108,10 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | T-PIC-02 | S-FUN-42 | Picture embeds: SVG → `<img>` data URL (script inert, no inline `<svg>`); raster → blob URL, other schemes refused; `#name` → error; read error shown | auto | passing (src/lib/embed.test.ts) |
 | T-PIC-03 | S-FUN-42 | Rust read_bytes: content, not found, reserved/outside paths refused | auto (Rust) | passing (project.rs: bytes_read_rules) |
 | T-PIC-04 | S-FUN-42 | In app: open PNG/JPG in Picture tab → image + size; open SVG → editor + live preview; SVG with `<script>` does nothing; story `@embed picture/x.svg` and `.png` show the images; release build (CSP) same | manual | pass (Linux dev + release, 2026-12-11) |
+| T-PIC-05 | S-FUN-43 | Rendered diagram SVG gets width/height from viewBox; `width="100%"`/`style` removed from root tag only; no viewBox → unchanged | auto | passing (src/sandbox/svgsize.test.ts) |
+| T-PIC-06 | S-FUN-43 | Mermaid embed: rendered data: URL shown as `<img>`; source text never used as SVG ("diagram not rendered"); render error shown | auto | passing (src/lib/embed.test.ts) |
+| T-PIC-07 | S-FUN-43, S-FUN-26 | In app (dev + **release**): new `picture/flow.mmd` → live diagram; syntax error → message, last picture stays; story `@embed picture/flow.mmd` shows it; `layout: elk` → clear error; **Sandbox probe** under preview: `origin` = null, `tauriInternals`/`webkitHandlers`/`webview2`/`ipcGlobal` = undefined, `parentDocument` = blocked, `invoke` = absent or refused, both IPC URLs = blocked (any REACHED/REACHABLE = fail) | manual | open |
+| T-PIC-08 | S-FUN-43, F-14 | Sandbox build fails if an elkjs module is bundled (alias removed → "elkjs must not be bundled") | manual (build) | pass (2026-12-11) |
 
 ## Dependency security
 
