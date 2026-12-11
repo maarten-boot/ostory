@@ -25,6 +25,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - Mermaid diagrams (`.mmd`): live preview and story embeds, rendered in a sandboxed frame without IPC (spike).
 - Graphviz diagrams (`.dot`, `.gv`): live preview and story embeds in the same sandbox; renderer output cleaned (no scripts, handlers, links) for all diagram kinds.
 - Diagram preview shows "Rendering Mermaid/Graphviz diagram…" while drawing.
+- Pikchr diagrams (`.pikchr`, `.pic`): live preview and story embeds in the same sandbox; HTML entities in labels supported; Pikchr's own error message with caret.
 - `npm run check:sandbox`: diagram sandbox check in a real WebKitGTK webview incl. hostile diagrams (Linux; also in CI).
 - Mermaid 12.4.1 dependency (115 npm packages checked; F-01, F-15 override-ok; elkjs not shipped, F-14).
 - Each tab remembers its open item; kept per project across restarts (`projectState` in settings.json), last active tab restored.
@@ -63,3 +64,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - CSP `frame-ancestors 'none'` → `'self'` plus `frame-src 'self'` so the app can frame its own diagram sandbox; other sites still cannot frame the app. `script-src` names only the platform's own app origin (Windows origin moved to `tauri.windows.conf.json`, C5-06). `'wasm-unsafe-eval'` added for Graphviz (WebAssembly); `'unsafe-eval'` still forbidden.
 - Diagram output cleaning also removes embedded images, loading stylesheets and link/handler animations; sandbox check fails on any link, image or external load in the output (C6-04, C6-07). CI sandbox step last in the job, with retries and a time limit (C6-08).
 - @hpcc-js/wasm-graphviz 1.32.1 added; bundled Graphviz is EPL-2.0 (F-16, accepted).
+- pikchr-js 0.1.4 added (0BSD, 0 deps, secure.software pass; bundled Pikchr = current upstream trunk).
+- Sandbox check: hostile Pikchr samples; CSS load rules applied to CSS only; full result read from the page (long fail lists were cut off and shown as "timeout").

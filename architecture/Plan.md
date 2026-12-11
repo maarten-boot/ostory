@@ -60,7 +60,7 @@
 - [ ] T-PIC-07 on Windows (WebView2, `http://tauri.localhost`) and macOS release; then remove the sandbox probe panel.
 - [x] Sandbox check in CI (frontend job) — first run 48873369879 PASS (WebKit process sandbox works on runner, no workaround needed).
 - [x] Pictures step 2b: Graphviz (S-FUN-44) — 2026-12-11; T-PIC-12 pass (Linux release).
-- [ ] **Pikchr (next, started 2026-12-11)** — pictures step 2c, reuse sandbox frame (new kind `pikchr`, extension `.pikchr`; maybe `.pic`).
+- [ ] **Pikchr (S-FUN-45, 2026-12-11/12)** — pictures step 2c, reuse sandbox frame (kind `pikchr`, extensions `.pikchr` + `.pic`). Open: T-PIC-15 manual (release build).
   - npm candidates (looked up 2026-12-11, not yet checked):
     - `pikchr-js` 0.1.4: 0BSD, no deps, 2026-06, "ported to Javascript", ESM + CJS. Preferred.
     - `pikchr-wasm` 2.0.1: no licence field, 1 dep (function-once), 2023.
@@ -71,7 +71,7 @@
     3. [x] Install with user OK — 2026-12-11: pikchr-js 0.1.4 (lockfile +1, files = inspected tarball, audit 0, licences 213 ok).
     4. [x] diagram-frame.ts `render()` case `pikchr`; `diagramKind()` + tests; output through `cleanSvg`/`sizeSvg` — 2026-12-11: `.pikchr` + `.pic` (`.pic` to confirm), lazy load, PLAINTEXT_ERRORS → `pikchrResult()` (error text, empty diagram), WASM crash drops instance; Editor label "Rendering Pikchr diagram…"; T-PIC-14 auto. Not yet run in WebKit (step 5).
     5. [x] WebKit check: normal + hostile Pikchr samples — 2026-12-12: 2 normal + 6 hostile Pikchr samples, PASS (19/19 hostile rendered, clean). Found + fixed: HTML entities from Pikchr labels broke the XML view (`htmlEntitiesToXml`); check's CSS rules scoped to real CSS; result read via `evaluate_javascript` (title truncation hid negative-control results).
-    6. Spec S-FUN-45, TestCases T-PIC-14+, Changes; manual test in the release build.
+    6. [x] Spec S-FUN-45, TestCases T-PIC-14/15, Changes — 2026-12-12; [ ] manual test T-PIC-15 in the release build (user).
 - [ ] draw.io (offline bundle) — reuse sandbox frame.
 - [ ] Spike: Graphviz layout in a Worker inside the frame (C6-09; needs `worker-src blob:` in frame CSP), so a huge graph cannot block the window.
 - [ ] Other textual picture languages (candidates, each needs S-SEC check): Pikchr (pic dialect, 0BSD, C→WASM), svgbob (ASCII art → SVG, Rust, backend), WaveDrom (timing), nomnoml (UML), D2 (WASM, MPL-2.0), Vega-Lite (charts, with sheets). Not suitable: PlantUML/ditaa (Java), Kroki (server), TikZ/gnuplot (external programs).
