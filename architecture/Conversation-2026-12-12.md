@@ -1,0 +1,5 @@
+# Conversation 2026-12-12
+
+Continues Conversation-2026-12-11.md (entries 1–36).
+
+1. **User**: pushed; `.pic` is fine; start step 5, WebKit check. **Claude**: `.pic` confirmed. Raw Pikchr output probed in Node: labels escaped `<>`, but HTML entities pass through → `&nbsp;`/`&rarr;` (documented Pikchr usage) would make the SVG invalid in `<img>` (XML) → `htmlEntitiesToXml()` in the frame (named → numeric via HTML parser, unknown → literal), unit test. Check script: 2 normal (upstream example, entities) + 6 hostile Pikchr samples (`pik:` prefix). First run flagged escaped label text `&lt;style&gt;@import` → CSS rules now apply only to `<style>`/`style=`. Negative control (sanitiser removed) first showed "timeout": result via document.title is cut off near 1000 chars → JSON broken; now title only signals done and Python reads `window.__result` with evaluate_javascript. Negative control then FAIL as expected (Graphviz links, themeCSS url( in <style>, xml-stylesheet); Pikchr clean even unsanitised. Final: PASS 19/19, snapshot ok (→ & © € shown). vitest 99/99, svelte-check 0/0. T-PIC-09, T-HARD-03, T-PIC-14 updated.
