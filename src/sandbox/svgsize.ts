@@ -41,3 +41,10 @@ export function cleanSvg(svg: string): string {
   }
   return new XMLSerializer().serializeToString(root);
 }
+
+/** S-FUN-45: Pikchr reports an error as text (width < 0) instead of throwing → turn it into an Error. */
+export function pikchrResult(r: { svg: string; width: number }): string {
+  if (r.width === 0 && !r.svg.trimStart().startsWith("<svg")) throw new Error("empty Pikchr diagram");
+  if (r.width < 0 || !r.svg.trimStart().startsWith("<svg")) throw new Error(r.svg.trim() || "Pikchr error");
+  return r.svg;
+}

@@ -1,9 +1,9 @@
-// S-FUN-26 / S-FUN-43 / S-FUN-44: diagram renderers (Mermaid, Graphviz) inside the sandboxed frame. Talks to
+// S-FUN-26 / S-FUN-43 / S-FUN-44 / S-FUN-45: diagram renderers (Mermaid, Graphviz, Pikchr) inside the sandboxed frame. Talks to
 // the app only via postMessage: in {id, kind, text} → out {id, svg} | {id, error}. Also reports a probe of
 // what the frame can reach (spike).
 import mermaid from "mermaid";
 import type { Graphviz } from "@hpcc-js/wasm-graphviz";
-import { cleanSvg, sizeSvg } from "./svgsize";
+import { cleanSvg, pikchrResult, sizeSvg } from "./svgsize";
 
 mermaid.initialize({
   startOnLoad: false,
@@ -62,7 +62,24 @@ async function dropGraphviz() {
 const isWasmCrash = (e: unknown) =>
   e instanceof WebAssembly.RuntimeError || /\babort|out of memory|unreachable/i.test(e instanceof Error ? e.message : String(e));
 
+// Pikchr (0BSD, pikchr-js): WebAssembly inline in the script, loaded on first use. Same crash handling as Graphviz.
+type Pikchr = { render(text: string, cls?: string, flags?: number): { svg: string; width: number; height: number }; flags: { PLAINTEXT_ERRORS: number } };
+let pikchr: Promise<Pikchr> | null = null;
+function loadPikchr(): Promise<Pikchr> {
+  if (!pikchr) {
+    const p = import("pikchr-js").then((m) => (m.default as unknown as () => Promise<Pikchr>)());
+    p.catch(() => { if (pikchr === p) pikchr = null; });
+    pikchr = p;
+  }
+  return pikchr;
+}
+
 async function render(kind: string, text: string): Promise<string> {
+  if (kind === "pikchr") {
+    const pk = await loadPikchr();
+    try { return pikchrResult(pk.render(text, "pikchr", pk.flags.PLAINTEXT_ERRORS)); }
+    catch (e) { if (isWasmCrash(e)) pikchr = null; throw e; }
+  }
   if (kind === "graphviz") {
     const gv = await loadGraphviz();
     try { return gv.layout(text, "svg", "dot"); }

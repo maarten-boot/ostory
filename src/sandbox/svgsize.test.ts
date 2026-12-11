@@ -32,4 +32,22 @@ describe("diagramKind", () => {
     expect(diagramKind("picture/a.svg")).toBeNull();
     expect(diagramKind("picture/dot")).toBeNull();
   });
+  it("T-PIC-14 (S-FUN-45): pikchr .pikchr/.pic", () => {
+    expect(diagramKind("picture/a.pikchr")).toBe("pikchr");
+    expect(diagramKind("picture/a.PIC")).toBe("pikchr");
+    expect(diagramKind("picture/a.pict")).toBeNull();
+    expect(diagramKind("picture/pikchr")).toBeNull();
+  });
+});
+
+// T-PIC-14 (S-FUN-45): Pikchr error text becomes an Error, SVG passes.
+import { pikchrResult } from "./svgsize";
+describe("pikchrResult", () => {
+  it("passes svg, throws error text", () => {
+    expect(pikchrResult({ svg: "<svg viewBox='0 0 1 1'></svg>\n", width: 1 })).toBe("<svg viewBox='0 0 1 1'></svg>\n");
+    expect(() => pikchrResult({ svg: "/*    1 */  boxx\nERROR: syntax error\n", width: -1 })).toThrow("ERROR: syntax error");
+    expect(() => pikchrResult({ svg: "", width: -1 })).toThrow("Pikchr error");
+    expect(() => pikchrResult({ svg: "<!-- empty pikchr diagram -->\n", width: 0 })).toThrow("empty Pikchr diagram");
+    expect(() => pikchrResult({ svg: "<div>x</div>", width: 5 })).toThrow("<div>x</div>");
+  });
 });

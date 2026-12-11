@@ -99,6 +99,8 @@ describe("T-PIC-02 picture embeds (S-FUN-42)", () => {
   it("C6-01: only picture/ diagrams are rendered; code/*.dot and story/*.mmd stay text", () => {
     expect(embedFetch("picture/g.dot")).toBe("diagram");
     expect(embedFetch("picture/m.mmd")).toBe("diagram");
+    expect(embedFetch("picture/k.pikchr")).toBe("diagram"); // S-FUN-45
+    expect(embedFetch("code/k.pic")).toBe("text");
     expect(embedFetch("picture/i.png")).toBe("raster");
     expect(embedFetch("picture/p.svg")).toBe("text");
     expect(embedFetch("code/graph.dot")).toBe("text");
