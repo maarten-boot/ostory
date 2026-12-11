@@ -9,7 +9,9 @@ describe("tauri.conf.json", () => {
     const csp = conf.app.security.csp;
     expect(csp).not.toContain("unsafe-inline");
     expect(csp).not.toContain("unsafe-eval");
-    expect(csp).not.toMatch(/https?:\/\/(?!ipc\.localhost)/);
+    // Only the app's own origins (Windows: http(s)://tauri.localhost, S-FUN-43) and the IPC endpoint.
+    expect(csp).not.toMatch(/https?:\/\/(?!(ipc|tauri)\.localhost[\s;])/);
+    expect(csp).not.toContain("localhost:1420");
     expect(csp).toContain("object-src 'none'");
   });
 });
