@@ -1,5 +1,6 @@
 // S-FUN-04: markdown preview. S-FUN-35: `@embed` lines. Raw HTML disabled (untrusted content, S-FUN-26).
 import MarkdownIt from "markdown-it";
+import { isRaster, isSvg, svgDataUrl } from "./picture";
 
 export interface Embed { path: string; name: string | null; show: "code" | "output" | "both" | null }
 
@@ -55,7 +56,8 @@ export function createMarkdown() {
 // ---------- embed rendering (S-FUN-41) ----------
 
 /** Content of an embed target as fetched by the caller (Editor) before rendering. */
-export type EmbedSource = { content: string } | { error: string };
+/** Text content, an image URL (raster pictures, blob:), or a read error. */
+export type EmbedSource = { content: string } | { url: string } | { error: string };
 export interface RenderEnv {
   [key: PropertyKey]: unknown;
   /** path → fetched content; missing path = still loading. */
@@ -66,6 +68,8 @@ export interface RenderEnv {
 
 /** Folders whose items are shown as text (markdown or code). Picture/Sheet need their viewers. */
 export const TEXT_EMBED_DIRS = ["story", "text", "code"];
+/** Picture embeds shown as images (S-FUN-42); other picture formats (mermaid, graphviz, draw.io) later. */
+const isImage = (p: string) => p.startsWith("picture/") && (isSvg(p) || isRaster(p));
 const isMdPath = (p: string) => /\.(md|markdown)$/i.test(p);
 
 const BEGIN = /^\s*(?:#|\/\/|--|;|%|\/\*|<!--)\s*ost:begin\s+(\S+)/;
@@ -111,13 +115,25 @@ function renderEmbed(md: Md, e: Embed | { error: string }, env: RenderEnv): stri
   const label = esc(e.path + (e.name ? `#${e.name}` : ""));
   const top = e.path.split("/")[0];
   if (env.nested) return box("", `⧉ ${label} — nested embed, not expanded`, e.path);
-  if (!TEXT_EMBED_DIRS.includes(top)) return box("", `⧉ ${label} — ${top} embeds not rendered yet`, e.path);
+  const image = isImage(e.path);
+  if (!TEXT_EMBED_DIRS.includes(top) && !image) {
+    const what = top === "picture" ? `.${e.path.split(".").pop()} pictures` : `${top} embeds`;
+    return box("", `⧉ ${label} — ${esc(what)} not rendered yet`, e.path);
+  }
+  if (image && e.name) return box(" embed-error", `⚠ ${label}: markers (#name) are not supported for pictures`, e.path);
   const src = env.sources?.get(e.path);
   if (!src) return box("", `⧉ ${label} — loading…`, e.path);
   if ("error" in src) return box(" embed-error", `⚠ ${label}: ${esc(src.error)}`, e.path);
+  const caption = `<div class="embed-caption">⧉ ${label}</div>`;
+  if (image) {
+    const url = "url" in src ? src.url : svgDataUrl(src.content);
+    // blob: URLs come from the Editor (createObjectURL); data: from svgDataUrl. Anything else is refused.
+    if (!/^(blob:|data:image\/svg\+xml;base64,)/.test(url)) return box(" embed-error", `⚠ ${label}: invalid image source`, e.path);
+    return box(" embed-img", caption + `<img src="${esc(url)}" alt="${label}">`, e.path);
+  }
+  if (!("content" in src)) return box(" embed-error", `⚠ ${label}: not a text item`, e.path);
   const part = e.name ? extractMarker(src.content, e.name) : src.content;
   if (typeof part !== "string") return box(" embed-error", `⚠ ${label}: ${esc(part.error)}`, e.path);
-  const caption = `<div class="embed-caption">⧉ ${label}</div>`;
   if (isMdPath(e.path) && e.show == null) {
     return box(" embed-md", caption + md.render(part, { ...env, nested: true }), e.path);
   }
@@ -134,7 +150,7 @@ export function embedTargets(src: string): string[] {
   for (const line of src.split("\n")) {
     if (!line.trimStart().startsWith("@embed")) continue;
     const e = parseEmbed(line);
-    if (e && !("error" in e) && TEXT_EMBED_DIRS.includes(e.path.split("/")[0])) out.add(e.path);
+    if (e && !("error" in e) && (TEXT_EMBED_DIRS.includes(e.path.split("/")[0]) || isImage(e.path))) out.add(e.path);
   }
   return [...out];
 }

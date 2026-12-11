@@ -68,6 +68,10 @@ export interface TextItem { path: string; content: string; rev: string }
 export async function readText(path: string): Promise<TextItem> {
   needTauri(); return invoke<TextItem>("project_read_text", { path });
 }
+/** Raw bytes of an item (pictures, S-FUN-42), as binary IPC response. */
+export async function readBytes(path: string): Promise<ArrayBuffer> {
+  needTauri(); return invoke<ArrayBuffer>("project_read_bytes", { path });
+}
 /** rev = null creates a new file (must not exist). Returns the new rev. */
 export async function writeText(path: string, content: string, rev: string | null): Promise<string> {
   needTauri(); return invoke<string>("project_write_text", { path, content, rev });

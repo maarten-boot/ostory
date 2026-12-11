@@ -58,10 +58,31 @@ describe("T-EMB-02 embed rendering (S-FUN-41)", () => {
     expect(err).toContain("embed-error");
     expect(err).toContain("not found");
     expect(renderMarkdown("@embed code/a.py#zz\n", src({ "code/a.py": { content: "x" } }))).toContain('marker &quot;zz&quot; not found');
-    expect(renderMarkdown("@embed picture/d.mmd\n", src({}))).toContain("picture embeds not rendered yet");
+    expect(renderMarkdown("@embed picture/d.mmd\n", src({}))).toContain(".mmd pictures not rendered yet");
+    expect(renderMarkdown("@embed sheet/s.csv\n", src({}))).toContain("sheet embeds not rendered yet");
   });
-  it("embedTargets lists unique text-type targets only", () => {
-    expect(embedTargets("@embed code/a.py#x\ntext\n@embed code/a.py#y\n@embed picture/p.svg\n@embed ../bad\n  @embed text/n.md\n"))
-      .toEqual(["code/a.py", "text/n.md"]);
+  it("embedTargets lists unique text-type and image targets only", () => {
+    expect(embedTargets("@embed code/a.py#x\ntext\n@embed code/a.py#y\n@embed picture/p.svg\n@embed picture/d.mmd\n@embed ../bad\n  @embed text/n.md\n@embed picture/i.png\n"))
+      .toEqual(["code/a.py", "picture/p.svg", "text/n.md", "picture/i.png"]);
+  });
+});
+
+describe("T-PIC-02 picture embeds (S-FUN-42)", () => {
+  it("SVG embed → <img> with base64 data URL; script inside stays inert text in the URL", () => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>';
+    const h = renderMarkdown("@embed picture/p.svg\n", src({ "picture/p.svg": { content: svg } }));
+    expect(h).toMatch(/<img src="data:image\/svg\+xml;base64,[A-Za-z0-9+/=]+" alt="picture\/p.svg">/);
+    expect(h).not.toContain("<script");
+    expect(h).not.toContain("<svg");
+  });
+  it("raster embed uses the blob: URL; other URL schemes refused", () => {
+    expect(renderMarkdown("@embed picture/i.png\n", src({ "picture/i.png": { url: "blob:http://x/1" } }))).toContain('<img src="blob:http://x/1"');
+    const bad = renderMarkdown("@embed picture/i.png\n", src({ "picture/i.png": { url: "javascript:alert(1)" } }));
+    expect(bad).toContain("invalid image source");
+    expect(bad).not.toContain("<img");
+  });
+  it("#name on a picture is an error; read error shown", () => {
+    expect(renderMarkdown("@embed picture/p.svg#x\n", src({}))).toContain("not supported for pictures");
+    expect(renderMarkdown("@embed picture/i.png\n", src({ "picture/i.png": { error: "picture/i.png: not found" } }))).toContain("not found");
   });
 });

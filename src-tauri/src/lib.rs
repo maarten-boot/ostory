@@ -119,6 +119,15 @@ fn project_read_text(cur: State<Current>, path: String) -> Result<project::TextI
     project::read_text(&root_of(&cur)?, &path)
 }
 
+/// Raw bytes (pictures, S-FUN-42), sent as binary IPC response (ArrayBuffer in JS), not JSON.
+#[tauri::command]
+fn project_read_bytes(cur: State<Current>, path: String) -> Result<tauri::ipc::Response, String> {
+    Ok(tauri::ipc::Response::new(project::read_bytes(
+        &root_of(&cur)?,
+        &path,
+    )?))
+}
+
 /// `rev = None` creates a new file (must not exist). Returns the new rev.
 #[tauri::command]
 fn project_write_text(
@@ -160,6 +169,7 @@ pub fn run() {
             project_tree,
             project_save_tabs,
             project_read_text,
+            project_read_bytes,
             project_write_text
         ])
         .run(tauri::generate_context!())

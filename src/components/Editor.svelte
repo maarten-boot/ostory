@@ -8,7 +8,8 @@
   import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
   import { markdown } from "@codemirror/lang-markdown";
   import { tags as t } from "@lezer/highlight";
-  import { readText, writeText } from "../lib/project";
+  import { readBytes, readText, writeText } from "../lib/project";
+  import { isRaster, isSvg, rasterMime, svgDataUrl } from "../lib/picture";
   import { embedTargets, renderMarkdown, type EmbedSource } from "../lib/markdown";
 
   let { path }: { path: string } = $props();
@@ -25,6 +26,8 @@
   let showPreview = $state(true);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const isMd = $derived(/\.(md|markdown)$/i.test(path));
+  const isSvgItem = $derived(isSvg(path));
+  const hasPreview = $derived(isMd || isSvgItem);
   // S-FUN-41: embed targets are read fresh (debounced) on every edit and on load, so the preview shows
   // the current content of embedded items (live links, S-FUN-09).
   const EMBED_MS = 300;
@@ -39,15 +42,42 @@
     const targets = embedTargets(doc);
     if (!targets.length) return;
     embedTimer = setTimeout(async () => {
-      const got = await Promise.allSettled(targets.map((t) => readText(t)));
+      const got = await Promise.allSettled(targets.map((t): Promise<EmbedSource> =>
+        isRaster(t) ? rasterUrl(t).then((url) => ({ url })) : readText(t).then((it) => ({ content: it.content }))));
       if (gen !== embedGen) return; // newer edit meanwhile
       sources = new Map(targets.map((t, i): [string, EmbedSource] => {
         const r = got[i];
-        return [t, r.status === "fulfilled" ? { content: r.value.content } : { error: String(r.reason) }];
+        return [t, r.status === "fulfilled" ? r.value : { error: String(r.reason) }];
       }));
     }, EMBED_MS);
   });
   const preview = $derived(isMd && showPreview ? renderMarkdown(doc, { sources }) : "");
+
+  // S-FUN-42: raster embeds read once per item as blob: URLs (cached; revoked on item load and destroy).
+  const rasterCache = new Map<string, Promise<string>>();
+  function rasterUrl(p: string): Promise<string> {
+    let u = rasterCache.get(p);
+    if (!u) {
+      u = readBytes(p).then((b) => URL.createObjectURL(new Blob([b], { type: rasterMime(p) ?? "application/octet-stream" })));
+      u.catch(() => rasterCache.delete(p)); // retry next time
+      rasterCache.set(p, u);
+    }
+    return u;
+  }
+  function dropRasters() {
+    for (const u of rasterCache.values()) u.then(URL.revokeObjectURL, () => {});
+    rasterCache.clear();
+  }
+
+  // SVG item preview: <img> with data: URL (scripts in SVG never run), updated 300 ms after the last edit.
+  let svgUrl = $state("");
+  let svgTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    clearTimeout(svgTimer);
+    if (!isSvgItem || !showPreview) return;
+    const text = doc;
+    svgTimer = setTimeout(() => (svgUrl = svgDataUrl(text)), svgUrl ? EMBED_MS : 0);
+  });
 
   const highlight = HighlightStyle.define([
     { tag: t.heading, fontWeight: "bold" },
@@ -89,7 +119,7 @@
     try {
       const item = await readText(p);
       if (p !== path) return; // switched meanwhile
-      rev = item.rev; loadedPath = p; sources = new Map(); doc = item.content;
+      rev = item.rev; loadedPath = p; sources = new Map(); dropRasters(); svgUrl = ""; doc = item.content;
       if (view) view.setState(makeState(item.content));
       else {
         // Shadow root: style-mod then uses constructable stylesheets instead of <style> tags,
@@ -150,7 +180,7 @@
     (async () => { if (loadedPath && !(await flush())) return; if (p === path) await load(p); })();
   });
 
-  onDestroy(() => { clearTimeout(embedTimer); if (status === "modified") void save(); clearTimeout(timer); view?.destroy(); });
+  onDestroy(() => { clearTimeout(embedTimer); clearTimeout(svgTimer); dropRasters(); if (status === "modified") void save(); clearTimeout(timer); view?.destroy(); });
 
   function previewClick(e: MouseEvent) {
     // Links must not navigate the app window; opening in the system browser comes later.
@@ -165,7 +195,7 @@
       {status === "saved" ? "Saved" : status === "modified" ? "Modified" : status === "saving" ? "Saving…" : status === "loading" ? "Loading…" : status === "conflict" ? "Conflict" : "Error"}
     </span>
     <button onclick={() => save()} aria-disabled={status !== "modified"}>Save</button>
-    {#if isMd}<button aria-pressed={showPreview} onclick={() => (showPreview = !showPreview)}>Preview</button>{/if}
+    {#if hasPreview}<button aria-pressed={showPreview} onclick={() => (showPreview = !showPreview)}>Preview</button>{/if}
   </div>
   {#if message}
     <div class="msg" role="alert">
@@ -176,13 +206,15 @@
       {/if}
     </div>
   {/if}
-  <div class="panes" class:split={isMd && showPreview}>
+  <div class="panes" class:split={hasPreview && showPreview}>
     <div class="cm" bind:this={host}></div>
     {#if isMd && showPreview}
       <!-- markdown-it with html:false: raw HTML escaped (T-TXT-02) -->
       <!-- click handler only blocks link navigation; keyboard activation of links also fires click -->
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
       <div class="preview" onclick={previewClick}><article aria-label="Preview">{@html preview}</article></div>
+    {:else if isSvgItem && showPreview}
+      <div class="preview svg">{#if svgUrl}<img src={svgUrl} alt="SVG preview of {path}" />{/if}</div>
     {/if}
   </div>
 </div>
@@ -206,5 +238,7 @@
   .preview :global(.embed-caption) { color: var(--fg-muted); font-size: 0.9em; margin-bottom: 4px; }
   .preview :global(.embed-output) { color: var(--fg-muted); font-style: italic; }
   .preview :global(.embed pre) { margin: 0; }
+  .preview :global(img) { max-width: 100%; height: auto; }
+  .preview.svg { padding: 8px; }
   button[aria-disabled="true"] { color: var(--fg-disabled); cursor: default; }
 </style>

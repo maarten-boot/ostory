@@ -31,7 +31,8 @@
 - T-UI-23 pass (Linux).
 - User machine builds with Rust ≥ 1.94 (dialog build ran, T-PRJ-12).
 - Crosscheck 2026-12-11-04 and its fixes (C4-01..C4-12). T-UI-24 pass (Linux).
-- Tests: vitest 81/81, cargo test 22/22, svelte-check clean, fmt/clippy clean, licence checks ok.
+- Pictures step 1: SVG/raster view, SVG preview, picture embeds (S-FUN-42) — 2026-12-11.
+- Tests: vitest 86/86, cargo test 23/23, svelte-check clean, fmt/clippy clean, licence checks ok.
 
 ## GitHub write actions needed (user, S-PROC-09)
 
@@ -51,7 +52,9 @@
 - [ ] File watcher for automatic tree refresh (optional).
 - [ ] Open links from preview in system browser (needs opener plugin → S-SEC).
 - [ ] Code-split CodeMirror (bundle 680 kB) — low priority for a desktop app.
-- [ ] Picture/Sheet viewers (then their embeds), code execution for `show=output`.
+- [ ] Manual test T-PIC-04 (pictures step 1).
+- [ ] Pictures step 2: Mermaid (F-01 open, 116 npm packages to check), Graphviz (@hpcc-js/wasm-graphviz), draw.io; sandboxed rendering (S-FUN-26).
+- [ ] Sheet viewer (then its embeds), code execution for `show=output`.
 - [ ] Architecture outline (components, data flow).
 
 ## Later / before first release

@@ -10,6 +10,8 @@
   import Tree from "./components/Tree.svelte";
   import { KIND_DIR, readProjectState, writeProjectState } from "./lib/session";
   import Editor from "./components/Editor.svelte";
+  import ImageView from "./components/ImageView.svelte";
+  import { isRaster } from "./lib/picture";
   import { DEFAULT_THEME, MIN_RATIO_FLOOR, PRESET_NAMES, applyTheme, clampRatio, normalizeTheme, themeFor, type PresetName, type ThemeConfig } from "./lib/theme";
 
   // Settings are loaded once in main.ts (before mount, so the theme applies before first paint).
@@ -318,7 +320,8 @@
       {/if}
     </aside>
     <section class="content" aria-label="{active} content">
-      {#if selected && !treeNodesFind(selected)?.dir && selected.startsWith(KIND_DIR[active] + "/")}<Editor bind:this={editor} path={selected} />
+      {#if selected && !treeNodesFind(selected)?.dir && selected.startsWith(KIND_DIR[active] + "/")}
+        {#if isRaster(selected)}<ImageView path={selected} />{:else}<Editor bind:this={editor} path={selected} />{/if}
       {:else}<p class="muted">Select an item in the {active} tree.</p>{/if}
     </section>
   </div>

@@ -104,6 +104,10 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | T-EMB-01 | S-FUN-10/41 | Markers: named part with `#`, `//`, `--`, `;`, `%`, `/* */`, `<!--` comments, closer glued to the name (C4-06); nested markers dropped; missing/unclosed/duplicate/partial-name → error | auto | passing (src/lib/embed.test.ts) |
 | T-EMB-02 | S-FUN-41 | Rendering: code embed escaped with caption; markdown embed rendered, HTML escaped, nested embed not expanded; show=code/output/both; loading, read error, marker error, picture placeholder; embedTargets unique text-type targets | auto | passing (src/lib/embed.test.ts) |
 | T-EMB-03 | S-FUN-41, S-FUN-09 | In app: story embeds code file part (`#name`) and a text `.md`; edit the source item, return to the story → preview shows new content; delete source → error box; readable in AA and Max | manual | pass (Linux 2026-12-11) |
+| T-PIC-01 | S-FUN-42 | Picture helpers: types by extension; SVG data URL is base64 UTF-8 and round-trips | auto | passing (src/lib/picture.test.ts) |
+| T-PIC-02 | S-FUN-42 | Picture embeds: SVG → `<img>` data URL (script inert, no inline `<svg>`); raster → blob URL, other schemes refused; `#name` → error; read error shown | auto | passing (src/lib/embed.test.ts) |
+| T-PIC-03 | S-FUN-42 | Rust read_bytes: content, not found, reserved/outside paths refused | auto (Rust) | passing (project.rs: bytes_read_rules) |
+| T-PIC-04 | S-FUN-42 | In app: open PNG/JPG in Picture tab → image + size; open SVG → editor + live preview; SVG with `<script>` does nothing; story `@embed picture/x.svg` and `.png` show the images; release build (CSP) same | manual | planned |
 
 ## Dependency security
 

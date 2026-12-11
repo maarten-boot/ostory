@@ -411,6 +411,29 @@ fn check_item_rel(rel: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Largest binary item (pictures) read for display (S-FUN-42).
+pub const MAX_BYTES: u64 = 20 * 1024 * 1024;
+
+/// Raw bytes of an item (raster pictures); same path rules as text items.
+pub fn read_bytes(root: &Path, rel: &str) -> Result<Vec<u8>, String> {
+    check_item_rel(rel)?;
+    let p = safe_join(root, rel)?;
+    let meta = fs::metadata(&p).map_err(|e| match e.kind() {
+        std::io::ErrorKind::NotFound => format!("{rel}: not found"),
+        _ => format!("{rel}: {e}"),
+    })?;
+    if !meta.is_file() {
+        return Err(format!("{rel}: not a file"));
+    }
+    if meta.len() > MAX_BYTES {
+        return Err(format!(
+            "{rel}: {} bytes, larger than {MAX_BYTES}; not opened",
+            meta.len()
+        ));
+    }
+    fs::read(&p).map_err(|e| format!("{rel}: {e}"))
+}
+
 pub fn read_text(root: &Path, rel: &str) -> Result<TextItem, String> {
     check_item_rel(rel)?;
     let p = safe_join(root, rel)?;
@@ -844,6 +867,25 @@ mod tests {
             .map(|e| e.file_name().into_string().unwrap())
             .collect();
         assert_eq!(left.len(), 2, "{left:?}");
+    }
+
+    #[test]
+    fn bytes_read_rules() {
+        let root = tmpdir("bytes");
+        create(&root.join("p"), "T").unwrap();
+        let r = root.join("p");
+        fs::write(r.join("picture/a.png"), [0x89_u8, b'P', b'N', b'G', 0]).unwrap();
+        assert_eq!(
+            read_bytes(&r, "picture/a.png").unwrap(),
+            [0x89, b'P', b'N', b'G', 0]
+        );
+        assert_eq!(
+            read_bytes(&r, "picture/x.png").unwrap_err(),
+            "picture/x.png: not found"
+        );
+        for bad in ["picture", "picture/.h.png", "../a.png", "ostory.toml"] {
+            assert!(read_bytes(&r, bad).is_err(), "{bad}");
+        }
     }
 
     #[test]
