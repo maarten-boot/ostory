@@ -1,7 +1,7 @@
 // S-FUN-04: markdown preview. S-FUN-35: `@embed` lines. Raw HTML disabled (untrusted content, S-FUN-26).
 import MarkdownIt from "markdown-it";
 import { isRaster, isSvg, svgDataUrl } from "./picture";
-import { isMermaid } from "./diagram";
+import { isDiagram } from "./diagram";
 
 export interface Embed { path: string; name: string | null; show: "code" | "output" | "both" | null }
 
@@ -69,8 +69,8 @@ export interface RenderEnv {
 
 /** Folders whose items are shown as text (markdown or code). Pictures: isImage below; sheets later. */
 export const TEXT_EMBED_DIRS = ["story", "text", "code"];
-/** Picture embeds shown as images (S-FUN-42, Mermaid S-FUN-43); other picture formats (graphviz, draw.io) later. */
-const isImage = (p: string) => p.startsWith("picture/") && (isSvg(p) || isRaster(p) || isMermaid(p));
+/** Picture embeds shown as images (S-FUN-42, diagrams S-FUN-43/44); other picture formats (draw.io) later. */
+const isImage = (p: string) => p.startsWith("picture/") && (isSvg(p) || isRaster(p) || isDiagram(p));
 const isMdPath = (p: string) => /\.(md|markdown)$/i.test(p);
 
 const BEGIN = /^\s*(?:#|\/\/|--|;|%|\/\*|<!--)\s*ost:begin\s+(\S+)/;
@@ -127,8 +127,8 @@ function renderEmbed(md: Md, e: Embed | { error: string }, env: RenderEnv): stri
   if ("error" in src) return box(" embed-error", `⚠ ${label}: ${esc(src.error)}`, e.path);
   const caption = `<div class="embed-caption">⧉ ${label}</div>`;
   if (image) {
-    // Mermaid: the Editor renders it in the sandbox and passes a data: URL; its source text is never shown as SVG.
-    if (!("url" in src) && isMermaid(e.path)) return box(" embed-error", `⚠ ${label}: diagram not rendered`, e.path);
+    // Diagrams: the Editor renders them in the sandbox and passes a data: URL; source text is never shown as SVG.
+    if (!("url" in src) && isDiagram(e.path)) return box(" embed-error", `⚠ ${label}: diagram not rendered`, e.path);
     const url = "url" in src ? src.url : svgDataUrl(src.content);
     // blob: URLs come from the Editor (createObjectURL); data: from svgDataUrl. Anything else is refused.
     if (!/^(blob:|data:image\/svg\+xml;base64,)/.test(url)) return box(" embed-error", `⚠ ${label}: invalid image source`, e.path);

@@ -17,3 +17,15 @@ describe("sizeSvg", () => {
     expect(sizeSvg(s)).toBe('<svg width="10" height="10" viewBox="0 0 10 10"><rect width="5" style="fill:red"/></svg>');
   });
 });
+
+// T-PIC-11 (S-FUN-44): diagram kinds by extension.
+import { diagramKind } from "../lib/diagram";
+describe("diagramKind", () => {
+  it("mermaid .mmd, graphviz .dot/.gv, else null", () => {
+    expect(diagramKind("picture/a.mmd")).toBe("mermaid");
+    expect(diagramKind("picture/a.DOT")).toBe("graphviz");
+    expect(diagramKind("picture/a.gv")).toBe("graphviz");
+    expect(diagramKind("picture/a.svg")).toBeNull();
+    expect(diagramKind("picture/dot")).toBeNull();
+  });
+});

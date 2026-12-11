@@ -12,7 +12,8 @@ describe("tauri.conf.json", () => {
   it("T-HARD-02 production CSP (all platforms): no unsafe-inline, no remote origins, own frames only", () => {
     for (const csp of [conf.app.security.csp, win.app.security.csp]) {
       expect(csp).not.toContain("unsafe-inline");
-      expect(csp).not.toContain("unsafe-eval");
+      // S-FUN-44: WebAssembly compile allowed ('wasm-unsafe-eval'), JavaScript eval never ('unsafe-eval').
+      expect(csp).not.toContain("'unsafe-eval'");
       // Only the IPC endpoint and Windows' own app origin http://tauri.localhost (S-FUN-43); never the dev server.
       expect(csp).not.toMatch(/https?:\/\/(?!(ipc|tauri)\.localhost[\s;])/);
       expect(csp).not.toContain("https://tauri.localhost");
@@ -22,8 +23,8 @@ describe("tauri.conf.json", () => {
       expect(directive(csp, "frame-ancestors")).toBe("frame-ancestors 'self'");
     }
     // C5-06: each platform names only its own app origin in script-src.
-    expect(directive(conf.app.security.csp, "script-src")).toBe("script-src 'self' tauri://localhost");
-    expect(directive(win.app.security.csp, "script-src")).toBe("script-src 'self' http://tauri.localhost");
+    expect(directive(conf.app.security.csp, "script-src")).toBe("script-src 'self' tauri://localhost 'wasm-unsafe-eval'");
+    expect(directive(win.app.security.csp, "script-src")).toBe("script-src 'self' http://tauri.localhost 'wasm-unsafe-eval'");
     // Windows file differs from the base only in script-src.
     expect(win.app.security.csp.replace("http://tauri.localhost", "tauri://localhost")).toBe(conf.app.security.csp);
   });

@@ -10,3 +10,21 @@ export function sizeSvg(svg: string): string {
   const tag = m[0].replace(/\s(width|height|style)="[^"]*"/g, "").replace(/^<svg/, `<svg width="${w}" height="${h}"`);
   return tag + svg.slice(m[0].length);
 }
+
+/** Defence in depth for renderer output (S-FUN-44): parse as SVG, drop scripts, HTML islands and event
+ *  handlers, and every link except same-document references (`#id`). Returns the root <svg> element as text
+ *  (no XML prolog or DOCTYPE). Throws if the output is not well-formed SVG. Needs DOMParser (frame only). */
+export function cleanSvg(svg: string): string {
+  const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
+  const root = doc.documentElement;
+  if (root.nodeName !== "svg" || doc.getElementsByTagName("parsererror").length) throw new Error("renderer output is not valid SVG");
+  for (const el of Array.from(root.querySelectorAll("script, foreignObject, iframe, object, embed"))) el.remove();
+  for (const el of [root, ...Array.from(root.querySelectorAll("*"))]) {
+    for (const a of Array.from(el.attributes)) {
+      const name = a.name.toLowerCase();
+      if (name.startsWith("on")) el.removeAttribute(a.name);
+      else if ((name === "href" || name.endsWith(":href")) && !a.value.trim().startsWith("#")) el.removeAttribute(a.name);
+    }
+  }
+  return new XMLSerializer().serializeToString(root);
+}

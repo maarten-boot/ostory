@@ -1,7 +1,9 @@
-// S-FUN-26 / S-FUN-43: Mermaid renderer inside the sandboxed frame. Talks to the app only via postMessage:
-// in {id, text} → out {id, svg} | {id, error}. Also reports a probe of what the frame can reach (spike).
+// S-FUN-26 / S-FUN-43 / S-FUN-44: diagram renderers (Mermaid, Graphviz) inside the sandboxed frame. Talks to
+// the app only via postMessage: in {id, kind, text} → out {id, svg} | {id, error}. Also reports a probe of
+// what the frame can reach (spike).
 import mermaid from "mermaid";
-import { sizeSvg } from "./svgsize";
+import type { Graphviz } from "@hpcc-js/wasm-graphviz";
+import { cleanSvg, sizeSvg } from "./svgsize";
 
 mermaid.initialize({
   startOnLoad: false,
@@ -41,17 +43,28 @@ async function probe(): Promise<Record<string, string>> {
 }
 
 let seq = 0;
+// Graphviz (EPL-2.0, F-16): WebAssembly, loaded on first use (needs 'wasm-unsafe-eval' in script-src).
+let graphviz: Promise<Graphviz> | null = null;
+const loadGraphviz = () => (graphviz ??= import("@hpcc-js/wasm-graphviz").then((m) => m.Graphviz.load()));
+
+async function render(kind: string, text: string): Promise<string> {
+  if (kind === "graphviz") return (await loadGraphviz()).layout(text, "svg", "dot");
+  if (kind === "mermaid") return (await mermaid.render(`ostory-d${++seq}`, text)).svg;
+  throw new Error(`unknown diagram kind: ${kind}`);
+}
+
 let chain: Promise<void> = Promise.resolve();
 window.addEventListener("message", (e) => {
   if (e.source !== window.parent) return;
-  const d = e.data as { id?: unknown; text?: unknown };
-  if (typeof d?.id !== "number" || typeof d.text !== "string") return;
-  const { id, text } = d as { id: number; text: string };
+  const d = e.data as { id?: unknown; kind?: unknown; text?: unknown };
+  if (typeof d?.id !== "number" || typeof d.kind !== "string" || typeof d.text !== "string") return;
+  const { id, kind, text } = d as { id: number; kind: string; text: string };
   // One render at a time: mermaid keeps global state while rendering.
   chain = chain.then(async () => {
     try {
-      const { svg } = await mermaid.render(`ostory-d${++seq}`, text);
-      window.parent.postMessage({ id, svg: sizeSvg(svg) }, "*");
+      // cleanSvg: no scripts, event handlers, links or HTML in the output, whatever the renderer produced.
+      const svg = sizeSvg(cleanSvg(await render(kind, text)));
+      window.parent.postMessage({ id, svg }, "*");
     } catch (err) {
       window.parent.postMessage({ id, error: err instanceof Error ? err.message : String(err) }, "*");
     }

@@ -1,4 +1,4 @@
-// Build of the sandboxed diagram renderer (S-FUN-26): one classic script public/sandbox/mermaid.js.
+// Build of the sandboxed diagram renderer (S-FUN-26): one classic script public/sandbox/diagram.js.
 // Not a module and no lazy chunks: the opaque-origin frame cannot load modules without CORS headers.
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
@@ -29,7 +29,7 @@ export default defineConfig({
     copyPublicDir: false,
     sourcemap: false,
     chunkSizeWarningLimit: 8000,
-    lib: { entry: "src/sandbox/mermaid-frame.ts", formats: ["iife"], name: "OstoryMermaid", fileName: () => "mermaid.js" },
+    lib: { entry: "src/sandbox/diagram-frame.ts", formats: ["iife"], name: "OstoryDiagram", fileName: () => "diagram.js" },
     rolldownOptions: { output: { inlineDynamicImports: true } },
   },
 });

@@ -58,12 +58,12 @@ describe("T-EMB-02 embed rendering (S-FUN-41)", () => {
     expect(err).toContain("embed-error");
     expect(err).toContain("not found");
     expect(renderMarkdown("@embed code/a.py#zz\n", src({ "code/a.py": { content: "x" } }))).toContain('marker &quot;zz&quot; not found');
-    expect(renderMarkdown("@embed picture/d.dot\n", src({}))).toContain(".dot pictures not rendered yet");
+    expect(renderMarkdown("@embed picture/d.drawio\n", src({}))).toContain(".drawio pictures not rendered yet");
     expect(renderMarkdown("@embed sheet/s.csv\n", src({}))).toContain("sheet embeds not rendered yet");
   });
   it("embedTargets lists unique text-type and image targets only", () => {
-    expect(embedTargets("@embed code/a.py#x\ntext\n@embed code/a.py#y\n@embed picture/p.svg\n@embed picture/d.dot\n@embed ../bad\n  @embed text/n.md\n@embed picture/i.png\n@embed picture/m.mmd\n"))
-      .toEqual(["code/a.py", "picture/p.svg", "text/n.md", "picture/i.png", "picture/m.mmd"]);
+    expect(embedTargets("@embed code/a.py#x\ntext\n@embed code/a.py#y\n@embed picture/p.svg\n@embed picture/d.drawio\n@embed ../bad\n  @embed text/n.md\n@embed picture/i.png\n@embed picture/m.mmd\n@embed picture/g.dot\n@embed picture/h.gv\n"))
+      .toEqual(["code/a.py", "picture/p.svg", "text/n.md", "picture/i.png", "picture/m.mmd", "picture/g.dot", "picture/h.gv"]);
   });
 });
 
@@ -92,5 +92,8 @@ describe("T-PIC-02 picture embeds (S-FUN-42)", () => {
     expect(raw).toContain("diagram not rendered");
     expect(raw).not.toContain("<img");
     expect(renderMarkdown("@embed picture/m.mmd\n", src({ "picture/m.mmd": { error: "Parse error on line 1" } }))).toContain("Parse error on line 1");
+    // S-FUN-44: Graphviz the same way.
+    expect(renderMarkdown("@embed picture/g.dot\n", src({ "picture/g.dot": { content: "digraph { a -> b }" } }))).toContain("diagram not rendered");
+    expect(renderMarkdown("@embed picture/g.gv\n", src({ "picture/g.gv": { url: "data:image/svg+xml;base64,PHN2Zy8+" } }))).toContain("<img src=");
   });
 });

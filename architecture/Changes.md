@@ -23,6 +23,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - Preview renders `@embed` of story/text/code items: markdown inline, code as code block, `#name` marker parts; sheet still placeholder.
 - Picture tab: PNG/JPG/GIF/WebP viewer, SVG editor with live preview, picture embeds in the story preview (always as isolated images).
 - Mermaid diagrams (`.mmd`): live preview and story embeds, rendered in a sandboxed frame without IPC (spike).
+- Graphviz diagrams (`.dot`, `.gv`): live preview and story embeds in the same sandbox; renderer output cleaned (no scripts, handlers, links) for all diagram kinds.
 - `npm run check:sandbox`: diagram sandbox check in a real WebKitGTK webview incl. hostile diagrams (Linux; also in CI).
 - Mermaid 12.4.1 dependency (115 npm packages checked; F-01, F-15 override-ok; elkjs not shipped, F-14).
 - Each tab remembers its open item; kept per project across restarts (`projectState` in settings.json), last active tab restored.
@@ -57,4 +58,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - Licence check parses SPDX expressions correctly (AND before OR, parentheses, WITH); `(MIT OR ISC) AND GPL-3.0` was accepted before (C3-05).
 - New npm deps for the editor checked on secure.software; F-11 and F-12 accepted (override-ok).
 - Production CSP without 'unsafe-inline' for styles.
-- CSP `frame-ancestors 'none'` → `'self'` plus `frame-src 'self'` so the app can frame its own diagram sandbox; other sites still cannot frame the app. `script-src` names only the platform's own app origin (Windows origin moved to `tauri.windows.conf.json`, C5-06).
+- CSP `frame-ancestors 'none'` → `'self'` plus `frame-src 'self'` so the app can frame its own diagram sandbox; other sites still cannot frame the app. `script-src` names only the platform's own app origin (Windows origin moved to `tauri.windows.conf.json`, C5-06). `'wasm-unsafe-eval'` added for Graphviz (WebAssembly); `'unsafe-eval'` still forbidden.
+- @hpcc-js/wasm-graphviz 1.32.1 added; bundled Graphviz is EPL-2.0 (F-16, accepted).

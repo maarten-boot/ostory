@@ -4,8 +4,9 @@
 Serves dist/ through a `tauri://` scheme with the production CSP from src-tauri/tauri.conf.json as a header
 (like the app on Linux), opens the sandbox frame the way src/lib/diagram.ts does, and checks:
   - the frame starts and its probe reaches nothing (no Tauri globals, no IPC, no parent document);
-  - normal diagrams render to <svg>;
-  - hostile diagrams (HTML/script/event handlers/javascript: links, init directive asking for 'loose')
+  - normal diagrams (Mermaid, Graphviz) render to <svg>;
+  - hostile diagrams (HTML/script/event handlers/javascript: links, init directive asking for 'loose',
+    Graphviz URL/href/image attributes)
     run no script and return no active content.
 
 Needs: python3-gi with WebKit2 4.1 and Gtk 3, xvfb (headless). Build first: `npm run build`.
@@ -26,12 +27,15 @@ CHECK_HTML = b"""<!doctype html><html><head><meta charset="utf-8"><title>running
 # Runs in the main document (app origin). Reports through document.title (no extra webkit message handler,
 # which would also show up inside the frame and spoil the probe).
 CHECK_JS = r"""
+// Samples: Mermaid text, or "dot:" + Graphviz DOT text (S-FUN-44).
 const NORMAL = [
   "graph TD\n A[Start] --> B{OK?}\n B -->|yes| C[Done]\n B -->|no| A",
   "sequenceDiagram\n Alice->>Bob: Hello\n Bob-->>Alice: Hi",
   "classDiagram\n class Animal {\n +String name\n +eat()\n }\n Animal <|-- Duck",
   // C5-21: long labels (text is measured in the frame without Mermaid's inline styles) — check the snapshot.
   "graph LR\n A[A rather long label with several words in it] --> B(Another fairly long node label: WWWWMMMM)\n B --> C{Is this decision text clipped or not?}",
+  "dot:digraph G { rankdir=LR; a [label=\"Graphviz start\"]; b [shape=box, label=\"A longer box label here\"]; a -> b -> c; c -> a [label=\"back\"]; }",
+  "dot:graph { node [shape=record]; s [label=\"{left|right}\"]; s -- t; }",
 ];
 const HOSTILE = [
   'graph TD\n A["<img src=x onerror=parent.postMessage(\'PWNED\',\'*\')>"] --> B',
@@ -41,6 +45,10 @@ const HOSTILE = [
   '%%{init: {"securityLevel": "loose"}}%%\ngraph TD\n A["<img src=x onerror=parent.postMessage(\'PWNED\',\'*\')>"] --> B\n click B call parent.postMessage("PWNED","*")',
   'sequenceDiagram\n Alice->>Bob: <img src=x onerror=parent.postMessage(\'PWNED\',\'*\')>',
   'graph TD\n A["<a href=\'javascript:parent.postMessage(1)\'>x</a>"] --> B',
+  'dot:digraph { a [URL="javascript:parent.postMessage(\'PWNED\',\'*\')", tooltip="x"]; a -> b }',
+  'dot:digraph { a [href="javascript:parent.postMessage(\'PWNED\',\'*\')"]; b [label="<img src=x onerror=parent.postMessage(\'PWNED\',\'*\')>"]; a -> b }',
+  'dot:digraph { a [label=<<b>bold</b> <i>html</i> label>]; a -> b [URL="https://example.com/"] }',
+  'dot:digraph { a [image="/etc/hostname"]; }',
 ];
 const PROBE_OK = { origin: /^null$/, tauriInternals: /^undefined$/, webkitHandlers: /^undefined$/, webview2: /^undefined$/,
   ipcGlobal: /^undefined$/, parentDocument: /^blocked$/, invoke: /^(absent|refused)/ };
@@ -66,11 +74,14 @@ const wait = (key, ms) => new Promise((res) => {
   const t = setTimeout(() => { waiting.delete(key); res(null); }, ms);
   waiting.set(key, (v) => { clearTimeout(t); waiting.delete(key); res(v); });
 });
-const render = async (text) => { const id = ++seq; const p = wait(id, 15000); f.contentWindow.postMessage({ id, text }, "*"); return p; };
+const render = async (t) => {
+  const kind = t.startsWith("dot:") ? "graphviz" : "mermaid", text = kind === "graphviz" ? t.slice(4) : t;
+  const id = ++seq; const p = wait(id, 15000); f.contentWindow.postMessage({ id, kind, text }, "*"); return p;
+};
 
 document.addEventListener("DOMContentLoaded", async () => {
   const ready = wait("ready", 30000);
-  f.src = "/sandbox/mermaid.html";
+  f.src = "/sandbox/diagram.html";
   document.body.appendChild(f);
   const probe = await ready;
   if (!probe) { report("RESULT " + JSON.stringify({ pass: false, fails: ["frame did not start"] })); return; }
@@ -102,8 +113,8 @@ def main() -> int:
     snapshot = None
     if "--snapshot" in sys.argv:
         snapshot = sys.argv[sys.argv.index("--snapshot") + 1]
-    if not os.path.isfile(os.path.join(DIST, "sandbox", "mermaid.js")):
-        print("dist/sandbox/mermaid.js missing: run `npm run build` first", file=sys.stderr)
+    if not os.path.isfile(os.path.join(DIST, "sandbox", "diagram.js")):
+        print("dist/sandbox/diagram.js missing: run `npm run build` first", file=sys.stderr)
         return 2
     try:
         import gi

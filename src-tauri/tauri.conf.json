@@ -12,8 +12,8 @@
   "app": {
     "windows": [{ "title": "Ost-ory", "width": 1200, "height": 800, "dragDropEnabled": false }],
     "security": {
-      "devCsp": "default-src 'self'; script-src 'self' http://localhost:1420; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ipc: http://ipc.localhost ws://localhost:1420; object-src 'none'; base-uri 'none'; frame-src 'self'; frame-ancestors 'self'",
-      "csp": "default-src 'self'; script-src 'self' tauri://localhost; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; frame-src 'self'; frame-ancestors 'self'"
+      "devCsp": "default-src 'self'; script-src 'self' http://localhost:1420 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ipc: http://ipc.localhost ws://localhost:1420; object-src 'none'; base-uri 'none'; frame-src 'self'; frame-ancestors 'self'",
+      "csp": "default-src 'self'; script-src 'self' tauri://localhost 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; frame-src 'self'; frame-ancestors 'self'"
     }
   },
   "bundle": {

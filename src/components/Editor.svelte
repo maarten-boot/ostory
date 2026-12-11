@@ -11,7 +11,7 @@
   import { readBytes, readText, writeText } from "../lib/project";
   import { isRaster, isSvg, rasterMime, svgDataUrl } from "../lib/picture";
   import { embedTargets, renderMarkdown, type EmbedSource } from "../lib/markdown";
-  import { isMermaid, onProbe, renderMermaid } from "../lib/diagram";
+  import { diagramKind, onProbe, renderDiagram } from "../lib/diagram";
 
   let { path }: { path: string } = $props();
 
@@ -28,8 +28,8 @@
   let timer: ReturnType<typeof setTimeout> | undefined;
   const isMd = $derived(/\.(md|markdown)$/i.test(path));
   const isSvgItem = $derived(isSvg(path));
-  const isMmdItem = $derived(isMermaid(path));
-  const hasPreview = $derived(isMd || isSvgItem || isMmdItem);
+  const itemKind = $derived(diagramKind(path)); // S-FUN-43/44: Mermaid or Graphviz item
+  const hasPreview = $derived(isMd || isSvgItem || itemKind !== null);
   // S-FUN-41: embed targets are read fresh (debounced) on every edit and on load, so the preview shows
   // the current content of embedded items (live links, S-FUN-09).
   const EMBED_MS = 300;
@@ -50,7 +50,7 @@
       for (const t of targets) {
         const got: Promise<EmbedSource> =
           isRaster(t) ? rasterUrl(t).then((url) => ({ url }))
-          : isMermaid(t) ? readText(t).then((it) => renderMermaid(it.content)).then((svg) => ({ url: svgDataUrl(svg) }))
+          : diagramKind(t) ? readText(t).then((it) => renderDiagram(diagramKind(t)!, it.content)).then((svg) => ({ url: svgDataUrl(svg) }))
           : readText(t).then((it) => ({ content: it.content }));
         got.catch((e): EmbedSource => ({ error: String(e) })).then((v) => {
           if (gen !== embedGen) return; // newer edit meanwhile
@@ -88,7 +88,7 @@
     svgTimer = setTimeout(() => (svgUrl = svgDataUrl(text)), untrack(() => svgUrl) ? EMBED_MS : 0);
   });
 
-  // S-FUN-43: Mermaid item preview, rendered in the sandbox 300 ms after the last edit. On a syntax error the
+  // S-FUN-43/44: diagram item preview (Mermaid, Graphviz), rendered in the sandbox 300 ms after the last edit. On a syntax error the
   // last good picture stays and the error is shown above it.
   let diagramError = $state("");
   let diagramGen = 0;
@@ -96,10 +96,11 @@
   $effect(() => {
     clearTimeout(diagramTimer);
     const gen = ++diagramGen;
-    if (!isMmdItem || !showPreview || loadedPath !== path) return; // C5-04
+    const kind = itemKind;
+    if (!kind || !showPreview || loadedPath !== path) return; // C5-04
     const text = doc;
     diagramTimer = setTimeout(() => {
-      renderMermaid(text).then(
+      renderDiagram(kind, text).then(
         (svg) => { if (gen === diagramGen) { svgUrl = svgDataUrl(svg); diagramError = ""; } },
         (e) => { if (gen === diagramGen) diagramError = e instanceof Error ? e.message : String(e); });
     }, untrack(() => svgUrl) ? EMBED_MS : 0);
@@ -244,7 +245,7 @@
       <div class="preview" onclick={previewClick}><article aria-label="Preview">{@html preview}</article></div>
     {:else if isSvgItem && showPreview}
       <div class="preview svg">{#if svgUrl}<img src={svgUrl} alt="SVG preview of {path}" />{/if}</div>
-    {:else if isMmdItem && showPreview}
+    {:else if itemKind && showPreview}
       <div class="preview svg">
         {#if diagramError}<div class="diagram-error" role="alert">⚠ {diagramError}</div>{/if}
         {#if svgUrl}<img src={svgUrl} alt="Diagram preview of {path}" />{:else if !diagramError}<p>Rendering…</p>{/if}

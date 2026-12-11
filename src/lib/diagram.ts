@@ -1,10 +1,17 @@
-// S-FUN-43: text diagrams (Mermaid) rendered in a sandboxed frame (S-FUN-26). The frame has an opaque origin
+// S-FUN-43/44: text diagrams (Mermaid, Graphviz) rendered in a sandboxed frame (S-FUN-26). The frame has an opaque origin
 // (sandbox="allow-scripts", no allow-same-origin), its own CSP without network/IPC, and only postMessage.
 // The returned SVG is shown through <img> (data: URL), like any other SVG picture.
 
-export const isMermaid = (p: string) => /\.mmd$/i.test(p);
+export type DiagramKind = "mermaid" | "graphviz";
+/** Diagram language of a picture item by extension, or null. */
+export function diagramKind(p: string): DiagramKind | null {
+  if (/\.mmd$/i.test(p)) return "mermaid";
+  if (/\.(dot|gv)$/i.test(p)) return "graphviz";
+  return null;
+}
+export const isDiagram = (p: string) => diagramKind(p) !== null;
 
-export const FRAME_URL = "/sandbox/mermaid.html";
+export const FRAME_URL = "/sandbox/diagram.html";
 export const FRAME_SANDBOX = "allow-scripts"; // never add allow-same-origin (T-HARD-01)
 const START_MS = 20000, RENDER_MS = 10000;
 export const MAX_SVG = 10 * 1024 * 1024;
@@ -95,10 +102,11 @@ function remember(text: string, svg: string) {
   }
 }
 
-/** Render Mermaid text to an SVG string (cached by text). Rejects with Mermaid's error message. */
-export async function renderMermaid(text: string): Promise<string> {
-  const hit = cache.get(text);
-  if (hit !== undefined) { cache.delete(text); cache.set(text, hit); return hit; }
+/** Render diagram text to an SVG string (cached by kind + text). Rejects with the renderer's error message. */
+export async function renderDiagram(kind: DiagramKind, text: string): Promise<string> {
+  const key = kind + "\n" + text;
+  const hit = cache.get(key);
+  if (hit !== undefined) { cache.delete(key); cache.set(key, hit); return hit; }
   const f = await start();
   const id = ++seq;
   const svg = await new Promise<string>((resolve, reject) => {
@@ -110,8 +118,8 @@ export async function renderMermaid(text: string): Promise<string> {
     }, RENDER_MS);
     pending.set(id, { resolve, reject, timer });
     // "*": an opaque origin cannot be named; the text is not secret (it is the diagram source).
-    f.contentWindow?.postMessage({ id, text }, "*");
+    f.contentWindow?.postMessage({ id, kind, text }, "*");
   });
-  if (!cache.has(text)) remember(text, svg);
+  if (!cache.has(key)) remember(key, svg);
   return svg;
 }

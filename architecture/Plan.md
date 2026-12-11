@@ -58,14 +58,15 @@
 - [x] Pictures step 2a Mermaid spike (S-FUN-43): sandbox design works; T-PIC-07 pass on Linux release 2026-12-11.
 - [ ] T-PIC-07 on Windows (WebView2, `http://tauri.localhost`) and macOS release; then remove the sandbox probe panel.
 - [x] Sandbox check in CI (frontend job) — first run 48873369879 PASS (WebKit process sandbox works on runner, no workaround needed).
-- [ ] Pictures step 2b: Graphviz (@hpcc-js/wasm-graphviz, S-SEC check), draw.io — reuse sandbox frame.
+- [x] Pictures step 2b: Graphviz (S-FUN-44) — 2026-12-11; T-PIC-12 manual open.
+- [ ] draw.io (offline bundle) — reuse sandbox frame.
 - [ ] Other textual picture languages (candidates, each needs S-SEC check): Pikchr (pic dialect, 0BSD, C→WASM), svgbob (ASCII art → SVG, Rust, backend), WaveDrom (timing), nomnoml (UML), D2 (WASM, MPL-2.0), Vega-Lite (charts, with sheets). Not suitable: PlantUML/ditaa (Java), Kroki (server), TikZ/gnuplot (external programs).
 - [ ] Sheet viewer (then its embeds), code execution for `show=output`.
 - [ ] Architecture outline (components, data flow).
 
 ## Later / before first release
 
-- [ ] THIRD-PARTY-NOTICES generation (F-09 obligation).
+- [ ] THIRD-PARTY-NOTICES generation (F-09 MPL crates; F-16 Graphviz EPL-2.0 + expat, zlib, Emscripten/LLVM — take the package's own THIRD-PARTY-NOTICES.txt).
 - [ ] Real app icon (placeholder set generated from icons/icon.png via `tauri icon`: 32/128/256 png, .ico, .icns).
 - [ ] Playwright UI e2e; WebdriverIO smoke (Linux/Windows).
 - [ ] Merge `scaffold` → `main` (on request).
