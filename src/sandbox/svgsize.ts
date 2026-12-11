@@ -1,3 +1,6 @@
+/** C7-07: longest side of a rendered diagram in px. */
+export const MAX_SIDE = 20000;
+
 /** Give a rendered diagram a fixed size from its viewBox (Mermaid sets width="100%" + max-width style, which
  *  has no meaning inside an <img>). Only the root <svg> tag is changed. Graphviz gives width/height in pt with
  *  a viewBox in pt: shown at pt × 4/3 px (C6-05), like Graphviz's own SVG viewers. */
@@ -7,11 +10,17 @@ export function sizeSvg(svg: string): string {
   const vb = /\sviewBox="\s*-?[\d.e+-]+[\s,]+-?[\d.e+-]+[\s,]+([\d.e+]+)[\s,]+([\d.e+]+)\s*"/.exec(m[0]);
   if (!vb) return svg;
   const scale = /\swidth="[\d.]+pt"/.test(m[0]) ? 4 / 3 : 1;
-  const w = Math.ceil(Number(vb[1]) * scale), h = Math.ceil(Number(vb[2]) * scale);
+  let w = Number(vb[1]) * scale, h = Number(vb[2]) * scale;
   if (!(w > 0 && h > 0)) return svg;
+  // C7-07: huge coordinates would give a huge image; keep the ratio, longest side at most MAX_SIDE px.
+  const shrink = Math.min(1, MAX_SIDE / Math.max(w, h));
+  w = Math.max(1, Math.ceil(w * shrink)); h = Math.max(1, Math.ceil(h * shrink));
   const tag = m[0].replace(/\s(width|height|style)="[^"]*"/g, "").replace(/^<svg/, `<svg width="${w}" height="${h}"`);
   return tag + svg.slice(m[0].length);
 }
+
+/** CSS text that loads something: @import, or url(…) other than a same-document (#id) or data: reference. */
+const loadsCss = (css: string) => /@import/i.test(css) || /url\(\s*["']?(?!#|data:)/i.test(css);
 
 /** Defence in depth for renderer output (S-FUN-44): parse as SVG, drop scripts, HTML islands, embedded images,
  *  loading stylesheets, link/handler animations, event handlers, and every link except same-document
@@ -25,7 +34,7 @@ export function cleanSvg(svg: string): string {
   // C6-04: stylesheets that load anything (other than same-document or data: references) …
   for (const el of Array.from(root.querySelectorAll("style"))) {
     const css = el.textContent ?? "";
-    if (/@import/i.test(css) || /url\(\s*["']?(?!#|data:)/i.test(css)) el.remove();
+    if (loadsCss(css)) el.remove();
   }
   // … and animations that would change links or event handlers.
   for (const el of Array.from(root.querySelectorAll("animate, set, animateTransform, animateMotion, discard"))) {
@@ -37,28 +46,43 @@ export function cleanSvg(svg: string): string {
       const name = a.name.toLowerCase();
       if (name.startsWith("on")) el.removeAttribute(a.name);
       else if ((name === "href" || name.endsWith(":href")) && !a.value.trim().startsWith("#")) el.removeAttribute(a.name);
+      // C7-05: presentation attributes and style="" that load something (fill="url(https://…)", @import).
+      else if (loadsCss(a.value)) el.removeAttribute(a.name);
     }
   }
   return new XMLSerializer().serializeToString(root);
 }
 
-/** S-FUN-45: Pikchr reports an error as text (width < 0) instead of throwing → turn it into an Error. */
+/** S-FUN-45: Pikchr reports an error as text (width < 0) instead of throwing → turn it into an Error.
+ *  `print` output comes before the <svg> (C7-01) and is not shown. */
 export function pikchrResult(r: { svg: string; width: number }): string {
-  if (r.width === 0 && !r.svg.trimStart().startsWith("<svg")) throw new Error("empty Pikchr diagram");
-  if (r.width < 0 || !r.svg.trimStart().startsWith("<svg")) throw new Error(r.svg.trim() || "Pikchr error");
-  return r.svg;
+  const at = r.svg.indexOf("<svg");
+  if (r.width === 0 && at < 0) throw new Error("empty Pikchr diagram");
+  if (r.width < 0 || at < 0) throw new Error(r.svg.trim() || "Pikchr error");
+  return r.svg.slice(at);
 }
 
 const XML_ENTITIES = new Set(["amp", "lt", "gt", "quot", "apos"]);
+/** XML 1.0 Char production. */
+const xmlChar = (c: number) =>
+  c === 0x9 || c === 0xa || c === 0xd || (c >= 0x20 && c <= 0xd7ff) || (c >= 0xe000 && c <= 0xfffd) || (c >= 0x10000 && c <= 0x10ffff);
 /** S-FUN-45: Pikchr passes HTML entities in labels through (`&rarr;`, `&nbsp;`), but SVG shown through <img> is
  *  XML, which only knows the 5 XML entities: one `&nbsp;` would make the whole picture invalid. Named entities
- *  become numeric references; an unknown name is shown literally (`&amp;name;`). `decode` maps a name to its
- *  text or null (in the frame: the HTML parser). */
+ *  become numeric references; an unknown name (any length, C7-03) and a numeric reference to a character XML
+ *  does not allow (`&#11;`, `&#55296;`, C7-02) are shown literally (`&amp;…;`). `decode` maps a name to its text
+ *  or null (in the frame: the HTML parser). */
 export function htmlEntitiesToXml(svg: string, decode: (name: string) => string | null): string {
-  return svg.replace(/&([A-Za-z][A-Za-z0-9]{0,31});/g, (all, name: string) => {
-    if (XML_ENTITIES.has(name)) return all;
-    const s = decode(name);
-    if (!s) return `&amp;${name};`;
-    return Array.from(s, (c) => `&#${c.codePointAt(0)};`).join("");
+  return svg.replace(/&(#[0-9]+|#[xX][0-9a-fA-F]+|[A-Za-z][A-Za-z0-9]*);/g, (all, ref: string) => {
+    if (ref.startsWith("#")) {
+      const hex = ref[1] === "x" || ref[1] === "X";
+      const digits = ref.slice(hex ? 2 : 1);
+      const c = digits.length > 8 ? NaN : parseInt(digits, hex ? 16 : 10);
+      return xmlChar(c) ? all : `&amp;${ref};`;
+    }
+    if (XML_ENTITIES.has(ref)) return all;
+    const s = decode(ref);
+    const cps = s ? Array.from(s, (ch) => ch.codePointAt(0) ?? -1) : [];
+    if (!cps.length || !cps.every(xmlChar)) return `&amp;${ref};`;
+    return cps.map((c) => `&#${c};`).join("");
   });
 }

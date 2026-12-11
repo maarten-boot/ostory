@@ -16,6 +16,11 @@ describe("sizeSvg", () => {
     const s = '<svg width="62pt" height="44pt" viewBox="0.00 0.00 62.00 44.00" xmlns="x"><g/></svg>';
     expect(sizeSvg(s)).toBe('<svg width="83" height="59" viewBox="0.00 0.00 62.00 44.00" xmlns="x"><g/></svg>');
   });
+  it("C7-07: longest side capped at MAX_SIDE, ratio kept", () => {
+    expect(sizeSvg('<svg viewBox="0 0 720000000 76"><g/></svg>')).toBe('<svg width="20000" height="1" viewBox="0 0 720000000 76"><g/></svg>');
+    expect(sizeSvg('<svg viewBox="0 0 30000 60000"><g/></svg>')).toBe('<svg width="10000" height="20000" viewBox="0 0 30000 60000"><g/></svg>');
+    expect(sizeSvg('<svg viewBox="0 0 20000 5"><g/></svg>')).toBe('<svg width="20000" height="5" viewBox="0 0 20000 5"><g/></svg>');
+  });
   it("changes only the root tag", () => {
     const s = '<svg viewBox="0 0 10 10"><rect width="5" style="fill:red"/></svg>';
     expect(sizeSvg(s)).toBe('<svg width="10" height="10" viewBox="0 0 10 10"><rect width="5" style="fill:red"/></svg>');
@@ -47,6 +52,9 @@ describe("pikchrResult", () => {
     expect(pikchrResult({ svg: "<svg viewBox='0 0 1 1'></svg>\n", width: 1 })).toBe("<svg viewBox='0 0 1 1'></svg>\n");
     expect(() => pikchrResult({ svg: "/*    1 */  boxx\nERROR: syntax error\n", width: -1 })).toThrow("ERROR: syntax error");
     expect(() => pikchrResult({ svg: "", width: -1 })).toThrow("Pikchr error");
+    // C7-01: `print` output before the <svg> is dropped, not an error.
+    expect(pikchrResult({ svg: "hi &lt;b&gt;<br>\n<svg viewBox='0 0 1 1'></svg>", width: 112 })).toBe("<svg viewBox='0 0 1 1'></svg>");
+    expect(() => pikchrResult({ svg: "hi<br>\n<!-- empty pikchr diagram -->\n", width: 0 })).toThrow("empty Pikchr diagram");
     expect(() => pikchrResult({ svg: "<!-- empty pikchr diagram -->\n", width: 0 })).toThrow("empty Pikchr diagram");
     expect(() => pikchrResult({ svg: "<div>x</div>", width: 5 })).toThrow("<div>x</div>");
   });
@@ -60,5 +68,16 @@ describe("htmlEntitiesToXml", () => {
     expect(htmlEntitiesToXml("<text>a &rarr; b&nbsp;&amp;&lt;&gt;&quot;&apos;&#60;&#x3c;</text>", dec))
       .toBe("<text>a &#8594; b&#160;&amp;&lt;&gt;&quot;&apos;&#60;&#x3c;</text>");
     expect(htmlEntitiesToXml("&unknown; &fjlig; & x;", dec)).toBe("&amp;unknown; &#102;&#106; & x;");
+  });
+  it("C7-02: numeric refs to characters XML does not allow are shown literally", () => {
+    expect(htmlEntitiesToXml("&#9;&#10;&#13;&#32;&#55295;&#57344;&#65533;&#65536;&#1114111;&#x1F600;", dec))
+      .toBe("&#9;&#10;&#13;&#32;&#55295;&#57344;&#65533;&#65536;&#1114111;&#x1F600;");
+    expect(htmlEntitiesToXml("&#0;&#11;&#55296;&#57343;&#65534;&#65535;&#1114112;&#x0B;&#99999999999;", dec))
+      .toBe("&amp;#0;&amp;#11;&amp;#55296;&amp;#57343;&amp;#65534;&amp;#65535;&amp;#1114112;&amp;#x0B;&amp;#99999999999;");
+  });
+  it("C7-03: names of any length; decoded text that XML does not allow is shown literally", () => {
+    const long = "a".repeat(40);
+    expect(htmlEntitiesToXml(`&${long};`, dec)).toBe(`&amp;${long};`);
+    expect(htmlEntitiesToXml("&bad;", (n) => (n === "bad" ? "\u000b" : null))).toBe("&amp;bad;");
   });
 });

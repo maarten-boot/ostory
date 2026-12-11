@@ -36,6 +36,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - Minimum Rust version 1.80 → 1.94 (`rust-version`; required by tauri-plugin-dialog 2.9.0).
 
 ### Fixed
+- Pikchr: `print` no longer breaks the picture; `&#11;`-style references, very long entity names and `&Tab;`/`&NewLine;` handled; huge diagrams shown at most 20 000 px (C7-01..04, C7-07).
 - `@embed code/graph.dot` shows code again (only `picture/` diagrams are drawn); Graphviz recovers after a failed load or a WebAssembly crash; Graphviz pictures at their intended size; invalid frame request answered at once (C6-01..03, C6-05, C6-06).
 - Diagrams: frame restarted after a hanging render; embeds no longer wait for the slowest one; message listener removed on restart; cache bounded by size; no render of the previous item's text after switching (C5-01..04, C5-07).
 - Image view: old picture cleared while loading the next; undecodable image shows a message (C5-05).
@@ -65,4 +66,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - Diagram output cleaning also removes embedded images, loading stylesheets and link/handler animations; sandbox check fails on any link, image or external load in the output (C6-04, C6-07). CI sandbox step last in the job, with retries and a time limit (C6-08).
 - @hpcc-js/wasm-graphviz 1.32.1 added; bundled Graphviz is EPL-2.0 (F-16, accepted).
 - pikchr-js 0.1.4 added (0BSD, 0 deps, secure.software pass; bundled Pikchr = current upstream trunk).
+- Diagram output cleaning also removes attributes that load something (`fill="url(https://…)"`, `style` with `@import`); sandbox check checks every attribute again, self-tests its rules, exits with a clear message on WebKitGTK < 2.40 (C7-05, C7-06).
 - Sandbox check: hostile Pikchr samples; CSS load rules applied to CSS only; full result read from the page (long fail lists were cut off and shown as "timeout").

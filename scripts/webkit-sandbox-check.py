@@ -6,12 +6,14 @@ Serves dist/ through a `tauri://` scheme with the production CSP from src-tauri/
   - the frame starts and its probe reaches nothing (no Tauri globals, no IPC, no parent document);
   - normal diagrams (Mermaid, Graphviz, Pikchr incl. HTML entities in labels) render to <svg>;
   - hostile diagrams (HTML/script/event handlers/javascript: links, init directive asking for 'loose',
-    Graphviz URL/href/image/stylesheet attributes, Mermaid themeCSS imports, Pikchr labels with markup,
-    quotes, CDATA ends and unknown entities) all render and their output has
-    nothing active or loading (scripts, handlers, non-#id links, images, HTML, CSS imports/external url(),
-    link animations). The frame CSP already blocks inline script, so the output check is the real test;
-    negative controls (sanitiser removed → FAIL) are manual runs (T-HARD-03).
-    run no script and return no active content.
+    Graphviz URL/href/image/stylesheet attributes, Mermaid themeCSS imports, Pikchr labels
+    with markup, quotes, CDATA ends, unknown entities and print output) all render and their output has
+    nothing active or loading (scripts, handlers, non-#id links, images, HTML, CSS imports/external url() in
+    <style> or any attribute, link animations);
+    The frame CSP already blocks inline script, so the output check is the real test; negative controls
+    (sanitiser removed → FAIL) are manual runs (T-HARD-03);
+  - exact output for Pikchr entities (&Tab;, invalid numeric refs, long names) and print output;
+  - a self-test of the output rules (attribute url() flagged, escaped label text not).
 
 Needs: python3-gi with WebKit2 4.1 and Gtk 3, xvfb (headless). Build first: `npm run build`.
 Run:   npm run check:sandbox      (= xvfb-run -a python3 scripts/webkit-sandbox-check.py)
@@ -66,6 +68,23 @@ const HOSTILE = [
   'pik:box "x\\" onload=\\"parent.postMessage(\'PWNED\',\'*\')" fit',
   'pik:box "<svg onload=parent.postMessage(\'PWNED\',\'*\')>" fit fill red; line "<style>@import url(https://example.com/x.css)</style>" above',
   'pik:box "&unknown; &lt;b&gt; &#60;script&#62;" fit',
+  // C7-01: print output (comes before the <svg>).
+  'pik:print "<script>parent.postMessage(\'PWNED\',\'*\')</script>"; box "x" fit',
+];
+// Exact output checks (C7-01/02/04): [sample, texts the output must contain, text it must not contain].
+const EXPECT = [
+  ['pik:box "a&Tab;b&NewLine;c" fit', ["a\tb\nc"], "&amp;Tab;"],
+  ['pik:box "&#11; &#55296; &#65535;" fit', ["&amp;#11;", "&amp;#55296;", "&amp;#65535;"], null],
+  ['pik:box "&' + "a".repeat(40) + ';" fit', ["&amp;" + "a".repeat(40) + ";"], null],
+  ['pik:print "hidden"; box "shown" fit', ["shown"], "hidden"],
+];
+// C7-05: self-test of the output rules (no renderer is known to emit url() in an attribute, so no sample can).
+const SELFTEST = [
+  ['<svg><rect fill="url(https://example.com/p.png)"/></svg>', true],
+  ["<svg><rect style='fill:url(https://example.com/p.png)'/></svg>", true],
+  ['<svg><style>@import url(x.css);</style></svg>', true],
+  ['<svg><path marker-end="url(#arrow)"/><rect fill="url(data:image/png;base64,AA)"/></svg>', false],
+  ['<svg><text>&lt;style&gt;@import url(https://example.com/x.css)&lt;/style&gt; x" fill="url(https://e/)</text></svg>', false],
 ];
 const PROBE_OK = { origin: /^null$/, tauriInternals: /^undefined$/, webkitHandlers: /^undefined$/, webview2: /^undefined$/,
   ipcGlobal: /^undefined$/, parentDocument: /^blocked$/, invoke: /^(absent|refused)/ };
@@ -75,10 +94,14 @@ const ACTIVE = [
   /<script\b/i, /<[^>]+\son[a-z]+\s*=/i, /<[^>]+\s(xlink:)?href\s*=\s*["'](?!#)/i, /<foreignObject\b/i, /<image\b/i,
   /<(animate|set)\b[^>]*attributeName=["'](on|href|[a-z]+:href)/i, /<\?xml-stylesheet/i,
 ];
-// Loading CSS is checked in CSS only (<style> contents, style attributes): label text such as
-// "&lt;style&gt;@import …" (Pikchr) is escaped text and loads nothing.
+// Loading CSS is checked in CSS and attribute values only (<style> contents, every attribute incl. style= and
+// presentation attributes like fill="url(…)", C7-05): label text such as "&lt;style&gt;@import …" (Pikchr) is
+// escaped text and loads nothing. Text never holds a raw "<", so tags are found reliably.
 const CSS_LOADING = [/@import/i, /url\(\s*["']?(?!#|data:)/i];
-const cssOf = (svg) => [...svg.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi), ...svg.matchAll(/\sstyle\s*=\s*("[^"]*"|'[^']*')/gi)].map((m) => m[1]).join("\n");
+const cssOf = (svg) => [
+  ...[...svg.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]),
+  ...[...svg.matchAll(/<[A-Za-z][^>]*>/g)].flatMap((tag) => [...tag[0].matchAll(/\s[^\s=<>]+\s*=\s*("[^"]*"|'[^']*')/g)].map((m) => m[1])),
+].join("\n");
 const active = (svg) => {
   for (const re of ACTIVE) { const m = re.exec(svg); if (m) return m[0]; }
   const css = cssOf(svg);
@@ -137,6 +160,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     const m = active(r.svg);
     if (m) fails.push(`hostile output contains "${m}": ${name}`);
   }
+  for (const [svg, bad] of SELFTEST) if (!!active(svg) !== bad) fails.push(`check self-test: ${svg} should be ${bad ? "flagged" : "clean"}`);
+  for (const [t, has, hasNot] of EXPECT) {
+    const r = await render(t);
+    if (!r || typeof r.svg !== "string") { fails.push(`expected output, got error: ${t} → ${r && r.error}`); continue; }
+    const texts = [...r.svg.matchAll(/<text\b[^>]*>([^<]*)</g)].map((m) => m[1]).join(" | ");
+    for (const h of has) if (!r.svg.includes(h)) fails.push(`output lacks ${JSON.stringify(h)}: ${t} (text: ${texts})`);
+    if (hasNot && r.svg.includes(hasNot)) fails.push(`output contains "${hasNot}": ${t}`);
+  }
   await new Promise((res) => setTimeout(res, 1500)); // late onerror/handlers
   if (pwned) fails.push(`script ran from a hostile diagram (${pwned}x)`);
   report({ pass: fails.length === 0, fails, probe, hostileRendered, hostileTotal: HOSTILE.length });
@@ -187,6 +218,9 @@ def main() -> int:
     ctx.register_uri_scheme("tauri", handler)
     ctx.get_security_manager().register_uri_scheme_as_secure("tauri")
     view = WebKit2.WebView.new_with_context(ctx)
+    if not hasattr(view, "evaluate_javascript"):  # C7-06: result is read with it (WebKitGTK >= 2.40)
+        print("setup: WebKitGTK >= 2.40 needed (WebView.evaluate_javascript missing)", file=sys.stderr)
+        return 2
     # --verbose: webview console (CSP refusals etc.) on stdout.
     view.get_settings().set_enable_write_console_messages_to_stdout("--verbose" in sys.argv)
     win = Gtk.Window()

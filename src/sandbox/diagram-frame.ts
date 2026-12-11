@@ -74,10 +74,11 @@ function loadPikchr(): Promise<Pikchr> {
   return pikchr;
 }
 
-/** HTML entity name → text via the HTML parser (inert document, nothing runs or loads); null if unknown. */
+/** HTML entity name → text via the HTML parser (inert document, nothing runs or loads); null if unknown.
+ *  The leading "x" keeps whitespace entities (`&Tab;`, `&NewLine;`) from being dropped before <body> (C7-04). */
 function decodeEntity(name: string): string | null {
-  const s = new DOMParser().parseFromString(`&${name};`, "text/html").body.textContent ?? "";
-  return s === `&${name};` ? null : s;
+  const s = (new DOMParser().parseFromString(`x&${name};`, "text/html").body.textContent ?? "").slice(1);
+  return s === `&${name};` || s === "" ? null : s;
 }
 
 async function render(kind: string, text: string): Promise<string> {
