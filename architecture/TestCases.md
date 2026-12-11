@@ -29,7 +29,7 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | T-UI-21 | S-UI-16 | Open a file in Text, switch to Code and open another, back to Text → Text file open again; back to Code → Code file; open other project → its own remembered items (none for a new project) | manual | pass (Linux 2026-12-11, session part) |
 | T-UI-22 | S-UI-16 | projectState read/write: valid entry, invalid parts dropped with warnings, itemOfTab rules, pruning to recent projects | auto | passing (src/lib/session.test.ts) |
 | T-UI-23 | S-UI-16 | Restart: app reopens last project on the last active tab with each tab's last item; remembered item deleted outside → editor shows "not found" | manual | pass (Linux 2026-12-11) |
-| T-UI-24 | S-UI-16, S-FUN-34 | Crosscheck-04 UI fixes: New→Browse, then Open/Recent, then New + Name → Folder not replaced by old parent; hide active tab, restart → new active tab restored; open a file in Text, then click a folder row in the Text tree, restart → Text shows that file again | manual | planned |
+| T-UI-24 | S-UI-16, S-FUN-34 | Crosscheck-04 UI fixes: New→Browse, then Open/Recent, then New + Name → Folder not replaced by old parent; hide active tab, restart → new active tab restored; open a file in Text, then click a folder row in the Text tree, restart → Text shows that file again | manual | pass (Linux 2026-12-11) |
 
 ## CI
 

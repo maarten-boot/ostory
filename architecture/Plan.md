@@ -30,7 +30,7 @@
 - Remembered items kept across restarts (S-UI-16, `projectState`) — 2026-12-11.
 - T-UI-23 pass (Linux).
 - User machine builds with Rust ≥ 1.94 (dialog build ran, T-PRJ-12).
-- Crosscheck 2026-12-11-04 and its fixes (C4-01..C4-12).
+- Crosscheck 2026-12-11-04 and its fixes (C4-01..C4-12). T-UI-24 pass (Linux).
 - Tests: vitest 81/81, cargo test 22/22, svelte-check clean, fmt/clippy clean, licence checks ok.
 
 ## GitHub write actions needed (user, S-PROC-09)
@@ -46,7 +46,7 @@
 
 - [ ] Manual UI rest: skip-hidden Alt+Arrow, hidden persists, broken settings.json quarantine, invalid theme warning, T-UI-17; Windows/macOS.
 - [ ] Manual tests T-PRJ-06..08.
-- [ ] Manual test T-UI-24 (crosscheck-04 UI fixes).
+
 - [ ] Windows/macOS release: right-click menu blocked; check F5/Ctrl+R do not reload (WebView2 may) — block only if they do.
 - [ ] File watcher for automatic tree refresh (optional).
 - [ ] Open links from preview in system browser (needs opener plugin → S-SEC).
