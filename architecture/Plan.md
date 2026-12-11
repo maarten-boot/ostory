@@ -32,7 +32,9 @@
 - User machine builds with Rust ≥ 1.94 (dialog build ran, T-PRJ-12).
 - Crosscheck 2026-12-11-04 and its fixes (C4-01..C4-12). T-UI-24 pass (Linux).
 - Pictures step 1: SVG/raster view, SVG preview, picture embeds (S-FUN-42) — 2026-12-11. T-PIC-04 pass (Linux).
-- Tests: vitest 86/86, cargo test 23/23, svelte-check clean, fmt/clippy clean, licence checks ok.
+- Mermaid spike S-FUN-43 (sandbox frame) — T-PIC-07 pass (Linux release).
+- Crosscheck 2026-12-11-05 and its fixes (C5-01..C5-21) — 2026-12-11.
+- Tests: vitest 93/93, cargo test 23/23, svelte-check clean, fmt/clippy clean, licence checks ok, `npm run check:sandbox` PASS (Linux).
 
 ## GitHub write actions needed (user, S-PROC-09)
 
@@ -55,7 +57,7 @@
 
 - [x] Pictures step 2a Mermaid spike (S-FUN-43): sandbox design works; T-PIC-07 pass on Linux release 2026-12-11.
 - [ ] T-PIC-07 on Windows (WebView2, `http://tauri.localhost`) and macOS release; then remove the sandbox probe panel.
-- [ ] Optional: WebKitGTK harness (T-PIC-09) as a script in repo / CI (xvfb + python3-gi).
+- [ ] Optional: run `npm run check:sandbox` in CI (Linux job: python3-gi, gir1.2-webkit2-4.1, xvfb).
 - [ ] Pictures step 2b: Graphviz (@hpcc-js/wasm-graphviz, S-SEC check), draw.io — reuse sandbox frame.
 - [ ] Other textual picture languages (candidates, each needs S-SEC check): Pikchr (pic dialect, 0BSD, C→WASM), svgbob (ASCII art → SVG, Rust, backend), WaveDrom (timing), nomnoml (UML), D2 (WASM, MPL-2.0), Vega-Lite (charts, with sheets). Not suitable: PlantUML/ditaa (Java), Kroki (server), TikZ/gnuplot (external programs).
 - [ ] Sheet viewer (then its embeds), code execution for `show=output`.

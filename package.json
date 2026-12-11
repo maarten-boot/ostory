@@ -14,7 +14,8 @@
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
     "tauri": "tauri",
-    "licenses": "node scripts/check-licenses.mjs"
+    "licenses": "node scripts/check-licenses.mjs",
+    "check:sandbox": "xvfb-run -a python3 scripts/webkit-sandbox-check.py"
   },
   "dependencies": {
     "@codemirror/commands": "6.11.2",

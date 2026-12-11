@@ -88,7 +88,7 @@ Direct: @codemirror/state 6.7.6, @codemirror/view 6.44.2, @codemirror/commands 6
 
 ## Mermaid dependencies — check 2026-12-11
 
-Not installed yet. Resolved in scratch: `mermaid@12.4.1` → 116 packages, 115 new vs project lockfile (tinyexec 1.5.1 already present). All 115 looked up on secure.software (3 subagents): **113 pass, 2 warning**, 0 fail, 0 malware, 0 tampering.
+Installed in cce7996 (lockfile = exactly the checked set, see check log). Resolved in scratch: `mermaid@12.4.1` → 116 packages, 115 new vs project lockfile (tinyexec 1.5.1 already present). All 115 looked up on secure.software (3 subagents): **113 pass, 2 warning**, 0 fail, 0 malware, 0 tampering.
 
 - Warnings: mermaid 12.4.1 (2 medium CVEs in DOMPurify path, = F-01, still no fix; dompurify 3.5.1 = latest), elkjs 0.12.2 (licence, F-14).
 - Licence metadata: dompurify 3.5.1 shown "unknown" but npm licence `(MPL-2.0 OR Apache-2.0)` → Apache-2.0 allowed, no finding; khroma 2.1.0 → F-15.

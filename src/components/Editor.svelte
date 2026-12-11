@@ -40,19 +40,24 @@
     // C4-05: cancel pending/in-flight reads first, also when the preview is off or has no embeds.
     clearTimeout(embedTimer);
     const gen = ++embedGen;
-    if (!isMd || !showPreview) return;
+    if (!isMd || !showPreview || loadedPath !== path) return; // C5-04: doc must belong to this item
     const targets = embedTargets(doc);
     if (!targets.length) return;
-    embedTimer = setTimeout(async () => {
-      const got = await Promise.allSettled(targets.map((t): Promise<EmbedSource> =>
-        isRaster(t) ? rasterUrl(t).then((url) => ({ url }))
-        : isMermaid(t) ? readText(t).then((it) => renderMermaid(it.content)).then((svg) => ({ url: svgDataUrl(svg) }))
-        : readText(t).then((it) => ({ content: it.content }))));
-      if (gen !== embedGen) return; // newer edit meanwhile
-      sources = new Map(targets.map((t, i): [string, EmbedSource] => {
-        const r = got[i];
-        return [t, r.status === "fulfilled" ? r.value : { error: String(r.reason) }];
-      }));
+    embedTimer = setTimeout(() => {
+      // C5-02: each embed is shown as soon as it is ready (a slow diagram does not hold back text embeds).
+      // Values of the previous run stay until replaced, so the preview does not flicker.
+      const cur = new Map([...untrack(() => sources)].filter(([k]) => targets.includes(k)));
+      for (const t of targets) {
+        const got: Promise<EmbedSource> =
+          isRaster(t) ? rasterUrl(t).then((url) => ({ url }))
+          : isMermaid(t) ? readText(t).then((it) => renderMermaid(it.content)).then((svg) => ({ url: svgDataUrl(svg) }))
+          : readText(t).then((it) => ({ content: it.content }));
+        got.catch((e): EmbedSource => ({ error: String(e) })).then((v) => {
+          if (gen !== embedGen) return; // newer edit meanwhile
+          cur.set(t, v);
+          sources = new Map(cur);
+        });
+      }
     }, EMBED_MS);
   });
   const preview = $derived(isMd && showPreview ? renderMarkdown(doc, { sources }) : "");
@@ -78,7 +83,7 @@
   let svgTimer: ReturnType<typeof setTimeout> | undefined;
   $effect(() => {
     clearTimeout(svgTimer);
-    if (!isSvgItem || !showPreview) return;
+    if (!isSvgItem || !showPreview || loadedPath !== path) return; // C5-04
     const text = doc;
     svgTimer = setTimeout(() => (svgUrl = svgDataUrl(text)), untrack(() => svgUrl) ? EMBED_MS : 0);
   });
@@ -91,7 +96,7 @@
   $effect(() => {
     clearTimeout(diagramTimer);
     const gen = ++diagramGen;
-    if (!isMmdItem || !showPreview) return;
+    if (!isMmdItem || !showPreview || loadedPath !== path) return; // C5-04
     const text = doc;
     diagramTimer = setTimeout(() => {
       renderMermaid(text).then(

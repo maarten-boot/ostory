@@ -56,8 +56,8 @@ export function createMarkdown() {
 
 // ---------- embed rendering (S-FUN-41) ----------
 
-/** Content of an embed target as fetched by the caller (Editor) before rendering. */
-/** Text content, an image URL (raster pictures, blob:), or a read error. */
+/** Content of an embed target as fetched by the caller (Editor) before rendering: text content, an image URL
+ *  (raster: blob:, Mermaid: rendered SVG as data:), or a read/render error. */
 export type EmbedSource = { content: string } | { url: string } | { error: string };
 export interface RenderEnv {
   [key: PropertyKey]: unknown;
@@ -67,7 +67,7 @@ export interface RenderEnv {
   nested?: boolean;
 }
 
-/** Folders whose items are shown as text (markdown or code). Picture/Sheet need their viewers. */
+/** Folders whose items are shown as text (markdown or code). Pictures: isImage below; sheets later. */
 export const TEXT_EMBED_DIRS = ["story", "text", "code"];
 /** Picture embeds shown as images (S-FUN-42, Mermaid S-FUN-43); other picture formats (graphviz, draw.io) later. */
 const isImage = (p: string) => p.startsWith("picture/") && (isSvg(p) || isRaster(p) || isMermaid(p));

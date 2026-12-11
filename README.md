@@ -13,6 +13,8 @@ Desktop app (Tauri 2 + Svelte 5) that combines text, pictures, sheets and code i
 ## Develop
 
 - `npm ci` (install scripts disabled via `.npmrc`), `npm test`, `npm run check`, `npm run licenses`.
+- The diagram renderer `public/sandbox/mermaid.js` is generated (gitignored): `npm run dev` / `npm run build` build it first (`npm run build:sandbox`). Plain `vite` without it → "diagram renderer did not start".
+- `npm run check:sandbox` (Linux, after `npm run build`): diagram sandbox check in a real WebKitGTK webview (needs python3-gi, WebKit2 4.1, xvfb).
 - `npm run tauri dev` — stop with Ctrl+C in the terminal (closing the window leaves the dev watcher running).
 - Rust: `cd src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test && cargo audit && cargo deny check`.
 - CI: `.github/workflows/ci.yml` (Linux/Windows/macOS); Dependabot for actions, npm, cargo.

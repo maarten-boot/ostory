@@ -114,18 +114,33 @@ fn project_tree(cur: State<Current>, kind: String) -> Result<TreeInfo, String> {
     Ok(TreeInfo { nodes, warnings })
 }
 
+/// Run file work off the main thread (C5-08): sync commands run on the main thread and would block the UI.
+async fn blocking<T: Send + 'static>(
+    f: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(f)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
-fn project_read_text(cur: State<Current>, path: String) -> Result<project::TextItem, String> {
-    project::read_text(&root_of(&cur)?, &path)
+async fn project_read_text(
+    cur: State<'_, Current>,
+    path: String,
+) -> Result<project::TextItem, String> {
+    let root = root_of(&cur)?;
+    blocking(move || project::read_text(&root, &path)).await
 }
 
 /// Raw bytes (pictures, S-FUN-42), sent as binary IPC response (ArrayBuffer in JS), not JSON.
 #[tauri::command]
-fn project_read_bytes(cur: State<Current>, path: String) -> Result<tauri::ipc::Response, String> {
-    Ok(tauri::ipc::Response::new(project::read_bytes(
-        &root_of(&cur)?,
-        &path,
-    )?))
+async fn project_read_bytes(
+    cur: State<'_, Current>,
+    path: String,
+) -> Result<tauri::ipc::Response, String> {
+    let root = root_of(&cur)?;
+    let bytes = blocking(move || project::read_bytes(&root, &path)).await?;
+    Ok(tauri::ipc::Response::new(bytes))
 }
 
 /// `rev = None` creates a new file (must not exist). Returns the new rev.

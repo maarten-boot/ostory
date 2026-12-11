@@ -20,9 +20,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - Node ≥ 22.12 required (`engines`, `engine-strict`, `.nvmrc`).
 - "Browse…" folder dialog for Open/New project (tauri-plugin-dialog 2.9.0).
 - Rust ≥ 1.94 required (`rust-version`).
-- Preview renders `@embed` of story/text/code items: markdown inline, code as code block, `#name` marker parts; picture/sheet still placeholders.
+- Preview renders `@embed` of story/text/code items: markdown inline, code as code block, `#name` marker parts; sheet still placeholder.
 - Picture tab: PNG/JPG/GIF/WebP viewer, SVG editor with live preview, picture embeds in the story preview (always as isolated images).
 - Mermaid diagrams (`.mmd`): live preview and story embeds, rendered in a sandboxed frame without IPC (spike).
+- `npm run check:sandbox`: diagram sandbox check in a real WebKitGTK webview incl. hostile diagrams (Linux, local).
 - Mermaid 12.4.1 dependency (115 npm packages checked; F-01, F-15 override-ok; elkjs not shipped, F-14).
 - Each tab remembers its open item; kept per project across restarts (`projectState` in settings.json), last active tab restored.
 - Release builds block the webview's own right-click menu (Reload, Back, Inspect) except in text fields and the editor (S-UI-15).
@@ -32,6 +33,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - Minimum Rust version 1.80 → 1.94 (`rust-version`; required by tauri-plugin-dialog 2.9.0).
 
 ### Fixed
+- Diagrams: frame restarted after a hanging render; embeds no longer wait for the slowest one; message listener removed on restart; cache bounded by size; no render of the previous item's text after switching (C5-01..04, C5-07).
+- Image view: old picture cleared while loading the next; undecodable image shows a message (C5-05).
+- Reading items runs off the UI thread (C5-08).
 - Browse…: a parent folder picked for New no longer leaks into a later New after Open/Recent; dialog starts in the typed folder only if absolute (C4-03/04).
 - Embed preview: pending reads cancelled when the preview is off or embeds are removed; no old embed content after switching items (C4-05).
 - Markers `/*ost:begin x*/` and `<!--ost:begin x-->` (closer without space) recognised (C4-06).
@@ -53,4 +57,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - Licence check parses SPDX expressions correctly (AND before OR, parentheses, WITH); `(MIT OR ISC) AND GPL-3.0` was accepted before (C3-05).
 - New npm deps for the editor checked on secure.software; F-11 and F-12 accepted (override-ok).
 - Production CSP without 'unsafe-inline' for styles.
-- CSP `frame-ancestors 'none'` → `'self'` plus `frame-src 'self'` so the app can frame its own diagram sandbox; other sites still cannot frame the app.
+- CSP `frame-ancestors 'none'` → `'self'` plus `frame-src 'self'` so the app can frame its own diagram sandbox; other sites still cannot frame the app. `script-src` names only the platform's own app origin (Windows origin moved to `tauri.windows.conf.json`, C5-06).

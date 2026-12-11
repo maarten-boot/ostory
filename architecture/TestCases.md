@@ -106,13 +106,13 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | T-EMB-03 | S-FUN-41, S-FUN-09 | In app: story embeds code file part (`#name`) and a text `.md`; edit the source item, return to the story → preview shows new content; delete source → error box; readable in AA and Max | manual | pass (Linux 2026-12-11) |
 | T-PIC-01 | S-FUN-42 | Picture helpers: types by extension; SVG data URL is base64 UTF-8 and round-trips | auto | passing (src/lib/picture.test.ts) |
 | T-PIC-02 | S-FUN-42 | Picture embeds: SVG → `<img>` data URL (script inert, no inline `<svg>`); raster → blob URL, other schemes refused; `#name` → error; read error shown | auto | passing (src/lib/embed.test.ts) |
-| T-PIC-03 | S-FUN-42 | Rust read_bytes: content, not found, reserved/outside paths refused | auto (Rust) | passing (project.rs: bytes_read_rules) |
+| T-PIC-03 | S-FUN-42 | Rust read_bytes: content, not found, reserved/outside paths refused, exactly 20 MiB ok / 20 MiB + 1 refused | auto (Rust) | passing (project.rs: bytes_read_rules) |
 | T-PIC-04 | S-FUN-42 | In app: open PNG/JPG in Picture tab → image + size; open SVG → editor + live preview; SVG with `<script>` does nothing; story `@embed picture/x.svg` and `.png` show the images; release build (CSP) same | manual | pass (Linux dev + release, 2026-12-11) |
 | T-PIC-05 | S-FUN-43 | Rendered diagram SVG gets width/height from viewBox; `width="100%"`/`style` removed from root tag only; no viewBox → unchanged | auto | passing (src/sandbox/svgsize.test.ts) |
 | T-PIC-06 | S-FUN-43 | Mermaid embed: rendered data: URL shown as `<img>`; source text never used as SVG ("diagram not rendered"); render error shown | auto | passing (src/lib/embed.test.ts) |
-| T-PIC-07 | S-FUN-43, S-FUN-26 | In app (dev + **release**): new `picture/flow.mmd` → live diagram; syntax error → message, last picture stays; story `@embed picture/flow.mmd` shows it; `layout: elk` → clear error; **Sandbox probe** under preview: `origin` = null, `tauriInternals`/`webkitHandlers`/`webview2`/`ipcGlobal` = undefined, `parentDocument` = blocked, `invoke` = absent or refused, both IPC URLs = blocked (any REACHED/REACHABLE = fail) | manual | pass (Linux release, 2026-12-11); Windows/macOS open |
-| T-PIC-09 | S-FUN-43, S-FUN-26 | WebKitGTK harness (scratch, xvfb): dist served via `tauri://` with app CSP header; frame starts, probe all absent/blocked, flowchart/sequence/class render and show as `<img>` | auto (local, Linux) | pass (2026-12-11) |
-| T-PIC-08 | S-FUN-43, F-14 | Sandbox build fails if an elkjs module is bundled (alias removed → "elkjs must not be bundled") | manual (build) | pass (2026-12-11) |
+| T-PIC-07 | S-FUN-43, S-FUN-26 | In app (dev + **release**): new `picture/flow.mmd` → live diagram; syntax error → message, last picture stays; story `@embed picture/flow.mmd` shows it; `layout: elk` → clear error; **Sandbox probe** under preview: `origin` = null, `tauriInternals`/`webkitHandlers`/`webview2`/`ipcGlobal` = undefined, `parentDocument` = blocked, `invoke` = absent or refused, both IPC URLs = blocked (any REACHED/REACHABLE = fail); C5-21: node labels of several words are not clipped | manual | pass (Linux release, 2026-12-11); Windows/macOS open |
+| T-PIC-08 | S-FUN-43, F-14 | Sandbox build fails if an elkjs module is bundled (alias removed → "elkjs must not be bundled") | auto (every `npm run build`, CI) | passing (guard verified 2026-12-11) |
+| T-PIC-09 | S-FUN-43, S-FUN-26, C5-21 | `npm run check:sandbox` (scripts/webkit-sandbox-check.py; Linux, python3-gi WebKit2 4.1 + xvfb, after `npm run build`): dist served via `tauri://` with the production CSP header; frame starts; probe all absent/blocked; flowchart/sequence/class and long-label diagrams render; `--snapshot` for visual check (labels not clipped) | auto (local, Linux) | passing (2026-12-11) |
 
 ## Dependency security
 
@@ -136,7 +136,7 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 
 | ID | Spec | Description | Type | Status |
 |----|------|-------------|------|--------|
-| T-HARD-01 | S-FUN-26 | Mermaid initialized with `securityLevel: 'strict'` | auto | planned |
-| T-HARD-02 | S-FUN-26 | Production CSP forbids inline script/style and remote origins | auto | passing (src/lib/config.test.ts) |
-| T-HARD-03 | S-FUN-26 | Hostile mermaid sample (script/onerror payloads) renders without script execution or IPC call | auto | planned |
+| T-HARD-01 | S-FUN-26, S-FUN-43 | Mermaid config `securityLevel: 'strict'`, `htmlLabels: false`, `layout: dagre`; frame `sandbox="allow-scripts"` only; frame CSP `default-src 'none'`, `connect-src 'none'`, no `'self'`/`unsafe-*` in script-src, classic script; reply check (only `<svg`, ≤ 10 MiB) | auto | passing (src/sandbox/sandbox.test.ts) |
+| T-HARD-02 | S-FUN-26 | Production CSP (base and Windows file) forbids inline script/style and remote origins; only own app origin per platform in script-src (`tauri://localhost` / `http://tauri.localhost`), never `https://tauri.localhost` or the dev server; `frame-src`/`frame-ancestors 'self'`; files differ only in script-src | auto | passing (src/lib/config.test.ts) |
+| T-HARD-03 | S-FUN-26 | Hostile Mermaid samples (HTML `<img onerror>`, `<script>`, `javascript:` links, `click … call`, init directive asking for `loose`) run no script (no message to parent) and return no active content (no `<script>`, `on…=` attributes, `javascript:` hrefs, `<foreignObject>`); negative control with `loose` + HTML labels fails | auto (local, Linux: `npm run check:sandbox`) | passing (2026-12-11) |
 | T-HARD-04 | S-FUN-28 | tauri.conf.json identifier == `io.github.maarten-boot.ostory` | auto | passing (src/lib/config.test.ts) |

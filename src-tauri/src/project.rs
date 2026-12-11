@@ -886,6 +886,17 @@ mod tests {
         for bad in ["picture", "picture/.h.png", "../a.png", "ostory.toml"] {
             assert!(read_bytes(&r, bad).is_err(), "{bad}");
         }
+        // C5-17: size limit (sparse file, no 20 MiB written).
+        let big = fs::File::create(r.join("picture/big.png")).unwrap();
+        big.set_len(MAX_BYTES).unwrap();
+        assert_eq!(
+            read_bytes(&r, "picture/big.png").unwrap().len() as u64,
+            MAX_BYTES
+        );
+        big.set_len(MAX_BYTES + 1).unwrap();
+        assert!(read_bytes(&r, "picture/big.png")
+            .unwrap_err()
+            .contains("larger than"));
     }
 
     #[test]

@@ -1,17 +1,30 @@
 import { describe, expect, it } from "vitest";
 import conf from "../../src-tauri/tauri.conf.json";
+import win from "../../src-tauri/tauri.windows.conf.json";
+
+const directive = (csp: string, name: string) =>
+  csp.split(";").map((d) => d.trim()).find((d) => d.startsWith(name + " ")) ?? "";
 
 describe("tauri.conf.json", () => {
   it("T-HARD-04 identifier fixed (S-FUN-28)", () => {
     expect(conf.identifier).toBe("io.github.maarten-boot.ostory");
   });
-  it("T-HARD-02 production CSP: no unsafe-inline, no remote origins", () => {
-    const csp = conf.app.security.csp;
-    expect(csp).not.toContain("unsafe-inline");
-    expect(csp).not.toContain("unsafe-eval");
-    // Only the app's own origins (Windows: http(s)://tauri.localhost, S-FUN-43) and the IPC endpoint.
-    expect(csp).not.toMatch(/https?:\/\/(?!(ipc|tauri)\.localhost[\s;])/);
-    expect(csp).not.toContain("localhost:1420");
-    expect(csp).toContain("object-src 'none'");
+  it("T-HARD-02 production CSP (all platforms): no unsafe-inline, no remote origins, own frames only", () => {
+    for (const csp of [conf.app.security.csp, win.app.security.csp]) {
+      expect(csp).not.toContain("unsafe-inline");
+      expect(csp).not.toContain("unsafe-eval");
+      // Only the IPC endpoint and Windows' own app origin http://tauri.localhost (S-FUN-43); never the dev server.
+      expect(csp).not.toMatch(/https?:\/\/(?!(ipc|tauri)\.localhost[\s;])/);
+      expect(csp).not.toContain("https://tauri.localhost");
+      expect(csp).not.toContain("localhost:1420");
+      expect(csp).toContain("object-src 'none'");
+      expect(directive(csp, "frame-src")).toBe("frame-src 'self'");
+      expect(directive(csp, "frame-ancestors")).toBe("frame-ancestors 'self'");
+    }
+    // C5-06: each platform names only its own app origin in script-src.
+    expect(directive(conf.app.security.csp, "script-src")).toBe("script-src 'self' tauri://localhost");
+    expect(directive(win.app.security.csp, "script-src")).toBe("script-src 'self' http://tauri.localhost");
+    // Windows file differs from the base only in script-src.
+    expect(win.app.security.csp.replace("http://tauri.localhost", "tauri://localhost")).toBe(conf.app.security.csp);
   });
 });

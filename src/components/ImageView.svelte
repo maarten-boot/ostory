@@ -1,6 +1,6 @@
 <script lang="ts">
   // S-FUN-42: raster picture view (read-only). Bytes → blob: URL → <img>; URL revoked on change/destroy.
-  import { onDestroy } from "svelte";
+  import { onDestroy, untrack } from "svelte";
   import { readBytes } from "../lib/project";
   import { rasterMime } from "../lib/picture";
 
@@ -13,9 +13,10 @@
   $effect(() => {
     const p = path, g = ++gen;
     error = ""; info = "Loading…";
+    // C5-05: no old picture under the new name while loading.
+    if (untrack(() => url)) { URL.revokeObjectURL(untrack(() => url)); url = ""; }
     readBytes(p).then((buf) => {
       if (g !== gen) return;
-      if (url) URL.revokeObjectURL(url);
       url = URL.createObjectURL(new Blob([buf], { type: rasterMime(p) ?? "application/octet-stream" }));
       info = `${(buf.byteLength / 1024).toFixed(1)} KiB`;
     }).catch((e) => { if (g === gen) { error = String(e); info = ""; } });
@@ -26,7 +27,7 @@
 <div class="imageview">
   <div class="toolbar"><code>{path}</code><span class="info" role="status">{info}</span></div>
   {#if error}<div class="msg" role="alert">⚠ {error}</div>
-  {:else if url}<div class="frame"><img src={url} alt={path} /></div>{/if}
+  {:else if url}<div class="frame"><img src={url} alt={path} onerror={() => { error = "cannot display this image (damaged file or format not supported by this system)"; info = ""; }} /></div>{/if}
 </div>
 
 <style>

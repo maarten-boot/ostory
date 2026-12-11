@@ -4,15 +4,27 @@
 
 export const isMermaid = (p: string) => /\.mmd$/i.test(p);
 
-const FRAME_URL = "/sandbox/mermaid.html";
-const START_MS = 20000, RENDER_MS = 10000, MAX_SVG = 10 * 1024 * 1024, CACHE = 50;
+export const FRAME_URL = "/sandbox/mermaid.html";
+export const FRAME_SANDBOX = "allow-scripts"; // never add allow-same-origin (T-HARD-01)
+const START_MS = 20000, RENDER_MS = 10000;
+export const MAX_SVG = 10 * 1024 * 1024;
+const CACHE_ITEMS = 50, CACHE_CHARS = 20 * 1024 * 1024;
+
+/** Validate a render reply from the frame (C5-14): only an SVG string within the size limit, or an error text. */
+export function checkReply(d: unknown): { svg: string } | { error: string } {
+  const r = d as { svg?: unknown; error?: unknown } | null;
+  if (typeof r?.svg === "string" && r.svg.startsWith("<svg") && r.svg.length <= MAX_SVG) return { svg: r.svg };
+  return { error: typeof r?.error === "string" ? r.error : "invalid diagram output" };
+}
 
 type Pending = { resolve: (svg: string) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> };
 let frame: HTMLIFrameElement | null = null;
+let listener: ((e: MessageEvent) => void) | null = null;
 let ready: Promise<HTMLIFrameElement> | null = null;
 let seq = 0;
 const pending = new Map<number, Pending>();
 const cache = new Map<string, string>(); // diagram text → svg (most recent last)
+let cacheChars = 0;
 
 /** Spike: what the sandboxed frame could reach (shown in the preview). */
 export let sandboxProbe: Record<string, string> | null = null;
@@ -23,26 +35,29 @@ export function onProbe(f: (p: Record<string, string>) => void): () => void {
   return () => probeListeners.delete(f);
 }
 
+/** Drop the frame and its listener; the next render starts a fresh one (C5-01, C5-03). */
 function reset(why: string) {
   for (const p of pending.values()) { clearTimeout(p.timer); p.reject(new Error(why)); }
   pending.clear();
+  if (listener) window.removeEventListener("message", listener);
+  listener = null;
   frame?.remove();
   frame = null; ready = null;
 }
 
 function start(): Promise<HTMLIFrameElement> {
   if (ready) return ready;
-  ready = new Promise((resolve, reject) => {
+  const p = new Promise<HTMLIFrameElement>((resolve, reject) => {
     const f = document.createElement("iframe");
-    f.setAttribute("sandbox", "allow-scripts");
+    f.setAttribute("sandbox", FRAME_SANDBOX);
     f.className = "diagram-sandbox";
     f.title = "Diagram renderer";
     f.tabIndex = -1;
     f.setAttribute("aria-hidden", "true");
     const timer = setTimeout(() => { reset("diagram renderer did not start"); reject(new Error("diagram renderer did not start")); }, START_MS);
     const onMsg = (e: MessageEvent) => {
-      if (e.source !== f.contentWindow) return;
-      const d = e.data as { ready?: unknown; probe?: unknown; id?: unknown; svg?: unknown; error?: unknown };
+      if (e.source == null || e.source !== f.contentWindow) return;
+      const d = e.data as { ready?: unknown; probe?: unknown; id?: unknown };
       if (d?.ready === true) {
         clearTimeout(timer);
         if (d.probe && typeof d.probe === "object") {
@@ -53,18 +68,31 @@ function start(): Promise<HTMLIFrameElement> {
         return;
       }
       if (typeof d?.id !== "number") return;
-      const p = pending.get(d.id);
-      if (!p) return;
-      pending.delete(d.id); clearTimeout(p.timer);
-      if (typeof d.svg === "string" && d.svg.startsWith("<svg") && d.svg.length <= MAX_SVG) p.resolve(d.svg);
-      else p.reject(new Error(typeof d.error === "string" ? d.error : "invalid diagram output"));
+      const pend = pending.get(d.id);
+      if (!pend) return;
+      pending.delete(d.id); clearTimeout(pend.timer);
+      const r = checkReply(e.data);
+      if ("svg" in r) pend.resolve(r.svg); else pend.reject(new Error(r.error));
     };
+    listener = onMsg;
     window.addEventListener("message", onMsg);
     f.src = FRAME_URL;
     frame = f;
     document.body.appendChild(f);
   });
-  return ready;
+  ready = p;
+  return p;
+}
+
+function remember(text: string, svg: string) {
+  cache.set(text, svg);
+  cacheChars += text.length + svg.length;
+  // C5-07: bounded by count and by total size.
+  while (cache.size > CACHE_ITEMS || (cacheChars > CACHE_CHARS && cache.size > 1)) {
+    const [k, v] = cache.entries().next().value as [string, string];
+    cache.delete(k);
+    cacheChars -= k.length + v.length;
+  }
 }
 
 /** Render Mermaid text to an SVG string (cached by text). Rejects with Mermaid's error message. */
@@ -74,12 +102,16 @@ export async function renderMermaid(text: string): Promise<string> {
   const f = await start();
   const id = ++seq;
   const svg = await new Promise<string>((resolve, reject) => {
-    const timer = setTimeout(() => { pending.delete(id); reject(new Error("diagram took too long")); }, RENDER_MS);
+    const timer = setTimeout(() => {
+      pending.delete(id);
+      // C5-01: the frame renders one diagram at a time; a hanging one would block all later ones → restart.
+      if (frame === f) reset("diagram renderer restarted");
+      reject(new Error("diagram took too long (renderer restarted)"));
+    }, RENDER_MS);
     pending.set(id, { resolve, reject, timer });
     // "*": an opaque origin cannot be named; the text is not secret (it is the diagram source).
     f.contentWindow?.postMessage({ id, text }, "*");
   });
-  cache.set(text, svg);
-  if (cache.size > CACHE) cache.delete(cache.keys().next().value as string);
+  if (!cache.has(text)) remember(text, svg);
   return svg;
 }
