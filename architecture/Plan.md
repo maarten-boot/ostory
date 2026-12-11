@@ -43,7 +43,9 @@
 - [ ] Open links from preview in system browser (needs opener plugin → S-SEC).
 - [ ] Code-split CodeMirror (bundle 680 kB) — low priority for a desktop app.
 - [x] Embed rendering for text types (S-FUN-41) — 2026-12-11.
-- [ ] Manual test T-EMB-03.
+- [x] T-EMB-03 pass (Linux); nested embed depth 1 confirmed by user.
+- [x] Per-tab remembered open item (S-UI-16) — 2026-12-11.
+- [ ] Manual test T-UI-21.
 - [ ] Picture/Sheet viewers (then their embeds), code execution for `show=output`.
 - [ ] Architecture outline (components, data flow).
 

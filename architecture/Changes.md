@@ -21,6 +21,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - "Browse…" folder dialog for Open/New project (tauri-plugin-dialog 2.9.0).
 - Rust ≥ 1.94 required (`rust-version`).
 - Preview renders `@embed` of story/text/code items: markdown inline, code as code block, `#name` marker parts; picture/sheet still placeholders.
+- Each tab remembers its open item while the project is open.
 - Release builds block the webview's own right-click menu (Reload, Back, Inspect) except in text fields and the editor (S-UI-15).
 - CI runs on push to `main`/`scaffold`, pull requests to `main`, and manually.
 

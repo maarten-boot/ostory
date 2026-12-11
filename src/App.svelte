@@ -61,7 +61,7 @@
     ratioInput = th.config.customRatio;
     warnings = [...(r.error ? [`settings file ignored: ${r.error}`] : []), ...n.warnings, ...th.warnings];
     recent = recentList(settings.recentProjects);
-    if (!visibleTabs(cfg).includes(active)) active = visibleTabs(cfg)[0];
+    if (!visibleTabs(cfg).includes(active)) setActive(visibleTabs(cfg)[0]);
     if (typeof settings.lastProject === "string" && settings.lastProject) {
       try { await useProject(await openProject(settings.lastProject)); }
       catch (e) { warn(`could not reopen last project: ${e}`); }
@@ -91,16 +91,24 @@
     return false;
   }
   async function selectItem(p: string | null) { if (p !== selected && (await editorFlushed())) selected = p; }
-  async function selectTab(t: TabName) { if (t !== active && (await editorFlushed())) active = t; }
+  async function selectTab(t: TabName) { if (t !== active && (await editorFlushed())) setActive(t); }
+
+  // S-UI-16: each tab remembers its open item for the session (reset when the project changes).
+  let lastByTab: Partial<Record<TabName, string>> = {};
+  function setActive(t: TabName) {
+    if (selected?.startsWith(KIND_DIR[active] + "/")) lastByTab[active] = selected;
+    active = t;
+    selected = lastByTab[t] ?? null;
+  }
 
   async function useProject(info: ProjectInfo) {
     project = info;
-    selected = null;
+    selected = null; lastByTab = {};
     showProject = null;
     const n = info.manifest.tabs == null ? null : normalize(info.manifest.tabs as RawTabConfig);
     projTabs = n?.config ?? null;
     warn(...info.warnings, ...(n?.warnings ?? []).map((w) => `ostory.toml: ${w}`));
-    if (!visibleTabs(cfg).includes(active)) active = visibleTabs(cfg)[0];
+    if (!visibleTabs(cfg).includes(active)) setActive(visibleTabs(cfg)[0]);
     recent = addRecent(recent, info.root);
     await persist({ recentProjects: recent, lastProject: info.root });
   }
@@ -133,17 +141,17 @@
   async function close() {
     if (!(await editorFlushed())) return;
     await closeProject();
-    project = null; projTabs = null; selected = null; treeNodes = [];
+    project = null; projTabs = null; selected = null; lastByTab = {}; treeNodes = [];
     const { lastProject: _drop, ...rest } = settings;
     settings = rest;
     await persist({});
-    if (!visibleTabs(cfg).includes(active)) active = visibleTabs(cfg)[0];
+    if (!visibleTabs(cfg).includes(active)) setActive(visibleTabs(cfg)[0]);
   }
 
   async function setProjectOverride(on: boolean) {
     projTabs = on ? { order: [...userCfg.order], hidden: [...userCfg.hidden] } : null;
     try { await saveProjectTabs(projTabs); } catch (e) { warn(`could not save ostory.toml: ${e}`); }
-    if (!visibleTabs(cfg).includes(active)) active = visibleTabs(cfg)[0];
+    if (!visibleTabs(cfg).includes(active)) setActive(visibleTabs(cfg)[0]);
   }
 
   async function persist(patch: Settings) {
@@ -159,7 +167,7 @@
       userCfg = next;
       await persist({ tabs: { order: next.order, hidden: next.hidden } });
     }
-    if (!visibleTabs(cfg).includes(active)) active = visibleTabs(cfg)[0];
+    if (!visibleTabs(cfg).includes(active)) setActive(visibleTabs(cfg)[0]);
   }
 
   async function setTheme(next: ThemeConfig) {
