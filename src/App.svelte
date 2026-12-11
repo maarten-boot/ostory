@@ -99,8 +99,7 @@
 
   async function saveSession() {
     if (!project) return;
-    if (isOpenFile(selected)) lastByTab[active] = selected;
-    else delete lastByTab[active];
+    if (isOpenFile(selected)) lastByTab[active] = selected; // folder row selected → keep the last file (C4-08)
     await persist({ projectState: writeProjectState(settings.projectState, project.root, { active, open: lastByTab }, recent) });
   }
 
