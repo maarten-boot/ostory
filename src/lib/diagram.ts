@@ -102,6 +102,9 @@ function remember(text: string, svg: string) {
   }
 }
 
+/** true when this diagram is already rendered (no feedback needed). */
+export const isRendered = (kind: DiagramKind, text: string) => cache.has(kind + "\n" + text);
+
 /** Render diagram text to an SVG string (cached by kind + text). Rejects with the renderer's error message. */
 export async function renderDiagram(kind: DiagramKind, text: string): Promise<string> {
   const key = kind + "\n" + text;

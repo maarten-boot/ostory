@@ -38,17 +38,19 @@ jobs:
       - run: npm test
       - run: npm run check
       - run: npm run build
-      # T-PIC-09 / T-HARD-03 (S-FUN-26, S-FUN-43): diagram sandbox in a real WebKitGTK webview, hostile samples.
-      - name: Diagram sandbox check (WebKitGTK)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 gir1.2-soup-3.0 xvfb xauth
-          # System python (has gi), not a toolcache python from PATH.
-          xvfb-run -a /usr/bin/python3 scripts/webkit-sandbox-check.py
       - run: npm audit --audit-level=high
       - name: npm licence check (S-FUN-25, T-SEC-05b)
         run: npm run licenses
+      # T-PIC-09 / T-HARD-03 (S-FUN-26, S-FUN-43): diagram sandbox in a real WebKitGTK webview, hostile samples.
+      # Last in the job (C6-08): a package-mirror hiccup here does not hide the audit/licence results.
+      - name: Diagram sandbox check (WebKitGTK)
+        timeout-minutes: 8
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
+            python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 gir1.2-soup-3.0 xvfb xauth
+          # System python (has gi), not a toolcache python from PATH.
+          xvfb-run -a /usr/bin/python3 scripts/webkit-sandbox-check.py
 
   rust:
     name: Rust tests (${{ matrix.os }})

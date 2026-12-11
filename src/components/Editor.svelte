@@ -10,8 +10,8 @@
   import { tags as t } from "@lezer/highlight";
   import { readBytes, readText, writeText } from "../lib/project";
   import { isRaster, isSvg, rasterMime, svgDataUrl } from "../lib/picture";
-  import { embedTargets, renderMarkdown, type EmbedSource } from "../lib/markdown";
-  import { diagramKind, onProbe, renderDiagram } from "../lib/diagram";
+  import { embedFetch, embedTargets, renderMarkdown, type EmbedSource } from "../lib/markdown";
+  import { diagramKind, isRendered, onProbe, renderDiagram } from "../lib/diagram";
 
   let { path }: { path: string } = $props();
 
@@ -48,9 +48,10 @@
       // Values of the previous run stay until replaced, so the preview does not flicker.
       const cur = new Map([...untrack(() => sources)].filter(([k]) => targets.includes(k)));
       for (const t of targets) {
+        const how = embedFetch(t), kind = diagramKind(t);
         const got: Promise<EmbedSource> =
-          isRaster(t) ? rasterUrl(t).then((url) => ({ url }))
-          : diagramKind(t) ? readText(t).then((it) => renderDiagram(diagramKind(t)!, it.content)).then((svg) => ({ url: svgDataUrl(svg) }))
+          how === "raster" ? rasterUrl(t).then((url) => ({ url }))
+          : how === "diagram" && kind ? readText(t).then((it) => renderDiagram(kind, it.content)).then((svg) => ({ url: svgDataUrl(svg) }))
           : readText(t).then((it) => ({ content: it.content }));
         got.catch((e): EmbedSource => ({ error: String(e) })).then((v) => {
           if (gen !== embedGen) return; // newer edit meanwhile
@@ -91,18 +92,29 @@
   // S-FUN-43/44: diagram item preview (Mermaid, Graphviz), rendered in the sandbox 300 ms after the last edit. On a syntax error the
   // last good picture stays and the error is shown above it.
   let diagramError = $state("");
+  let rendering: "mermaid" | "graphviz" | null = $state(null);
+  const KIND_NAME = { mermaid: "Mermaid", graphviz: "Graphviz" } as const;
   let diagramGen = 0;
   let diagramTimer: ReturnType<typeof setTimeout> | undefined;
   $effect(() => {
     clearTimeout(diagramTimer);
     const gen = ++diagramGen;
+    rendering = null;
     const kind = itemKind;
     if (!kind || !showPreview || loadedPath !== path) return; // C5-04
     const text = doc;
-    diagramTimer = setTimeout(() => {
+    diagramTimer = setTimeout(async () => {
+      // Feedback while drawing (user request 2026-12-11): shown and painted before the work starts, because a
+      // large Graphviz layout may block the window for a moment (C6-09).
+      if (!isRendered(kind, text)) {
+        rendering = kind;
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        if (gen !== diagramGen) return;
+      }
       renderDiagram(kind, text).then(
         (svg) => { if (gen === diagramGen) { svgUrl = svgDataUrl(svg); diagramError = ""; } },
-        (e) => { if (gen === diagramGen) diagramError = e instanceof Error ? e.message : String(e); });
+        (e) => { if (gen === diagramGen) diagramError = e instanceof Error ? e.message : String(e); })
+        .finally(() => { if (gen === diagramGen) rendering = null; });
     }, untrack(() => svgUrl) ? EMBED_MS : 0);
   });
   // Spike: sandbox probe result (what the frame could reach), shown under Mermaid previews.
@@ -247,8 +259,9 @@
       <div class="preview svg">{#if svgUrl}<img src={svgUrl} alt="SVG preview of {path}" />{/if}</div>
     {:else if itemKind && showPreview}
       <div class="preview svg">
+        {#if rendering}<div class="rendering" role="status">Rendering {KIND_NAME[rendering]} diagram…</div>{/if}
         {#if diagramError}<div class="diagram-error" role="alert">⚠ {diagramError}</div>{/if}
-        {#if svgUrl}<img src={svgUrl} alt="Diagram preview of {path}" />{:else if !diagramError}<p>Rendering…</p>{/if}
+        {#if svgUrl}<img src={svgUrl} alt="Diagram preview of {path}" />{/if}
         {#if probe}
           <details class="probe"><summary>Sandbox probe (spike)</summary>
             <ul>{#each Object.entries(probe) as [k, v]}<li><code>{k}</code>: {v}</li>{/each}</ul>
@@ -282,5 +295,6 @@
   .preview.svg { padding: 8px; }
   .diagram-error { border: 1px solid var(--border); background: var(--bg-panel); color: var(--fg); padding: 6px; margin-bottom: 8px; white-space: pre-wrap; font-family: ui-monospace, monospace; }
   .probe { margin-top: 12px; color: var(--fg); }
+  .rendering { color: var(--fg-muted); font-style: italic; margin-bottom: 8px; }
   button[aria-disabled="true"] { color: var(--fg-disabled); cursor: default; }
 </style>

@@ -34,7 +34,8 @@
 - Pictures step 1: SVG/raster view, SVG preview, picture embeds (S-FUN-42) — 2026-12-11. T-PIC-04 pass (Linux).
 - Mermaid spike S-FUN-43 (sandbox frame) — T-PIC-07 pass (Linux release).
 - Crosscheck 2026-12-11-05 and its fixes (C5-01..C5-21) — 2026-12-11.
-- Tests: vitest 93/93, cargo test 23/23, svelte-check clean, fmt/clippy clean, licence checks ok, `npm run check:sandbox` PASS (Linux).
+- Graphviz S-FUN-44 — T-PIC-12 pass. Crosscheck 2026-12-11-06 and its fixes (C6-01..C6-19), rendering feedback — 2026-12-11.
+- Tests: vitest 96/96, cargo test 23/23, svelte-check clean, fmt/clippy clean, licence checks ok, `npm run check:sandbox` PASS (Linux).
 
 ## GitHub write actions needed (user, S-PROC-09)
 
@@ -60,6 +61,8 @@
 - [x] Sandbox check in CI (frontend job) — first run 48873369879 PASS (WebKit process sandbox works on runner, no workaround needed).
 - [x] Pictures step 2b: Graphviz (S-FUN-44) — 2026-12-11; T-PIC-12 pass (Linux release).
 - [ ] draw.io (offline bundle) — reuse sandbox frame.
+- [ ] Spike: Graphviz layout in a Worker inside the frame (C6-09; needs `worker-src blob:` in frame CSP), so a huge graph cannot block the window.
+- [ ] T-PIC-13 (rendering feedback) manual.
 - [ ] Other textual picture languages (candidates, each needs S-SEC check): Pikchr (pic dialect, 0BSD, C→WASM), svgbob (ASCII art → SVG, Rust, backend), WaveDrom (timing), nomnoml (UML), D2 (WASM, MPL-2.0), Vega-Lite (charts, with sheets). Not suitable: PlantUML/ditaa (Java), Kroki (server), TikZ/gnuplot (external programs).
 - [ ] Sheet viewer (then its embeds), code execution for `show=output`.
 - [ ] Architecture outline (components, data flow).

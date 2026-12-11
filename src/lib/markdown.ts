@@ -71,6 +71,14 @@ export interface RenderEnv {
 export const TEXT_EMBED_DIRS = ["story", "text", "code"];
 /** Picture embeds shown as images (S-FUN-42, diagrams S-FUN-43/44); other picture formats (draw.io) later. */
 const isImage = (p: string) => p.startsWith("picture/") && (isSvg(p) || isRaster(p) || isDiagram(p));
+
+/** How the Editor fetches an embed target (C6-01): raster bytes, diagram rendered in the sandbox (only under
+ *  `picture/` — `code/graph.dot` stays code), or text. */
+export function embedFetch(p: string): "raster" | "diagram" | "text" {
+  if (!isImage(p)) return "text";
+  if (isRaster(p)) return "raster";
+  return isDiagram(p) ? "diagram" : "text";
+}
 const isMdPath = (p: string) => /\.(md|markdown)$/i.test(p);
 
 const BEGIN = /^\s*(?:#|\/\/|--|;|%|\/\*|<!--)\s*ost:begin\s+(\S+)/;

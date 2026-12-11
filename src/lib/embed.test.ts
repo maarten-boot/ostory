@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { embedTargets, extractMarker, renderMarkdown, type EmbedSource } from "./markdown";
+import { embedFetch, embedTargets, extractMarker, renderMarkdown, type EmbedSource } from "./markdown";
 
 const src = (o: Record<string, EmbedSource>) => ({ sources: new Map(Object.entries(o)) });
 const PY = "import x\n# ost:begin plot\nplot(1)\n# ost:begin inner\ninner()\n# ost:end\nshow()\n# ost:end\nrest\n";
@@ -95,5 +95,15 @@ describe("T-PIC-02 picture embeds (S-FUN-42)", () => {
     // S-FUN-44: Graphviz the same way.
     expect(renderMarkdown("@embed picture/g.dot\n", src({ "picture/g.dot": { content: "digraph { a -> b }" } }))).toContain("diagram not rendered");
     expect(renderMarkdown("@embed picture/g.gv\n", src({ "picture/g.gv": { url: "data:image/svg+xml;base64,PHN2Zy8+" } }))).toContain("<img src=");
+  });
+  it("C6-01: only picture/ diagrams are rendered; code/*.dot and story/*.mmd stay text", () => {
+    expect(embedFetch("picture/g.dot")).toBe("diagram");
+    expect(embedFetch("picture/m.mmd")).toBe("diagram");
+    expect(embedFetch("picture/i.png")).toBe("raster");
+    expect(embedFetch("picture/p.svg")).toBe("text");
+    expect(embedFetch("code/graph.dot")).toBe("text");
+    expect(embedFetch("story/x.mmd")).toBe("text");
+    const h = renderMarkdown("@embed code/graph.dot\n", src({ "code/graph.dot": { content: "digraph { a -> b }" } }));
+    expect(h).toContain("<pre><code>digraph { a -&gt; b }");
   });
 });

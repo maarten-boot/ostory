@@ -25,6 +25,10 @@ describe("tauri.conf.json", () => {
     // C5-06: each platform names only its own app origin in script-src.
     expect(directive(conf.app.security.csp, "script-src")).toBe("script-src 'self' tauri://localhost 'wasm-unsafe-eval'");
     expect(directive(win.app.security.csp, "script-src")).toBe("script-src 'self' http://tauri.localhost 'wasm-unsafe-eval'");
+    // C6-17: dev policy (Vite dev server) — WebAssembly yes, JavaScript eval never.
+    const dev = conf.app.security.devCsp;
+    expect(directive(dev, "script-src")).toBe("script-src 'self' http://localhost:1420 'wasm-unsafe-eval'");
+    expect(dev).not.toContain("'unsafe-eval'");
     // Windows file differs from the base only in script-src.
     expect(win.app.security.csp.replace("http://tauri.localhost", "tauri://localhost")).toBe(conf.app.security.csp);
   });

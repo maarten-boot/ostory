@@ -12,6 +12,10 @@ describe("sizeSvg", () => {
     expect(sizeSvg('<svg viewBox="0 0 0 5"/>')).toBe('<svg viewBox="0 0 0 5"/>');
     expect(sizeSvg("<p>no</p>")).toBe("<p>no</p>");
   });
+  it("C6-05: Graphviz pt size shown as px (× 4/3)", () => {
+    const s = '<svg width="62pt" height="44pt" viewBox="0.00 0.00 62.00 44.00" xmlns="x"><g/></svg>';
+    expect(sizeSvg(s)).toBe('<svg width="83" height="59" viewBox="0.00 0.00 62.00 44.00" xmlns="x"><g/></svg>');
+  });
   it("changes only the root tag", () => {
     const s = '<svg viewBox="0 0 10 10"><rect width="5" style="fill:red"/></svg>';
     expect(sizeSvg(s)).toBe('<svg width="10" height="10" viewBox="0 0 10 10"><rect width="5" style="fill:red"/></svg>');

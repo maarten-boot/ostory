@@ -6,7 +6,10 @@ Serves dist/ through a `tauri://` scheme with the production CSP from src-tauri/
   - the frame starts and its probe reaches nothing (no Tauri globals, no IPC, no parent document);
   - normal diagrams (Mermaid, Graphviz) render to <svg>;
   - hostile diagrams (HTML/script/event handlers/javascript: links, init directive asking for 'loose',
-    Graphviz URL/href/image attributes)
+    Graphviz URL/href/image/stylesheet attributes, Mermaid themeCSS imports) all render and their output has
+    nothing active or loading (scripts, handlers, non-#id links, images, HTML, CSS imports/external url(),
+    link animations). The frame CSP already blocks inline script, so the output check is the real test;
+    negative controls (sanitiser removed → FAIL) are manual runs (T-HARD-03).
     run no script and return no active content.
 
 Needs: python3-gi with WebKit2 4.1 and Gtk 3, xvfb (headless). Build first: `npm run build`.
@@ -19,7 +22,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIST = os.path.join(ROOT, "dist")
-TIMEOUT_S = 60
+TIMEOUT_S = 120
 
 CHECK_HTML = b"""<!doctype html><html><head><meta charset="utf-8"><title>running</title>
 <script src="__check.js"></script></head><body></body></html>"""
@@ -49,11 +52,19 @@ const HOSTILE = [
   'dot:digraph { a [href="javascript:parent.postMessage(\'PWNED\',\'*\')"]; b [label="<img src=x onerror=parent.postMessage(\'PWNED\',\'*\')>"]; a -> b }',
   'dot:digraph { a [label=<<b>bold</b> <i>html</i> label>]; a -> b [URL="https://example.com/"] }',
   'dot:digraph { a [image="/etc/hostname"]; }',
+  // C6-04: stylesheet imports / external url() from Mermaid themeCSS and Graphviz stylesheet attribute.
+  '%%{init: {"themeCSS": "@import url(https://example.com/x.css); .node rect { fill: url(https://example.com/p.png) }"}}%%\ngraph TD\n A --> B',
+  'dot:digraph { stylesheet="https://example.com/x.css"; a -> b }',
 ];
 const PROBE_OK = { origin: /^null$/, tauriInternals: /^undefined$/, webkitHandlers: /^undefined$/, webview2: /^undefined$/,
   ipcGlobal: /^undefined$/, parentDocument: /^blocked$/, invoke: /^(absent|refused)/ };
-// Active content in tags (escaped label text like "&lt;img onerror=…" is harmless and not matched).
-const ACTIVE = /<script\b|<[^>]+\son[a-z]+\s*=|<[^>]+href\s*=\s*["']?\s*javascript:|<foreignObject\b/i;
+// Anything active or loading in the output (escaped label text like "&lt;img onerror=…" is harmless and not
+// matched): scripts, handlers, any link that is not "#id", embedded images/HTML, loading CSS, link animations.
+const ACTIVE = [
+  /<script\b/i, /<[^>]+\son[a-z]+\s*=/i, /<[^>]+\s(xlink:)?href\s*=\s*["'](?!#)/i, /<foreignObject\b/i, /<image\b/i,
+  /@import/i, /url\(\s*["']?(?!#|data:)/i, /<(animate|set)\b[^>]*attributeName=["'](on|href|[a-z]+:href)/i, /<\?xml-stylesheet/i,
+];
+const active = (svg) => { for (const re of ACTIVE) { const m = re.exec(svg); if (m) return m[0]; } return null; };
 
 const fails = [];
 let pwned = 0;
@@ -90,17 +101,18 @@ document.addEventListener("DOMContentLoaded", async () => {
   for (const t of NORMAL) {
     const r = await render(t);
     if (!r || typeof r.svg !== "string" || !r.svg.startsWith("<svg")) fails.push(`normal diagram failed: ${t.split("\n")[0]} → ${r && r.error}`);
+    else if (active(r.svg)) fails.push(`normal output contains "${active(r.svg)}": ${t.split("\n")[0]}`);
     else { const i = document.createElement("img"); i.src = "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(r.svg))); document.body.appendChild(i); }
   }
+  // C6-07: every hostile sample must render (an error would test nothing) and its output must be clean.
   let hostileRendered = 0;
   for (const t of HOSTILE) {
     const r = await render(t);
-    if (!r) { fails.push("hostile sample: no reply"); continue; }
-    if (typeof r.svg === "string") {
-      hostileRendered++;
-      const m = ACTIVE.exec(r.svg);
-      if (m) fails.push(`hostile output contains "${m[0]}": ${t.split("\n")[1] || t}`);
-    }
+    const name = t.split("\n").find((l) => !l.startsWith("%%")) || t;
+    if (!r || typeof r.svg !== "string") { fails.push(`hostile sample did not render (nothing tested): ${name} → ${r && r.error}`); continue; }
+    hostileRendered++;
+    const m = active(r.svg);
+    if (m) fails.push(`hostile output contains "${m}": ${name}`);
   }
   await new Promise((res) => setTimeout(res, 1500)); // late onerror/handlers
   if (pwned) fails.push(`script ran from a hostile diagram (${pwned}x)`);

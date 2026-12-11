@@ -45,10 +45,29 @@ async function probe(): Promise<Record<string, string>> {
 let seq = 0;
 // Graphviz (EPL-2.0, F-16): WebAssembly, loaded on first use (needs 'wasm-unsafe-eval' in script-src).
 let graphviz: Promise<Graphviz> | null = null;
-const loadGraphviz = () => (graphviz ??= import("@hpcc-js/wasm-graphviz").then((m) => m.Graphviz.load()));
+function loadGraphviz(): Promise<Graphviz> {
+  if (!graphviz) {
+    const p = import("@hpcc-js/wasm-graphviz").then((m) => m.Graphviz.load());
+    p.catch(() => { if (graphviz === p) graphviz = null; }); // C6-02: a failed load is retried next time
+    graphviz = p;
+  }
+  return graphviz;
+}
+
+/** C6-03: after a WebAssembly crash (abort, out of memory) the instance is unusable → drop it. */
+async function dropGraphviz() {
+  graphviz = null;
+  try { (await import("@hpcc-js/wasm-graphviz")).Graphviz.unload(); } catch { /* already gone */ }
+}
+const isWasmCrash = (e: unknown) =>
+  e instanceof WebAssembly.RuntimeError || /\babort|out of memory|unreachable/i.test(e instanceof Error ? e.message : String(e));
 
 async function render(kind: string, text: string): Promise<string> {
-  if (kind === "graphviz") return (await loadGraphviz()).layout(text, "svg", "dot");
+  if (kind === "graphviz") {
+    const gv = await loadGraphviz();
+    try { return gv.layout(text, "svg", "dot"); }
+    catch (e) { if (isWasmCrash(e)) await dropGraphviz(); throw e; }
+  }
   if (kind === "mermaid") return (await mermaid.render(`ostory-d${++seq}`, text)).svg;
   throw new Error(`unknown diagram kind: ${kind}`);
 }
@@ -57,7 +76,11 @@ let chain: Promise<void> = Promise.resolve();
 window.addEventListener("message", (e) => {
   if (e.source !== window.parent) return;
   const d = e.data as { id?: unknown; kind?: unknown; text?: unknown };
-  if (typeof d?.id !== "number" || typeof d.kind !== "string" || typeof d.text !== "string") return;
+  if (typeof d?.id !== "number") return;
+  if (typeof d.kind !== "string" || typeof d.text !== "string") { // C6-06: answer at once, no 10 s wait
+    window.parent.postMessage({ id: d.id, error: "invalid diagram request" }, "*");
+    return;
+  }
   const { id, kind, text } = d as { id: number; kind: string; text: string };
   // One render at a time: mermaid keeps global state while rendering.
   chain = chain.then(async () => {

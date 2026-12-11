@@ -24,6 +24,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - Picture tab: PNG/JPG/GIF/WebP viewer, SVG editor with live preview, picture embeds in the story preview (always as isolated images).
 - Mermaid diagrams (`.mmd`): live preview and story embeds, rendered in a sandboxed frame without IPC (spike).
 - Graphviz diagrams (`.dot`, `.gv`): live preview and story embeds in the same sandbox; renderer output cleaned (no scripts, handlers, links) for all diagram kinds.
+- Diagram preview shows "Rendering Mermaid/Graphviz diagram…" while drawing.
 - `npm run check:sandbox`: diagram sandbox check in a real WebKitGTK webview incl. hostile diagrams (Linux; also in CI).
 - Mermaid 12.4.1 dependency (115 npm packages checked; F-01, F-15 override-ok; elkjs not shipped, F-14).
 - Each tab remembers its open item; kept per project across restarts (`projectState` in settings.json), last active tab restored.
@@ -34,6 +35,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - Minimum Rust version 1.80 → 1.94 (`rust-version`; required by tauri-plugin-dialog 2.9.0).
 
 ### Fixed
+- `@embed code/graph.dot` shows code again (only `picture/` diagrams are drawn); Graphviz recovers after a failed load or a WebAssembly crash; Graphviz pictures at their intended size; invalid frame request answered at once (C6-01..03, C6-05, C6-06).
 - Diagrams: frame restarted after a hanging render; embeds no longer wait for the slowest one; message listener removed on restart; cache bounded by size; no render of the previous item's text after switching (C5-01..04, C5-07).
 - Image view: old picture cleared while loading the next; undecodable image shows a message (C5-05).
 - Reading items runs off the UI thread (C5-08).
@@ -59,4 +61,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - New npm deps for the editor checked on secure.software; F-11 and F-12 accepted (override-ok).
 - Production CSP without 'unsafe-inline' for styles.
 - CSP `frame-ancestors 'none'` → `'self'` plus `frame-src 'self'` so the app can frame its own diagram sandbox; other sites still cannot frame the app. `script-src` names only the platform's own app origin (Windows origin moved to `tauri.windows.conf.json`, C5-06). `'wasm-unsafe-eval'` added for Graphviz (WebAssembly); `'unsafe-eval'` still forbidden.
+- Diagram output cleaning also removes embedded images, loading stylesheets and link/handler animations; sandbox check fails on any link, image or external load in the output (C6-04, C6-07). CI sandbox step last in the job, with retries and a time limit (C6-08).
 - @hpcc-js/wasm-graphviz 1.32.1 added; bundled Graphviz is EPL-2.0 (F-16, accepted).
