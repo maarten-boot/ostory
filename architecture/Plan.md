@@ -58,7 +58,7 @@
 - [x] Pictures step 2a Mermaid spike (S-FUN-43): sandbox design works; T-PIC-07 pass on Linux release 2026-12-11.
 - [ ] T-PIC-07 on Windows (WebView2, `http://tauri.localhost`) and macOS release; then remove the sandbox probe panel.
 - [x] Sandbox check in CI (frontend job) — first run 48873369879 PASS (WebKit process sandbox works on runner, no workaround needed).
-- [x] Pictures step 2b: Graphviz (S-FUN-44) — 2026-12-11; T-PIC-12 manual open.
+- [x] Pictures step 2b: Graphviz (S-FUN-44) — 2026-12-11; T-PIC-12 pass (Linux release).
 - [ ] draw.io (offline bundle) — reuse sandbox frame.
 - [ ] Other textual picture languages (candidates, each needs S-SEC check): Pikchr (pic dialect, 0BSD, C→WASM), svgbob (ASCII art → SVG, Rust, backend), WaveDrom (timing), nomnoml (UML), D2 (WASM, MPL-2.0), Vega-Lite (charts, with sheets). Not suitable: PlantUML/ditaa (Java), Kroki (server), TikZ/gnuplot (external programs).
 - [ ] Sheet viewer (then its embeds), code execution for `show=output`.
