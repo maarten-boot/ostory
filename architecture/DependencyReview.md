@@ -98,6 +98,19 @@ Installed in cce7996 (lockfile = exactly the checked set, see check log). Resolv
 - Removal-incident banners concern old versions only (chevrotain, commander, cytoscape, d3-*, dompurify, elkjs, safer-buffer).
 - Licences otherwise: MIT, ISC, BSD-3-Clause, Apache-2.0, Unlicense (robust-predicates) — all on allowlist.
 
+## Pikchr candidates — inspection 2026-12-11 (step 1, not yet on secure.software)
+
+`npm pack` of both candidates into scratch, inspected only (no install scripts, code not run).
+
+| Package | Version | Package licence | Build | Bundled Pikchr | Runtime surface | Verdict |
+|---|---|---|---|---|---|---|
+| pikchr-js | 0.1.4 (2026-06-04) | 0BSD | Emscripten 5.0.7, WebAssembly (94 KB) embedded inline in `pikchr.js` (`binaryDecode`), 0 deps | check-in 20260403102956 (a7f1c35bc0) = current pikchr.org trunk leaf (looked up 2026-12-11, nothing newer); Pikchr itself 0BSD (D. R. Hipp) | `WebAssembly.instantiate` on inline bytes (needs `'wasm-unsafe-eval'`, already in frame CSP); wasm imports only `assert_fail`, `emscripten_resize_heap`, `exit`; `fetch`/XHR code paths only for external .wasm file (unused, binary inline); `require("node:fs")` only in Node branch; `bin/pikchr.js` CLI (not bundled) | preferred |
+| pikchr-wasm | 2.0.1 (2023) | MIT (wrapper; `license` file, no npm licence field) | Emscripten (older), SINGLE_FILE, ES module, 1 dep (function-once) | `html-defense` branch of drhsqlite/pikchr from 2023, no `pikchr_date` → older than trunk | `instantiateStreaming`/`fetch` paths, same pattern | not chosen (older Pikchr, extra dep, missing licence metadata) |
+
+- No eval/`new Function`/Worker/dynamic import in either.
+- Output: Pikchr emits plain SVG (`<svg class=… viewBox=… data-pikchr-date=…>`, text with HTML-escaped labels); still goes through `cleanSvg`.
+- Next: secure.software lookup of pikchr-js 0.1.4 (step 2).
+
 ## Folder dialog dependencies — check 2026-12-10
 
 npm: `@tauri-apps/plugin-dialog` 2.9.0 (only dependency `@tauri-apps/api` ^2.13.0, already installed) → 1 new package.
