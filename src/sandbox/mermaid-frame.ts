@@ -10,6 +10,10 @@ mermaid.initialize({
   flowchart: { htmlLabels: false },
   suppressErrorRendering: true,
   theme: "default",
+  // Mermaid 12 defaults to ELK; elkjs is not shipped (F-14) → classic dagre layout. `layout: elk` in a diagram
+  // still asks for ELK and gets the stub's error.
+  layout: "dagre",
+  state: { layout: "dagre" },
 });
 
 type W = Window & { __TAURI_INTERNALS__?: { invoke?: (cmd: string) => Promise<unknown> }; webkit?: { messageHandlers?: unknown }; chrome?: { webview?: unknown }; ipc?: unknown };

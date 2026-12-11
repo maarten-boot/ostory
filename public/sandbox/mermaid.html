@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <!-- S-FUN-26: diagram renderer. Loaded only in <iframe sandbox="allow-scripts"> (opaque origin, no parent access).
          This policy adds to the app CSP: no network, no IPC, scripts only from this folder. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src tauri://localhost http://tauri.localhost https://tauri.localhost http://localhost:1420; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'" />
     <title>Diagram renderer</title>
   </head>
   <body>
