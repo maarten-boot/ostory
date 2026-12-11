@@ -53,7 +53,9 @@
 - [ ] Open links from preview in system browser (needs opener plugin → S-SEC).
 - [ ] Code-split CodeMirror (bundle 690 kB; warning limit raised to 1 MB) — low priority for a desktop app.
 
-- [ ] Pictures step 2a Mermaid spike (S-FUN-43): implemented 2026-12-11; T-PIC-07 (probe!) on Linux release, then Windows/macOS; then remove probe, decide keep design.
+- [x] Pictures step 2a Mermaid spike (S-FUN-43): sandbox design works; T-PIC-07 pass on Linux release 2026-12-11.
+- [ ] T-PIC-07 on Windows (WebView2, `http://tauri.localhost`) and macOS release; then remove the sandbox probe panel.
+- [ ] Optional: WebKitGTK harness (T-PIC-09) as a script in repo / CI (xvfb + python3-gi).
 - [ ] Pictures step 2b: Graphviz (@hpcc-js/wasm-graphviz, S-SEC check), draw.io — reuse sandbox frame.
 - [ ] Other textual picture languages (candidates, each needs S-SEC check): Pikchr (pic dialect, 0BSD, C→WASM), svgbob (ASCII art → SVG, Rust, backend), WaveDrom (timing), nomnoml (UML), D2 (WASM, MPL-2.0), Vega-Lite (charts, with sheets). Not suitable: PlantUML/ditaa (Java), Kroki (server), TikZ/gnuplot (external programs).
 - [ ] Sheet viewer (then its embeds), code execution for `show=output`.
