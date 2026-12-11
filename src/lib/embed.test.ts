@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+import { embedTargets, extractMarker, renderMarkdown, type EmbedSource } from "./markdown";
+
+const src = (o: Record<string, EmbedSource>) => ({ sources: new Map(Object.entries(o)) });
+const PY = "import x\n# ost:begin plot\nplot(1)\n# ost:begin inner\ninner()\n# ost:end\nshow()\n# ost:end\nrest\n";
+
+describe("T-EMB-01 markers (S-FUN-10)", () => {
+  it("extracts a named part with any comment syntax, nested markers dropped", () => {
+    expect(extractMarker(PY, "plot")).toBe("plot(1)\ninner()\nshow()");
+    expect(extractMarker(PY, "inner")).toBe("inner()");
+    expect(extractMarker("a\n// ost:begin f\nx\n// ost:end\n", "f")).toBe("x");
+    expect(extractMarker("-- ost:begin q\nselect 1\n-- ost:end", "q")).toBe("select 1");
+    expect(extractMarker("<!-- ost:begin s -->\ntext\n<!-- ost:end -->", "s")).toBe("text");
+  });
+  it("missing, unclosed, duplicate markers are errors", () => {
+    expect(extractMarker(PY, "nope")).toEqual({ error: 'marker "nope" not found' });
+    expect(extractMarker("# ost:begin a\nx\n", "a")).toEqual({ error: 'marker "a" has no ost:end' });
+    expect(extractMarker("# ost:begin a\n# ost:end\n# ost:begin a\n# ost:end", "a")).toHaveProperty("error");
+    expect(extractMarker("# ost:begin plotting\nx\n# ost:end", "plot")).toHaveProperty("error"); // whole name only
+  });
+});
+
+describe("T-EMB-02 embed rendering (S-FUN-41)", () => {
+  it("code embed: escaped code block with caption; marker part only", () => {
+    const h = renderMarkdown("@embed code/a.py#plot\n", src({ "code/a.py": { content: PY } }));
+    expect(h).toContain("embed-code");
+    expect(h).toContain("<pre><code>plot(1)\ninner()\nshow()\n</code></pre>");
+    expect(h).not.toContain("import x");
+    const x = renderMarkdown("@embed code/x.js\n", src({ "code/x.js": { content: "<script>alert(1)</script>" } }));
+    expect(x).not.toContain("<script>");
+    expect(x).toContain("&lt;script&gt;");
+  });
+  it("markdown embed rendered as markdown, HTML still escaped, nested embeds not expanded", () => {
+    const h = renderMarkdown("@embed text/n.md\n", src({ "text/n.md": { content: "# Inner\n\n<b>x</b>\n\n@embed text/n.md\n" } }));
+    expect(h).toContain("<h1>Inner</h1>");
+    expect(h).not.toContain("<b>");
+    expect(h).toContain("nested embed, not expanded");
+  });
+  it("show option: markdown with show=code as source; output not available yet", () => {
+    const md = renderMarkdown("@embed text/n.md show=code\n", src({ "text/n.md": { content: "# T\n" } }));
+    expect(md).toContain("<pre><code># T\n</code></pre>");
+    const out = renderMarkdown("@embed code/a.py show=output\n", src({ "code/a.py": { content: "x\n" } }));
+    expect(out).not.toContain("<pre>");
+    expect(out).toContain("output: not available yet");
+    const both = renderMarkdown("@embed code/a.py show=both\n", src({ "code/a.py": { content: "x\n" } }));
+    expect(both).toContain("<pre>");
+    expect(both).toContain("output: not available yet");
+  });
+  it("loading, read error, marker error, picture/sheet placeholder", () => {
+    expect(renderMarkdown("@embed code/a.py\n", src({}))).toContain("loading…");
+    const err = renderMarkdown("@embed code/a.py\n", src({ "code/a.py": { error: "code/a.py: not found" } }));
+    expect(err).toContain("embed-error");
+    expect(err).toContain("not found");
+    expect(renderMarkdown("@embed code/a.py#zz\n", src({ "code/a.py": { content: "x" } }))).toContain('marker &quot;zz&quot; not found');
+    expect(renderMarkdown("@embed picture/d.mmd\n", src({}))).toContain("picture embeds not rendered yet");
+  });
+  it("embedTargets lists unique text-type targets only", () => {
+    expect(embedTargets("@embed code/a.py#x\ntext\n@embed code/a.py#y\n@embed picture/p.svg\n@embed ../bad\n  @embed text/n.md\n"))
+      .toEqual(["code/a.py", "text/n.md"]);
+  });
+});

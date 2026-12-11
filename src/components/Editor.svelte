@@ -9,7 +9,7 @@
   import { markdown } from "@codemirror/lang-markdown";
   import { tags as t } from "@lezer/highlight";
   import { readText, writeText } from "../lib/project";
-  import { renderMarkdown } from "../lib/markdown";
+  import { embedTargets, renderMarkdown, type EmbedSource } from "../lib/markdown";
 
   let { path }: { path: string } = $props();
 
@@ -25,7 +25,28 @@
   let showPreview = $state(true);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const isMd = $derived(/\.(md|markdown)$/i.test(path));
-  const preview = $derived(isMd && showPreview ? renderMarkdown(doc) : "");
+  // S-FUN-41: embed targets are read fresh (debounced) on every edit and on load, so the preview shows
+  // the current content of embedded items (live links, S-FUN-09).
+  const EMBED_MS = 300;
+  let sources: Map<string, EmbedSource> = $state(new Map());
+  let embedTimer: ReturnType<typeof setTimeout> | undefined;
+  let embedGen = 0;
+  $effect(() => {
+    if (!isMd || !showPreview) return;
+    const targets = embedTargets(doc);
+    clearTimeout(embedTimer);
+    if (!targets.length) return;
+    const gen = ++embedGen;
+    embedTimer = setTimeout(async () => {
+      const got = await Promise.allSettled(targets.map((t) => readText(t)));
+      if (gen !== embedGen) return; // newer edit meanwhile
+      sources = new Map(targets.map((t, i): [string, EmbedSource] => {
+        const r = got[i];
+        return [t, r.status === "fulfilled" ? { content: r.value.content } : { error: String(r.reason) }];
+      }));
+    }, EMBED_MS);
+  });
+  const preview = $derived(isMd && showPreview ? renderMarkdown(doc, { sources }) : "");
 
   const highlight = HighlightStyle.define([
     { tag: t.heading, fontWeight: "bold" },
@@ -128,7 +149,7 @@
     (async () => { if (loadedPath && !(await flush())) return; if (p === path) await load(p); })();
   });
 
-  onDestroy(() => { if (status === "modified") void save(); clearTimeout(timer); view?.destroy(); });
+  onDestroy(() => { clearTimeout(embedTimer); if (status === "modified") void save(); clearTimeout(timer); view?.destroy(); });
 
   function previewClick(e: MouseEvent) {
     // Links must not navigate the app window; opening in the system browser comes later.
@@ -181,5 +202,8 @@
   .preview :global(blockquote) { border-left: 3px solid var(--border); margin-left: 0; padding-left: 10px; }
   .preview :global(.embed) { border: 1px dashed var(--border); background: var(--bg-panel); color: var(--fg); padding: 6px; margin: 8px 0; }
   .preview :global(.embed-error) { border-style: solid; }
+  .preview :global(.embed-caption) { color: var(--fg-muted); font-size: 0.9em; margin-bottom: 4px; }
+  .preview :global(.embed-output) { color: var(--fg-muted); font-style: italic; }
+  .preview :global(.embed pre) { margin: 0; }
   button[aria-disabled="true"] { color: var(--fg-disabled); cursor: default; }
 </style>

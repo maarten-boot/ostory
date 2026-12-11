@@ -45,15 +45,98 @@ export function createMarkdown() {
     state.line = startLine + 1;
     return true;
   }, { alt: ["paragraph"] }); // C3-08: an @embed line also ends a running paragraph
-  md.renderer.rules.ost_embed = (tokens, i) => {
+  md.renderer.rules.ost_embed = (tokens, i, _opts, env) => {
     const e = (tokens[i].meta as { embed: Embed | { error: string } }).embed;
-    const esc = md.utils.escapeHtml;
-    if ("error" in e) return `<div class="embed embed-error" role="note">⚠ ${esc(e.error)}</div>\n`;
-    const label = e.path + (e.name ? `#${e.name}` : "") + (e.show ? ` (${e.show})` : "");
-    return `<div class="embed" role="note" data-path="${esc(e.path)}">⧉ embed: ${esc(label)} — not rendered yet</div>\n`;
+    return renderEmbed(md, e, (env ?? {}) as RenderEnv);
   };
   return md;
 }
 
+// ---------- embed rendering (S-FUN-41) ----------
+
+/** Content of an embed target as fetched by the caller (Editor) before rendering. */
+export type EmbedSource = { content: string } | { error: string };
+export interface RenderEnv {
+  [key: PropertyKey]: unknown;
+  /** path → fetched content; missing path = still loading. */
+  sources?: ReadonlyMap<string, EmbedSource>;
+  /** true while rendering an embedded markdown item: its own embeds are not expanded (depth 1). */
+  nested?: boolean;
+}
+
+/** Folders whose items are shown as text (markdown or code). Picture/Sheet need their viewers. */
+export const TEXT_EMBED_DIRS = ["story", "text", "code"];
+const isMdPath = (p: string) => /\.(md|markdown)$/i.test(p);
+
+const BEGIN = /^\s*(?:#|\/\/|--|;|%|\/\*|<!--)\s*ost:begin\s+(\S+)/;
+const END = /^\s*(?:#|\/\/|--|;|%|\/\*|<!--)\s*ost:end\b/;
+
+/**
+ * Part of a text between `<comment> ost:begin <name>` and its `<comment> ost:end` (S-FUN-10), marker lines excluded.
+ * Any common line-comment start works (#, //, --, ;, %, /*, <!--). Markers may nest; other markers inside are dropped.
+ */
+export function extractMarker(text: string, name: string): string | { error: string } {
+  const lines = text.split("\n");
+  let start = -1;
+  for (let i = 0; i < lines.length; i++) {
+    const m = BEGIN.exec(lines[i]);
+    if (m && m[1] === name) {
+      if (start >= 0) return { error: `marker "${name}" defined more than once` };
+      start = i;
+    }
+  }
+  if (start < 0) return { error: `marker "${name}" not found` };
+  const out: string[] = [];
+  let depth = 0;
+  for (let i = start + 1; i < lines.length; i++) {
+    if (BEGIN.test(lines[i])) { depth++; continue; }
+    if (END.test(lines[i])) {
+      if (depth === 0) return out.join("\n");
+      depth--; continue;
+    }
+    out.push(lines[i]);
+  }
+  return { error: `marker "${name}" has no ost:end` };
+}
+
+/** The parts of a markdown-it instance renderEmbed needs. */
+interface Md { render(src: string, env?: RenderEnv): string; utils: { escapeHtml(s: string): string } }
+
+function renderEmbed(md: Md, e: Embed | { error: string }, env: RenderEnv): string {
+  const esc = md.utils.escapeHtml;
+  const box = (cls: string, body: string, path?: string) =>
+    `<div class="embed${cls}" role="note"${path ? ` data-path="${esc(path)}"` : ""}>${body}</div>\n`;
+  if ("error" in e) return box(" embed-error", `⚠ ${esc(e.error)}`);
+  const label = esc(e.path + (e.name ? `#${e.name}` : ""));
+  const top = e.path.split("/")[0];
+  if (env.nested) return box("", `⧉ ${label} — nested embed, not expanded`, e.path);
+  if (!TEXT_EMBED_DIRS.includes(top)) return box("", `⧉ ${label} — ${top} embeds not rendered yet`, e.path);
+  const src = env.sources?.get(e.path);
+  if (!src) return box("", `⧉ ${label} — loading…`, e.path);
+  if ("error" in src) return box(" embed-error", `⚠ ${label}: ${esc(src.error)}`, e.path);
+  const part = e.name ? extractMarker(src.content, e.name) : src.content;
+  if (typeof part !== "string") return box(" embed-error", `⚠ ${label}: ${esc(part.error)}`, e.path);
+  const caption = `<div class="embed-caption">⧉ ${label}</div>`;
+  if (isMdPath(e.path) && e.show == null) {
+    return box(" embed-md", caption + md.render(part, { ...env, nested: true }), e.path);
+  }
+  // Code (or text shown as code). Output needs code execution (S-FUN-12, later).
+  const show = e.show ?? "code";
+  const code = show === "output" ? "" : `<pre><code>${esc(part.endsWith("\n") ? part : part + "\n")}</code></pre>`;
+  const out = show === "code" ? "" : `<div class="embed-output">output: not available yet (code execution comes later)</div>`;
+  return box(" embed-code", caption + code + out, e.path);
+}
+
+/** Embed targets of a document that the preview can show as text (to fetch before rendering). */
+export function embedTargets(src: string): string[] {
+  const out = new Set<string>();
+  for (const line of src.split("\n")) {
+    if (!line.trimStart().startsWith("@embed")) continue;
+    const e = parseEmbed(line);
+    if (e && !("error" in e) && TEXT_EMBED_DIRS.includes(e.path.split("/")[0])) out.add(e.path);
+  }
+  return [...out];
+}
+
 const shared = createMarkdown();
-export const renderMarkdown = (src: string): string => shared.render(src);
+export const renderMarkdown = (src: string, env: RenderEnv = {}): string => shared.render(src, env as Record<PropertyKey, unknown>);

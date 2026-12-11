@@ -82,7 +82,7 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | T-PRJ-09 | S-FUN-34 | Recent list: most recent first, no duplicates, max 8, junk dropped | auto | passing (src/lib/project.test.ts) |
 | T-PRJ-10 | S-FUN-33 | Visible tree rows follow expansion; parent navigation stops at tab folder | auto | passing (src/lib/project.test.ts) |
 | T-PRJ-11 | S-FUN-34 | New project folder from parent + name: separator of parent kept, unsafe characters → `-`, empty/dots → `new-story` | auto | passing (src/lib/project.test.ts) |
-| T-PRJ-12 | S-FUN-34 | Browse…: Open picks folder and opens it; New picks parent, folder follows Name; Cancel changes nothing; dialog is native and readable | manual | partial (Linux 2026-12-10: Open and New ok; Cancel not confirmed) |
+| T-PRJ-12 | S-FUN-34 | Browse…: Open picks folder and opens it; New picks parent, folder follows Name; Cancel changes nothing; dialog is native and readable | manual | pass (Linux 2026-12-10) |
 
 ## Text items and editor
 
@@ -97,6 +97,9 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | T-TXT-07 | S-FUN-38/39/40 | In app: open, edit, autosave, Ctrl+S, preview toggle; edit file outside → Conflict + Reload/Overwrite; New item; Refresh | manual | pass (Linux dev, 2026-12-10) |
 | T-TXT-08 | S-FUN-39, S-FUN-26 | Production build (`npx tauri build --debug --no-bundle`): editor styled (CSP ok), selection readable in AA and Max | manual | pass (Linux release, 2026-12-10) |
 | T-TXT-09 | S-FUN-39 | Save safety (C3-01..04): type then Close project at once → text saved; type, change file outside, then click other item / tab / Close → refused with warning, buffer kept; delete file outside, type → Conflict, "Overwrite with my version" recreates it | manual | pass (Linux dev, 2026-12-10) |
+| T-EMB-01 | S-FUN-10/41 | Markers: named part with `#`, `//`, `--`, `<!--` comments; nested markers dropped; missing/unclosed/duplicate/partial-name → error | auto | passing (src/lib/embed.test.ts) |
+| T-EMB-02 | S-FUN-41 | Rendering: code embed escaped with caption; markdown embed rendered, HTML escaped, nested embed not expanded; show=code/output/both; loading, read error, marker error, picture placeholder; embedTargets unique text-type targets | auto | passing (src/lib/embed.test.ts) |
+| T-EMB-03 | S-FUN-41, S-FUN-09 | In app: story embeds code file part (`#name`) and a text `.md`; edit the source item, return to the story → preview shows new content; delete source → error box; readable in AA and Max | manual | planned |
 
 ## Dependency security
 
