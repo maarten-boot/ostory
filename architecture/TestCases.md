@@ -107,7 +107,7 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | T-PIC-01 | S-FUN-42 | Picture helpers: types by extension; SVG data URL is base64 UTF-8 and round-trips | auto | passing (src/lib/picture.test.ts) |
 | T-PIC-02 | S-FUN-42 | Picture embeds: SVG → `<img>` data URL (script inert, no inline `<svg>`); raster → blob URL, other schemes refused; `#name` → error; read error shown | auto | passing (src/lib/embed.test.ts) |
 | T-PIC-03 | S-FUN-42 | Rust read_bytes: content, not found, reserved/outside paths refused | auto (Rust) | passing (project.rs: bytes_read_rules) |
-| T-PIC-04 | S-FUN-42 | In app: open PNG/JPG in Picture tab → image + size; open SVG → editor + live preview; SVG with `<script>` does nothing; story `@embed picture/x.svg` and `.png` show the images; release build (CSP) same | manual | planned |
+| T-PIC-04 | S-FUN-42 | In app: open PNG/JPG in Picture tab → image + size; open SVG → editor + live preview; SVG with `<script>` does nothing; story `@embed picture/x.svg` and `.png` show the images; release build (CSP) same | manual | pass (Linux dev + release, 2026-12-11) |
 
 ## Dependency security
 
