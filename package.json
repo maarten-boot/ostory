@@ -28,7 +28,8 @@
     "@tauri-apps/api": "2.13.0",
     "@tauri-apps/plugin-dialog": "2.9.0",
     "markdown-it": "15.0.3",
-    "mermaid": "12.4.1"
+    "mermaid": "12.4.1",
+    "pikchr-js": "0.1.4"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "7.3.3",
