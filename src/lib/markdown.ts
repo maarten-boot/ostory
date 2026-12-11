@@ -80,7 +80,8 @@ export function extractMarker(text: string, name: string): string | { error: str
   let start = -1;
   for (let i = 0; i < lines.length; i++) {
     const m = BEGIN.exec(lines[i]);
-    if (m && m[1] === name) {
+    // C4-06: `/*ost:begin x*/`, `<!--ost:begin x-->` — closer glued to the name is not part of it.
+    if (m && m[1].replace(/(\*\/|-->)$/, "") === name) {
       if (start >= 0) return { error: `marker "${name}" defined more than once` };
       start = i;
     }

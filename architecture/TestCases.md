@@ -29,6 +29,7 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | T-UI-21 | S-UI-16 | Open a file in Text, switch to Code and open another, back to Text → Text file open again; back to Code → Code file; open other project → its own remembered items (none for a new project) | manual | pass (Linux 2026-12-11, session part) |
 | T-UI-22 | S-UI-16 | projectState read/write: valid entry, invalid parts dropped with warnings, itemOfTab rules, pruning to recent projects | auto | passing (src/lib/session.test.ts) |
 | T-UI-23 | S-UI-16 | Restart: app reopens last project on the last active tab with each tab's last item; remembered item deleted outside → editor shows "not found" | manual | pass (Linux 2026-12-11) |
+| T-UI-24 | S-UI-16, S-FUN-34 | Crosscheck-04 UI fixes: New→Browse, then Open/Recent, then New + Name → Folder not replaced by old parent; hide active tab, restart → new active tab restored; select folder row, restart → no folder "opened" | manual | planned |
 
 ## CI
 
@@ -84,7 +85,7 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | T-PRJ-08 | S-FUN-33 | Tree keyboard: Up/Down/Home/End, Right expand/child, Left collapse/parent, Enter select; selected item shown in content pane | manual | planned |
 | T-PRJ-09 | S-FUN-34 | Recent list: most recent first, no duplicates, max 8, junk dropped | auto | passing (src/lib/project.test.ts) |
 | T-PRJ-10 | S-FUN-33 | Visible tree rows follow expansion; parent navigation stops at tab folder | auto | passing (src/lib/project.test.ts) |
-| T-PRJ-11 | S-FUN-34 | New project folder from parent + name: separator of parent kept, unsafe characters → `-`, empty/dots → `new-story` | auto | passing (src/lib/project.test.ts) |
+| T-PRJ-11 | S-FUN-34 | New project folder from parent + name: separator of parent kept, unsafe characters → `-`, empty/dots → `new-story`, Windows device names + `-` (C4-02); dialog start folder only for absolute paths, parent for New (C4-04) | auto | passing (src/lib/project.test.ts) |
 | T-PRJ-12 | S-FUN-34 | Browse…: Open picks folder and opens it; New picks parent, folder follows Name; Cancel changes nothing; dialog is native and readable | manual | pass (Linux 2026-12-10) |
 
 ## Text items and editor
@@ -100,7 +101,7 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | T-TXT-07 | S-FUN-38/39/40 | In app: open, edit, autosave, Ctrl+S, preview toggle; edit file outside → Conflict + Reload/Overwrite; New item; Refresh | manual | pass (Linux dev, 2026-12-10) |
 | T-TXT-08 | S-FUN-39, S-FUN-26 | Production build (`npx tauri build --debug --no-bundle`): editor styled (CSP ok), selection readable in AA and Max | manual | pass (Linux release, 2026-12-10) |
 | T-TXT-09 | S-FUN-39 | Save safety (C3-01..04): type then Close project at once → text saved; type, change file outside, then click other item / tab / Close → refused with warning, buffer kept; delete file outside, type → Conflict, "Overwrite with my version" recreates it | manual | pass (Linux dev, 2026-12-10) |
-| T-EMB-01 | S-FUN-10/41 | Markers: named part with `#`, `//`, `--`, `<!--` comments; nested markers dropped; missing/unclosed/duplicate/partial-name → error | auto | passing (src/lib/embed.test.ts) |
+| T-EMB-01 | S-FUN-10/41 | Markers: named part with `#`, `//`, `--`, `;`, `%`, `/* */`, `<!--` comments, closer glued to the name (C4-06); nested markers dropped; missing/unclosed/duplicate/partial-name → error | auto | passing (src/lib/embed.test.ts) |
 | T-EMB-02 | S-FUN-41 | Rendering: code embed escaped with caption; markdown embed rendered, HTML escaped, nested embed not expanded; show=code/output/both; loading, read error, marker error, picture placeholder; embedTargets unique text-type targets | auto | passing (src/lib/embed.test.ts) |
 | T-EMB-03 | S-FUN-41, S-FUN-09 | In app: story embeds code file part (`#name`) and a text `.md`; edit the source item, return to the story → preview shows new content; delete source → error box; readable in AA and Max | manual | pass (Linux 2026-12-11) |
 

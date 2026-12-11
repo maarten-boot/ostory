@@ -19,7 +19,19 @@
 - Text editor + markdown preview + autosave + conflicts + New item/Refresh (S-FUN-38..40); T-TXT-07 (Linux dev), T-TXT-08 (Linux release) pass.
 - Release context-menu guard (S-UI-15); T-UI-20 pass (Linux release).
 - Crosscheck 2026-12-10-03 and its fixes (C3-01..C3-19): editor save safety, SPDX parser, reserved names, embed lines, manifest sub-key warnings, tree limits, temp file name; Spec §4.2a Editing.
-- Tests: vitest 66/66, cargo test 22/22, svelte-check clean, fmt/clippy clean, licence checks ok.
+- Tests (after crosscheck 03): vitest 66/66, cargo test 22/22, svelte-check clean, fmt/clippy clean, licence checks ok.
+- T-TXT-09 pass (Linux dev).
+- Native folder dialog "Browse…" (tauri-plugin-dialog 2.9.0, F-13; MSRV 1.94) — 2026-12-10.
+- T-PRJ-12 pass (Linux); Windows/macOS later.
+- Embed rendering for text types (S-FUN-41) — 2026-12-11.
+- T-EMB-03 pass (Linux); nested embed depth 1 confirmed by user.
+- Per-tab remembered open item (S-UI-16) — 2026-12-11.
+- T-UI-21 pass (Linux, session).
+- Remembered items kept across restarts (S-UI-16, `projectState`) — 2026-12-11.
+- T-UI-23 pass (Linux).
+- User machine builds with Rust ≥ 1.94 (dialog build ran, T-PRJ-12).
+- Crosscheck 2026-12-11-04 and its fixes (C4-01..C4-12).
+- Tests: vitest 81/81, cargo test 22/22, svelte-check clean, fmt/clippy clean, licence checks ok.
 
 ## GitHub write actions needed (user, S-PROC-09)
 
@@ -34,20 +46,11 @@
 
 - [ ] Manual UI rest: skip-hidden Alt+Arrow, hidden persists, broken settings.json quarantine, invalid theme warning, T-UI-17; Windows/macOS.
 - [ ] Manual tests T-PRJ-06..08.
-- [x] T-TXT-09 pass (Linux dev).
-- [x] Native folder dialog "Browse…" (tauri-plugin-dialog 2.9.0, F-13; MSRV 1.94) — 2026-12-10.
-- [x] T-PRJ-12 pass (Linux); Windows/macOS later.
-- [ ] User machine: Rust ≥ 1.94 via rustup (distro rustc too old).
+- [ ] Manual test T-UI-24 (crosscheck-04 UI fixes).
 - [ ] Windows/macOS release: right-click menu blocked; check F5/Ctrl+R do not reload (WebView2 may) — block only if they do.
 - [ ] File watcher for automatic tree refresh (optional).
 - [ ] Open links from preview in system browser (needs opener plugin → S-SEC).
 - [ ] Code-split CodeMirror (bundle 680 kB) — low priority for a desktop app.
-- [x] Embed rendering for text types (S-FUN-41) — 2026-12-11.
-- [x] T-EMB-03 pass (Linux); nested embed depth 1 confirmed by user.
-- [x] Per-tab remembered open item (S-UI-16) — 2026-12-11.
-- [x] T-UI-21 pass (Linux, session).
-- [x] Remembered items kept across restarts (S-UI-16, `projectState`) — 2026-12-11.
-- [x] T-UI-23 pass (Linux).
 - [ ] Picture/Sheet viewers (then their embeds), code execution for `show=output`.
 - [ ] Architecture outline (components, data flow).
 

@@ -6,7 +6,7 @@
   import { onMount } from "svelte";
   import { ALL_TABS, UNHIDEABLE, moveTab, normalize, setHidden, shiftTab, visibleTabs, type TabConfig, type TabName, type RawTabConfig } from "./lib/tabs";
   import { saveSettings, settingsPath, type Settings } from "./lib/settings";
-  import { addRecent, recentList, closeProject, createProject, newItemPath, newProjectFolder, openProject, pickFolder, projectTree, saveProjectTabs, writeText, type ProjectInfo, type TreeNode } from "./lib/project";
+  import { addRecent, recentList, closeProject, createProject, newItemPath, newProjectFolder, dialogStart, openProject, pickFolder, projectTree, saveProjectTabs, writeText, type ProjectInfo, type TreeNode } from "./lib/project";
   import Tree from "./components/Tree.svelte";
   import { KIND_DIR, readProjectState, writeProjectState } from "./lib/session";
   import Editor from "./components/Editor.svelte";
@@ -28,12 +28,15 @@
   async function browse() {
     const isNew = showProject === "new";
     let p: string | null;
-    try { p = await pickFolder(isNew ? "Parent folder for the new project" : "Open project folder", projDir.trim() || undefined); }
+    const start = isNew && newParent ? newParent : dialogStart(projDir, isNew);
+    try { p = await pickFolder(isNew ? "Parent folder for the new project" : "Open project folder", start); }
     catch (e) { warn(`folder dialog failed: ${e}`); return; }
     if (!p) return;
     if (isNew) { newParent = p; projDir = newProjectFolder(p, projName); }
-    else { projDir = p; await submitProject(); }
+    else { newParent = null; projDir = p; await submitProject(); }
   }
+  /** Open…/New… panel; switching mode forgets a parent picked for New (C4-03). */
+  function setPanel(mode: "open" | "new" | null) { showProject = mode; newParent = null; }
   let treeNodes: TreeNode[] = $state([]);
   let selected: string | null = $state(null);
   let recent: string[] = $state([]);
@@ -62,7 +65,7 @@
     ratioInput = th.config.customRatio;
     warnings = [...(r.error ? [`settings file ignored: ${r.error}`] : []), ...n.warnings, ...th.warnings];
     recent = recentList(settings.recentProjects);
-    if (!visibleTabs(cfg).includes(active)) setActive(visibleTabs(cfg)[0]);
+    if (!visibleTabs(cfg).includes(active)) { setActive(visibleTabs(cfg)[0]); void saveSession(); } // C4-07
     if (typeof settings.lastProject === "string" && settings.lastProject) {
       try { await useProject(await openProject(settings.lastProject)); }
       catch (e) { warn(`could not reopen last project: ${e}`); }
@@ -96,15 +99,19 @@
 
   async function saveSession() {
     if (!project) return;
-    if (selected?.startsWith(KIND_DIR[active] + "/")) lastByTab[active] = selected;
+    if (isOpenFile(selected)) lastByTab[active] = selected;
     else delete lastByTab[active];
     await persist({ projectState: writeProjectState(settings.projectState, project.root, { active, open: lastByTab }, recent) });
   }
 
   // S-UI-16: each tab remembers its open item; saved per project in settings.json, restored on open.
   let lastByTab: Partial<Record<TabName, string>> = {};
+  /** Only files of the active tab are remembered, not folder rows (C4-08). */
+  function isOpenFile(sel: string | null): sel is string {
+    return !!sel && sel.startsWith(KIND_DIR[active] + "/") && !treeNodesFind(sel)?.dir;
+  }
   function setActive(t: TabName) {
-    if (selected?.startsWith(KIND_DIR[active] + "/")) lastByTab[active] = selected;
+    if (isOpenFile(selected)) lastByTab[active] = selected;
     active = t;
     selected = lastByTab[t] ?? null;
   }
@@ -112,7 +119,7 @@
   async function useProject(info: ProjectInfo) {
     project = info;
     selected = null; lastByTab = {};
-    showProject = null;
+    setPanel(null);
     const n = info.manifest.tabs == null ? null : normalize(info.manifest.tabs as RawTabConfig);
     projTabs = n?.config ?? null;
     warn(...info.warnings, ...(n?.warnings ?? []).map((w) => `ostory.toml: ${w}`));
@@ -158,13 +165,13 @@
     const { lastProject: _drop, ...rest } = settings;
     settings = rest;
     await persist({});
-    if (!visibleTabs(cfg).includes(active)) setActive(visibleTabs(cfg)[0]);
+    if (!visibleTabs(cfg).includes(active)) { setActive(visibleTabs(cfg)[0]); void saveSession(); } // C4-07
   }
 
   async function setProjectOverride(on: boolean) {
     projTabs = on ? { order: [...userCfg.order], hidden: [...userCfg.hidden] } : null;
     try { await saveProjectTabs(projTabs); } catch (e) { warn(`could not save ostory.toml: ${e}`); }
-    if (!visibleTabs(cfg).includes(active)) setActive(visibleTabs(cfg)[0]);
+    if (!visibleTabs(cfg).includes(active)) { setActive(visibleTabs(cfg)[0]); void saveSession(); } // C4-07
   }
 
   async function persist(patch: Settings) {
@@ -180,7 +187,7 @@
       userCfg = next;
       await persist({ tabs: { order: next.order, hidden: next.hidden } });
     }
-    if (!visibleTabs(cfg).includes(active)) setActive(visibleTabs(cfg)[0]);
+    if (!visibleTabs(cfg).includes(active)) { setActive(visibleTabs(cfg)[0]); void saveSession(); } // C4-07
   }
 
   async function setTheme(next: ThemeConfig) {
@@ -227,8 +234,8 @@
     </div>
     <div class="tools">
       <span class="proj">{project ? project.manifest.name : "No project"}</span>
-      <button aria-expanded={showProject === "open"} aria-controls="project-panel" onclick={() => (showProject = showProject === "open" ? null : "open")}>Open…</button>
-      <button aria-expanded={showProject === "new"} aria-controls="project-panel" onclick={() => (showProject = showProject === "new" ? null : "new")}>New…</button>
+      <button aria-expanded={showProject === "open"} aria-controls="project-panel" onclick={() => setPanel(showProject === "open" ? null : "open")}>Open…</button>
+      <button aria-expanded={showProject === "new"} aria-controls="project-panel" onclick={() => setPanel(showProject === "new" ? null : "new")}>New…</button>
       {#if project}<button onclick={close}>Close</button>{/if}
       <label class="contrast">Contrast
         <select value={themeCfg.preset}
@@ -260,7 +267,7 @@
       <button type="submit">{showProject === "new" ? "Create" : "Open"}</button>
       {#if showProject === "open" && recent.length}
         <span class="muted">Recent:</span>
-        {#each recent as r}<button type="button" onclick={() => { projDir = r; submitProject(); }}>{r}</button>{/each}
+        {#each recent as r}<button type="button" onclick={() => { newParent = null; projDir = r; submitProject(); }}>{r}</button>{/each}
       {/if}
     </form>
   {/if}

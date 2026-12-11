@@ -25,7 +25,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - Release builds block the webview's own right-click menu (Reload, Back, Inspect) except in text fields and the editor (S-UI-15).
 - CI runs on push to `main`/`scaffold`, pull requests to `main`, and manually.
 
+### Changed
+- Minimum Rust version 1.80 → 1.94 (`rust-version`; required by tauri-plugin-dialog 2.9.0).
+
 ### Fixed
+- Browse…: a parent folder picked for New no longer leaks into a later New after Open/Recent; dialog starts in the typed folder only if absolute (C4-03/04).
+- Embed preview: pending reads cancelled when the preview is off or embeds are removed; no old embed content after switching items (C4-05).
+- Markers `/*ost:begin x*/` and `<!--ost:begin x-->` (closer without space) recognised (C4-06).
+- Remembered items: tab switch caused by hiding a tab is saved; folder rows are not remembered (C4-07/08).
+- New project named like a Windows device (`CON`, `NUL`, …) gets a safe folder name (C4-02).
 - Windows build: placeholder icon set incl. `icon.ico` (required by tauri-build on Windows).
 - Saved contrast theme applied before first paint (no AA flash); native controls forced light (`color-scheme`).
 - Alt+Arrow tab move now skips hidden tabs (B-01).

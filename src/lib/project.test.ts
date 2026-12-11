@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addRecent, recentList, parentPath, visibleRows, newProjectFolder, type TreeNode } from "./project";
+import { addRecent, recentList, parentPath, visibleRows, newProjectFolder, dialogStart, type TreeNode } from "./project";
 
 const n = (path: string, children?: TreeNode[]): TreeNode =>
   ({ name: path.split("/").pop()!, path, dir: !!children, children: children ?? [] });
@@ -47,5 +47,23 @@ describe("T-PRJ-11 new project folder from parent + name (S-FUN-34)", () => {
     expect(newProjectFolder("/p", "")).toBe("/p/new-story");
     expect(newProjectFolder("/p", " .. ")).toBe("/p/new-story");
     expect(newProjectFolder("/p", ".hidden.")).toBe("/p/hidden");
+  });
+});
+
+describe("T-PRJ-11 Windows device names, dialog start folder (C4-02, C4-04)", () => {
+  it("device names get a trailing -", () => {
+    expect(newProjectFolder("C:\\p", "CON")).toBe("C:\\p\\CON-");
+    expect(newProjectFolder("/p", "com1.txt")).toBe("/p/com1.txt-");
+    expect(newProjectFolder("/p", "console")).toBe("/p/console");
+  });
+  it("dialogStart: only absolute paths; parent for New", () => {
+    expect(dialogStart("~/stories/x", false)).toBeUndefined();
+    expect(dialogStart("rel/x", true)).toBeUndefined();
+    expect(dialogStart("/home/u/x", false)).toBe("/home/u/x");
+    expect(dialogStart("/home/u/x/", true)).toBe("/home/u");
+    expect(dialogStart("/x", true)).toBe("/");
+    expect(dialogStart("C:\\Users\\x", true)).toBe("C:\\Users");
+    expect(dialogStart("C:\\x", true)).toBe("C:\\");
+    expect(dialogStart("\\\\srv\\share\\x", true)).toBe("\\\\srv\\share");
   });
 });

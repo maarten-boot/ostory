@@ -11,6 +11,12 @@ describe("T-EMB-01 markers (S-FUN-10)", () => {
     expect(extractMarker("a\n// ost:begin f\nx\n// ost:end\n", "f")).toBe("x");
     expect(extractMarker("-- ost:begin q\nselect 1\n-- ost:end", "q")).toBe("select 1");
     expect(extractMarker("<!-- ost:begin s -->\ntext\n<!-- ost:end -->", "s")).toBe("text");
+    expect(extractMarker("; ost:begin l\n(lisp)\n; ost:end", "l")).toBe("(lisp)");
+    expect(extractMarker("% ost:begin t\n\\tex\n% ost:end", "t")).toBe("\\tex");
+    expect(extractMarker("/* ost:begin c */\nint x;\n/* ost:end */", "c")).toBe("int x;");
+    // C4-06: closer glued to the name
+    expect(extractMarker("/*ost:begin c*/\nint y;\n/*ost:end*/", "c")).toBe("int y;");
+    expect(extractMarker("<!--ost:begin s-->\nhi\n<!--ost:end-->", "s")).toBe("hi");
   });
   it("missing, unclosed, duplicate markers are errors", () => {
     expect(extractMarker(PY, "nope")).toEqual({ error: 'marker "nope" not found' });

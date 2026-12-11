@@ -32,11 +32,12 @@
   let embedTimer: ReturnType<typeof setTimeout> | undefined;
   let embedGen = 0;
   $effect(() => {
+    // C4-05: cancel pending/in-flight reads first, also when the preview is off or has no embeds.
+    clearTimeout(embedTimer);
+    const gen = ++embedGen;
     if (!isMd || !showPreview) return;
     const targets = embedTargets(doc);
-    clearTimeout(embedTimer);
     if (!targets.length) return;
-    const gen = ++embedGen;
     embedTimer = setTimeout(async () => {
       const got = await Promise.allSettled(targets.map((t) => readText(t)));
       if (gen !== embedGen) return; // newer edit meanwhile
@@ -88,7 +89,7 @@
     try {
       const item = await readText(p);
       if (p !== path) return; // switched meanwhile
-      rev = item.rev; loadedPath = p; doc = item.content;
+      rev = item.rev; loadedPath = p; sources = new Map(); doc = item.content;
       if (view) view.setState(makeState(item.content));
       else {
         // Shadow root: style-mod then uses constructable stylesheets instead of <style> tags,

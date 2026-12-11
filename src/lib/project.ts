@@ -88,8 +88,20 @@ export function newProjectFolder(parent: string, name: string): string {
     .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "-")
     .replace(/\s+/g, "-")
     .replace(/^[.\-]+|[.\-]+$/g, "") || "new-story";
+  // C4-02: Windows device names cannot be folder names (also with an extension).
+  const safe = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i.test(folder) ? `${folder}-` : folder;
   const sep = parent.includes("\\") && !parent.includes("/") ? "\\" : "/";
-  return parent.replace(/[\\/]+$/, "") + sep + folder;
+  return parent.replace(/[\\/]+$/, "") + sep + safe;
+}
+
+/** Start folder for the Browse… dialog (C4-04): only absolute typed paths (no `~`); for New the parent part. */
+export function dialogStart(typed: string, isNew: boolean): string | undefined {
+  const t = typed.trim();
+  if (!/^(\/|[A-Za-z]:[\\/]|\\\\)/.test(t)) return undefined;
+  if (!isNew) return t;
+  const cut = t.replace(/[\\/]+$/, "");
+  const i = Math.max(cut.lastIndexOf("/"), cut.lastIndexOf("\\"));
+  return i > 0 ? cut.slice(0, i + (/^[A-Za-z]:$/.test(cut.slice(0, i)) ? 1 : 0)) : cut.slice(0, 1) === "/" ? "/" : undefined;
 }
 
 /** Native folder picker (S-FUN-34); null if cancelled or outside Tauri. */

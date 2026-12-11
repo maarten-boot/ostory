@@ -87,7 +87,7 @@ Direct: @codemirror/state 6.7.6, @codemirror/view 6.44.2, @codemirror/commands 6
 ## Folder dialog dependencies — check 2026-12-10
 
 npm: `@tauri-apps/plugin-dialog` 2.9.0 (only dependency `@tauri-apps/api` ^2.13.0, already installed) → 1 new package.
-Crate: `tauri-plugin-dialog =2.9.0` (3.0.0-alpha.* not used) → 5 new crates in Cargo.lock (406 → 411), no version changes of existing crates. Checked in a scratch copy, not yet in the repo.
+Crate: `tauri-plugin-dialog =2.9.0` (3.0.0-alpha.* not used) → 5 new crates in Cargo.lock (406 → 411), no version changes of existing crates. Checked in a scratch copy first; in the repo since 42ccfc5 (F-13 approved).
 
 | Package | Version | Verdict | License | Notes |
 |---|---|---|---|---|
