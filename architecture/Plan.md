@@ -67,7 +67,7 @@
     - `pikchr` 0.0.5: native bindings, 2022. Not usable.
   - Steps:
     1. [x] `npm pack` both candidates (inspect only, do not run) — 2026-12-11: pikchr-js 0.1.4 = inline WASM, Pikchr trunk a7f1c35bc0 (current), 0BSD, 0 deps → chosen; pikchr-wasm older Pikchr (2023) → not chosen. Details in DependencyReview "Pikchr candidates".
-    2. secure.software lookup → DependencyReview section + check-log row.
+    2. [x] secure.software lookup → DependencyReview section + check-log row — 2026-12-11: pikchr-js 0.1.4 pass, only TH30106 (low popularity, info), no finding.
     3. Install with user OK.
     4. diagram-frame.ts `render()` case `pikchr`; `diagramKind()` + tests; output through `cleanSvg`/`sizeSvg`.
     5. WebKit check: normal + hostile Pikchr samples (text with HTML/script, `href`-like attributes if any).

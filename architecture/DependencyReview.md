@@ -98,7 +98,7 @@ Installed in cce7996 (lockfile = exactly the checked set, see check log). Resolv
 - Removal-incident banners concern old versions only (chevrotain, commander, cytoscape, d3-*, dompurify, elkjs, safer-buffer).
 - Licences otherwise: MIT, ISC, BSD-3-Clause, Apache-2.0, Unlicense (robust-predicates) — all on allowlist.
 
-## Pikchr candidates — inspection 2026-12-11 (step 1, not yet on secure.software)
+## Pikchr candidates — inspection + secure.software 2026-12-11
 
 `npm pack` of both candidates into scratch, inspected only (no install scripts, code not run).
 
@@ -109,7 +109,8 @@ Installed in cce7996 (lockfile = exactly the checked set, see check log). Resolv
 
 - No eval/`new Function`/Worker/dynamic import in either.
 - Output: Pikchr emits plain SVG (`<svg class=… viewBox=… data-pikchr-date=…>`, text with HTML-escaped labels); still goes through `cleanSvg`.
-- Next: secure.software lookup of pikchr-js 0.1.4 (step 2).
+- secure.software pikchr-js 0.1.4 (scanned 5 days before lookup, latest version): **pass**, no "in review" note, no removal banner. Licence 0BSD, 0 vulnerabilities, 0 malware, no tampering, no secrets, no hardening issues, 0 dependencies. One informational issue: TH30106 low popularity (2.47k downloads). Behaviours (9, all "Common"): executes files on install/launch, contains URLs, creates shortcuts, binary-to-string conversion, writes files — explained by the Node CLI `bin/pikchr.js` (bin links, writes OUTFILE) and the inline WASM (`binaryDecode`); package.json has no install/postinstall script, and the CLI is not bundled into the frame.
+- No new finding (TH30106 only informational, as for earlier packages). Next: install with user OK (step 3).
 
 ## Folder dialog dependencies — check 2026-12-10
 
@@ -174,3 +175,4 @@ Informational (pass, noted):
 | 2026-12-11 | install mermaid 12.4.1 (S-FUN-43 spike) | `npm install` (ignore-scripts); lockfile diff vs checked list; recheck cytoscape 3.35.1 + es-toolkit 1.54.0; npm audit; `npm run licenses` | 115 new packages = exactly the checked set | identical set; cytoscape/es-toolkit still pass (still "in review" at RL); npm audit 0; licences ok (211) with OVERRIDES elkjs (F-14, not shipped, build guard) and khroma (F-15) |
 | 2026-12-11 | Graphviz (pictures step 2b) | scratch lockfile; secure.software web lookup; `npm pack` inspection (not executed); WebKitGTK WebAssembly test under app CSP | @hpcc-js/wasm-graphviz 1.32.1, 0 deps | pass, 0 issues (still "in review"); bundled Graphviz EPL-2.0 → F-16 override-ok (user 2026-12-11); app CSP blocks WebAssembly unless `'wasm-unsafe-eval'` |
 | 2026-12-11 | install @hpcc-js/wasm-graphviz 1.32.1 (S-FUN-44) | `npm install` (ignore-scripts); lockfile diff; npm audit; `npm run licenses` | +1 package (no deps) | lockfile = only the checked package; npm audit 0; licences ok (212) |
+| 2026-12-11 | Pikchr (pictures step 2c) | `npm pack` inspection of pikchr-js 0.1.4 and pikchr-wasm 2.0.1 (not executed); wasm-objdump of inline WASM; pikchr.org timeline; secure.software web lookup | pikchr-js 0.1.4, 0 deps | pass, 0 issues except TH30106 (low popularity, info); 0BSD; bundled Pikchr = current trunk a7f1c35bc0; no finding |
