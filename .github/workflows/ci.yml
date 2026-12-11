@@ -25,7 +25,7 @@ jobs:
   frontend:
     name: Frontend (vitest, svelte-check, build)
     runs-on: ubuntu-26.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,6 +38,14 @@ jobs:
       - run: npm test
       - run: npm run check
       - run: npm run build
+      # T-PIC-09 / T-HARD-03 (S-FUN-26, S-FUN-43): diagram sandbox in a real WebKitGTK webview, hostile samples.
+      - name: Diagram sandbox check (WebKitGTK)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 gir1.2-soup-3.0 xvfb xauth
+          # System python (has gi), not a toolcache python from PATH.
+          xvfb-run -a /usr/bin/python3 scripts/webkit-sandbox-check.py
       - run: npm audit --audit-level=high
       - name: npm licence check (S-FUN-25, T-SEC-05b)
         run: npm run licenses

@@ -23,7 +23,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - Preview renders `@embed` of story/text/code items: markdown inline, code as code block, `#name` marker parts; sheet still placeholder.
 - Picture tab: PNG/JPG/GIF/WebP viewer, SVG editor with live preview, picture embeds in the story preview (always as isolated images).
 - Mermaid diagrams (`.mmd`): live preview and story embeds, rendered in a sandboxed frame without IPC (spike).
-- `npm run check:sandbox`: diagram sandbox check in a real WebKitGTK webview incl. hostile diagrams (Linux, local).
+- `npm run check:sandbox`: diagram sandbox check in a real WebKitGTK webview incl. hostile diagrams (Linux; also in CI).
 - Mermaid 12.4.1 dependency (115 npm packages checked; F-01, F-15 override-ok; elkjs not shipped, F-14).
 - Each tab remembers its open item; kept per project across restarts (`projectState` in settings.json), last active tab restored.
 - Release builds block the webview's own right-click menu (Reload, Back, Inspect) except in text fields and the editor (S-UI-15).
