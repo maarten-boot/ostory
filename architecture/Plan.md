@@ -109,7 +109,9 @@
 
 ## Later / before first release
 
-- [ ] THIRD-PARTY-NOTICES generation (F-09 MPL crates; F-16 Graphviz EPL-2.0 + expat, zlib, Emscripten/LLVM — take the package's own THIRD-PARTY-NOTICES.txt).
+- [ ] THIRD-PARTY-NOTICES generation (F-09 MPL crates; F-16 Graphviz EPL-2.0 + expat, zlib, Emscripten/LLVM — take the package's own THIRD-PARTY-NOTICES.txt; F-19 D2 THIRD_PARTY_NOTICES.txt).
+  1. [x] Inventory (2026-12-12): **npm, shipped = bundled**: 96 packages (vite `chunk.modules`; main 27: CodeMirror/Lezer, markdown-it, svelte, Tauri API; sandbox 69: mermaid + d3/cytoscape/katex…, Graphviz, Pikchr, nomnoml, WaveDrom, D2); not elkjs (F-14), not sax (F-18). All have a licence file; NOTICE: es-toolkit; bundled-notices files: @d2lang/d2, @hpcc-js/wasm-graphviz, mermaid. **Crates, shipped = normal deps without proc-macros** for linux-x64, windows-x64, macOS arm64/x64: 256 (217/192/190/190); MPL-2.0: cssparser, dtoa-short, option-ext, selectors (F-09); 15 without licence file in the crate (objc2-*, block2, dispatch2, dlopen2, alloc-stdlib, selectors, webview2-com*) → standard text + authors from Cargo.toml.
+  2. [ ] Proposal (needs user OK): own script `scripts/third-party-notices.mjs` (no new tool; cargo-about would need an S-SEC check): bundled npm list written at build by a vite plugin (both configs, beside the existing F-14 guard); crates by `cargo tree -e normal` per release target (union); per package name, version, licence expression, repository URL; licence texts from the package's own files (+ NOTICE for Apache-2.0), grouped by identical text; for `A OR B` the MIT-family choice listed; bundled-notice files (D2, Graphviz, mermaid) appended whole; standard texts in `scripts/licenses/` for crates without files. Output `THIRD-PARTY-NOTICES.txt` at repo root (committed), shipped in the app bundle (Tauri `bundle.resources`); CI regenerates and fails if it differs.
 - [ ] Real app icon (placeholder set generated from icons/icon.png via `tauri icon`: 32/128/256 png, .ico, .icns).
 - [ ] Playwright UI e2e; WebdriverIO smoke (Linux/Windows).
 - [ ] Merge `scaffold` → `main` (on request).
