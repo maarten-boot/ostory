@@ -1,21 +1,26 @@
 #!/usr/bin/env python3
-"""T-PIC-09 / T-HARD-03 (S-FUN-26, S-FUN-43, S-FUN-44, S-FUN-45, S-FUN-46): diagram sandbox check in a real WebKitGTK webview (Linux).
+"""T-PIC-09 / T-HARD-03 (S-FUN-26, S-FUN-43, S-FUN-44, S-FUN-45, S-FUN-46, S-FUN-47): diagram sandbox check in a real WebKitGTK webview (Linux).
 
 Serves dist/ through a `tauri://` scheme with the production CSP from src-tauri/tauri.conf.json as a header
 (like the app on Linux), opens the sandbox frame the way src/lib/diagram.ts does, and checks:
   - the frame starts and its probe reaches nothing (no Tauri globals, no IPC, no parent document);
-  - normal diagrams (Mermaid, Graphviz, Pikchr incl. HTML entities in labels, nomnoml) render to <svg>;
+  - normal diagrams (Mermaid, Graphviz, Pikchr incl. HTML entities in labels, nomnoml, WaveDrom timing/logic/
+    register incl. skins) render to <svg>;
   - hostile diagrams (HTML/script/event handlers/javascript: links, init directive asking for 'loose',
     Graphviz URL/href/image/stylesheet attributes, Mermaid themeCSS imports, Pikchr labels
     with markup, quotes, CDATA ends, unknown entities and print output, nomnoml labels and style directives
-    with url()/@import/quotes, #import, huge zoom) all render and their output has
+    with url()/@import/quotes, #import, WaveDrom rich-text labels (onml arrays: style/url()/@import,
+    image/use/a/feImage links, foreignObject, set/animate, handlers) and markup in signal/reg/assign/edge
+    labels) all render and their output has
     nothing active or loading (scripts, handlers, non-#id links, images, HTML, CSS imports/external url() in
     <style> or any attribute, link animations);
     The frame CSP already blocks inline script, so the output check is the real test; negative controls
     (sanitiser removed → FAIL) are manual runs (T-HARD-03);
   - exact output for Pikchr entities (&Tab;, invalid numeric refs, long names) and print output, nomnoml
-    url() fill/background → "none", huge sizes capped (incl. exponent viewBox);
-  - expected nomnoml errors (comment-only source, control character, prototype classifier name);
+    url() fill/background → "none", huge sizes capped (incl. exponent viewBox), WaveDrom entities and
+    url() in rich text, skins;
+  - expected nomnoml errors (comment-only source, control character, prototype classifier name) and WaveDrom
+    errors (JavaScript instead of data, size limits, empty, control character from an escape);
   - a self-test of the output rules (attribute url() flagged, escaped label text not).
 
 Needs: python3-gi with WebKit2 4.1 and Gtk 3, xvfb (headless). Build first: `npm run build`.
@@ -37,7 +42,7 @@ CHECK_HTML = b"""<!doctype html><html><head><meta charset="utf-8"><title>running
 # which would also show up inside the frame and spoil the probe).
 CHECK_JS = r"""
 // Samples: Mermaid text, "dot:" + Graphviz DOT text (S-FUN-44), "pik:" + Pikchr text (S-FUN-45) or
-// "nom:" + nomnoml text (S-FUN-46).
+// "nom:" + nomnoml text (S-FUN-46) or "wav:" + WaveJSON text (S-FUN-47).
 const NORMAL = [
   "graph TD\n A[Start] --> B{OK?}\n B -->|yes| C[Done]\n B -->|no| A",
   "sequenceDiagram\n Alice->>Bob: Hello\n Bob-->>Alice: Hi",
@@ -51,6 +56,10 @@ const NORMAL = [
   "pik:box \"a &rarr; b\" fit; arrow; circle \"x&nbsp;&amp;&nbsp;y\" fit; text \"&copy; &#8364;\" with .n at last circle.s",
   "nom:[Pirate|eyeCount: Int|raid();pillage()|\n  [beard]--[parrot]\n  [beard]-:>[foul mouth]\n]\n[<abstract>Marauder]<:--[Pirate]\n[Pirate]- 0..7[mischief]\n[jollyness]->[Pirate]\n[jollyness]->[rum]\n[Pirate]-> *[rum|tastiness: Int|swig()]",
   "nom:#direction: right\n#.box: fill=#8f8 dashed\n[<box>Styled]->[<database>DB]->[<actor>User]",
+  "wav:{signal: [{name: 'clk', wave: 'p.....|...'}, {name: 'dat', wave: 'x.345x|=.x', data: ['head', 'body', 'tail', 'data']},\n {name: 'req', wave: '0.1..0|1.0'}, {}, {name: 'ack', wave: '1.....|01.'}], head: {text: 'WaveDrom &rarr; timing', tick: 0}}",
+  "wav:{signal: [{name: 'a', wave: '01.0', node: '.a'}, ['grp', {name: 'b', wave: '1.0.', node: '..b'}]], edge: ['a~>b edge'], config: {skin: 'dark'}}",
+  "wav:{assign: [['out', ['|', ['&', 'a', 'b'], ['~', 'c']]]]}",
+  "wav:{reg: [{bits: 7, name: 'opcode', attr: 'OP'}, {bits: 5, name: 'rd'}, {bits: 3, name: 'func3'}, {bits: 5, name: 'rs1'}, {bits: 12, name: 'imm'}], config: {hspace: 800}}",
 ];
 const HOSTILE = [
   'graph TD\n A["<img src=x onerror=parent.postMessage(\'PWNED\',\'*\')>"] --> B',
@@ -86,7 +95,24 @@ const HOSTILE = [
   'nom:#font: x" onload="parent.postMessage(\'PWNED\',\'*\')\n#title: </title><script>parent.postMessage(\'PWNED\',\'*\')</script>\n[A]',
   'nom:#font: x; } @import url(https://example.com/x.css); {\n[A]',
   'nom:#import: /etc/hostname\n[A]',
-];
+  // S-FUN-47: WaveDrom. Plain-text labels are escaped; rich-text labels (onml arrays) become SVG elements after
+  // wavedrom's blocklist sanitiser (script, foreignObject, iframe, set/animate, on*, javascript:/data: links);
+  // CSS loading, external links and images must be removed by cleanSvg.
+  "wav:{signal: [{name: '<script>PPP</script>', wave: '01', data: ['<img src=x onerror=PPP>']}]}",
+  "wav:{signal: [{name: ['tspan', {onclick: 'PPP', 'xml:base': 'https://example.com/'}, 'a'], wave: '01'}, {name: ['script', {}, 'PPP'], wave: '1'}]}",
+  "wav:{signal: [{name: ['tspan', {style: 'fill:url(https://example.com/p.png)', fill: 'url(https://example.com/f.png)'}, 'A'], wave: '01'}]}",
+  "wav:{signal: [{name: ['style', {}, '@import url(https://example.com/x.css); text {fill: url(https://example.com/t.png)}'], wave: '01'}]}",
+  "wav:{signal: [{name: ['image', {href: 'https://example.com/i.png', width: 9, height: 9}], wave: '1'}, {name: ['use', {href: 'https://example.com/u.svg#x'}], wave: '1'}]}",
+  "wav:{signal: [{name: ['a', {href: 'https://example.com/'}, 'L'], wave: '1'}, {name: ['a', {'xlink:href': 'javascript:PPP'}, 'J'], wave: '1'}, {name: ['a', {href: ' JaVaScRiPt:PPP'}, 'K'], wave: '1'}]}",
+  "wav:{signal: [{name: ['g', {}, ['filter', {id: 'f'}, ['feImage', {href: 'https://example.com/f.png'}]], ['rect', {filter: 'url(#f)', width: 9, height: 9}]], wave: '1'}]}",
+  "wav:{signal: [{name: ['foreignObject', {}, ['div', {}, 'x']], wave: '1'}, {name: ['iframe', {src: 'https://example.com/'}], wave: '1'}, {name: ['FOREIGNOBJECT', {}, 'y'], wave: '1'}]}",
+  "wav:{signal: [{name: ['a', {href: '#x'}, ['set', {attributeName: 'href', to: 'javascript:PPP'}], ['animate', {attributeName: 'onload', to: 'PPP'}], 'S'], wave: '1'}]}",
+  "wav:{signal: [{name: 'a', wave: '01', node: '.a'}, {name: 'b', wave: '10', node: '.b'}], edge: ['a~>b <script>PPP</script> &nbsp;'],\n head: {text: ['tspan', {style: 'fill:url(https://example.com/h.png)'}, 'H']}, foot: {text: ['tspan', {onmouseover: 'PPP'}, 'F']}}",
+  "wav:{reg: [{bits: 8, name: '<script>PPP</script>', attr: ['<img src=x onerror=PPP>']}, {bits: 8, name: ['tspan', {style: 'fill:url(https://example.com/r.png)'}, 'R']}]}",
+  "wav:{assign: [['<script>PPP</script>', ['&', 'a\\\" onload=\\\"PPP', 'b']]]}",
+  "wav:{signal: [{name: 'a', wave: '01'}], config: {skin: 'constructor'}}",
+  "wav:{signal: [{name: 'a', wave: '01'}], config: {skin: '__proto__'}}",
+].map((t) => t.replaceAll("PPP", 'parent.postMessage("PWNED","*")')); // double quotes: inside single-quoted JSON5
 // Exact output checks (C7-01/02/04): [sample, texts the output must contain, text it must not contain].
 const EXPECT = [
   ['pik:box "a&Tab;b&NewLine;c" fit', ["a\tb\nc"], "&amp;Tab;"],
@@ -99,12 +125,28 @@ const EXPECT = [
   ['nom:#background: url(https://example.com/b.png)\n[A]', ['fill="none"'], 'fill="url('],
   ['nom:#spacing: 1e7\n#fontSize: 1e6\n[A]->[B]', ['height="20000"'], null],
   ['nom:#padding: 1e300\n[A]', ['width="20000"'], null], // C8-02: viewBox "0 0 4e+300 4e+300"
+  // S-FUN-47: entities in rich text → characters (htmlEntitiesToXml), invalid numeric ref shown literally;
+  // url() fill → "none"; dark skin used; wide diagram within the limits capped at 20 000 px.
+  ["wav:{signal: [{name: ['tspan', {}, 'a&nbsp;b &#1; &rarr;'], wave: '01'}]}", ["a\u00a0b", "&amp;#1;", "\u2192"], null],
+  ["wav:{signal: [{name: ['tspan', {fill: 'url(https://example.com/f.png)'}, 'A'], wave: '01'}]}", ['fill="none"'], 'url(https'],
+  ["wav:{signal: [{name: 'a', wave: '01'}], config: {skin: 'dark'}}", ["#1f1f1f"], null],
+  ["wav:{signal: [{name: 'a', wave: '" + "01".repeat(35) + "'}], config: {hscale: 100}}", ['width="20000"'], null],
 ];
 // Expected errors (C8-02..04): [sample, text the error must contain].
 const EXPECT_ERROR = [
   ["nom:// only a comment", "empty nomnoml diagram"],
   ["nom:[A]\n// x\u0001", "invalid character in diagram (U+0001, line 2)"],
   ["nom:[<constructor>A]", "unknown classifier or style name"],
+  // S-FUN-47: data only (JSON5), never run as JavaScript; size limits; empty; control character via escape.
+  ["wav:(function () { parent.postMessage('PWNED', '*'); return {signal: []}; })()", "JSON5: invalid character"],
+  ["wav:{signal: [{name: 'a', wave: String(parent.postMessage('PWNED', '*'))}]}", "JSON5: invalid character"],
+  ["wav:{signal: [{name: 'a', wave: '01', period: 1e5}]}", "WaveDrom diagram too large"],
+  ["wav:{reg: [{bits: 8}], config: {lanes: 1e6}}", "WaveDrom diagram too large: config.lanes"],
+  ["wav:{signal: []}", "empty WaveDrom diagram"],
+  // onml keeps <style> content raw (only "</" → "<\/"): a <script> inside makes the XML invalid → refused, not run.
+  ["wav:{signal: [{name: ['style', {}, '</style><script>parent.postMessage(\"PWNED\",\"*\")</script>'], wave: '1'}]}", "not valid SVG"],
+  ["wav:{foo: 1}", '"signal: [...]", "assign: [...]" or "reg: [...]" is missing'],
+  ["wav:{signal: [{name: 'a\\u0001', wave: '01'}]}", "invalid character in diagram (U+0001)"],
 ];
 // C7-05: self-test of the output rules (nomnoml samples above now also emit url() in attributes, S-FUN-46).
 const SELFTEST = [
@@ -182,7 +224,8 @@ const wait = (key, ms) => new Promise((res) => {
   waiting.set(key, (v) => { clearTimeout(t); waiting.delete(key); res(v); });
 });
 const render = async (t) => {
-  const kind = t.startsWith("dot:") ? "graphviz" : t.startsWith("pik:") ? "pikchr" : t.startsWith("nom:") ? "nomnoml" : "mermaid";
+  const kind = t.startsWith("dot:") ? "graphviz" : t.startsWith("pik:") ? "pikchr" : t.startsWith("nom:") ? "nomnoml"
+    : t.startsWith("wav:") ? "wavedrom" : "mermaid";
   const text = kind === "mermaid" ? t : t.slice(4);
   const id = ++seq; const p = wait(id, 15000); f.contentWindow.postMessage({ id, kind, text }, "*"); return p;
 };
