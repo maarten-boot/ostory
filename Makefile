@@ -24,8 +24,9 @@ build: ## Frontend build only (sandbox frame + vite)
 dist/index.html:
 	npm run build
 
-release: ## Release build of the app (tauri build)
+release: ## Release build of the app (tauri build) + AppImage notices (S-FUN-51)
 	npm run tauri build
+	node scripts/appimage-notices.mjs
 
 test: test-js test-rust ## All unit tests (vitest + cargo test)
 

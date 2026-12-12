@@ -142,6 +142,10 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | T-LIC-01 | S-FUN-50 | Bundled package of a module id (plain, scoped, nested `node_modules`, Windows path, `\0` virtual id, query); licence choice `spdxChoose` (OR → allow order or custom rank, AND → all, `WITH` one id, malformed → null) | auto | passing (scripts/bundled-packages.test.mjs, scripts/spdx.test.mjs) |
 | T-LIC-02 | S-FUN-50 | `THIRD-PARTY-NOTICES.txt` matches a fresh generation from this build (`node scripts/third-party-notices.mjs --check`) | auto | passing locally and in CI 49027370361 (Rust job, Linux) |
 | T-LIC-03 | S-FUN-50 | Release bundle contains `THIRD-PARTY-NOTICES.txt` (Linux .deb/AppImage: resources dir; Windows/macOS at first release); content = repo file | manual | pass Linux 2026-12-12 (user: .deb and AppImage contain it); Windows/macOS at first release |
+| T-LIC-04 | S-FUN-50 | Licence detection by content (MIT, BSD-3, CC0, Apache, ISC, Unlicense, Zlib; pointer file → none), licence file names (no dotfiles, no `LICENSE.spdx`), whole-token name hints (C10-01/05) | auto | passing (scripts/notices-lib.test.mjs) |
+| T-LIC-05 | S-FUN-50 | Repository URL forms → https (`owner/repo`, `github:`, `gitlab:`, ssh, `git://`); code-unit name order, numeric versions (C10-02/06) | auto | passing (scripts/notices-lib.test.mjs) |
+| T-LIC-06 | S-FUN-51 | AppImage file → Debian package (path-tail match, unknown → null), dpkg list names, own/generated files skipped, licences + common-licenses refs from DEP-5 and old copyright files | auto | passing (scripts/appimage-lib.test.mjs) |
+| T-LIC-07 | S-FUN-51 | `make release` on Linux: AppImage contains `usr/share/doc/ost-ory/THIRD-PARTY-NOTICES-APPIMAGE.txt` (all bundled libraries listed, licence texts present), copy next to the AppImage, repacked AppImage starts and works; second run leaves it unchanged | manual | Claude on Ubuntu 26.04 VM 2026-12-13: notices inside + copy identical, 208 packages / 381 files, 209 copyright files, second run "already has", app starts (xvfb, 12 s); open: user on the real build machine |
 
 ## Process
 
