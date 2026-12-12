@@ -164,6 +164,31 @@ Installed in cce7996 (lockfile = exactly the checked set, see check log). Resolv
   - estraverse 5.3.0: **pass**, 0 issues, BSD-2-Clause, Top 100; banner: 1 removal incident (7 months ago, 1.1.2), none for 5.3.0.
 - Installed 2026-12-12 with user OK (`--ignore-scripts`, exact): wavedrom 3.11.1 and json5 2.2.3 as direct deps (json5 is imported by us). Lockfile +8 packages = exactly the checked set (sha512 integrity = inspected tarballs), installed files identical to the inspected tarballs (`diff -r`), npm audit 0, licences ok (223, sax via F-18).
 
+## D2 candidates — inspection 2026-12-12
+
+`npm pack @terrastruct/d2@0.3.0` into scratch, inspected only (no install scripts, code not run, WASM not executed; static reading of the JS + `strings` on the WASM).
+
+| Package | Version (published) | Licence | Runtime surface | In render path |
+|---|---|---|---|---|
+| @terrastruct/d2 | 0.3.0 (2026-11-30; 0.2.0 on 2026-11-27) | MPL-2.0 (package); bundled parts MIT, Apache-2.0, BSD-3-Clause, OFL-1.1, **EPL-2.0 OR GPL-3.0-or-later** (see below) | `new D2({workerURL?})` → `compile`/`render`/`renderSVG(source, options)` (Promise); D2 core 0.10.1 compiled from Go to WASM | yes |
+
+- No dependencies, no install scripts (`scripts` only build/test with bun; `allowScripts` refers to the dev dep bun). npm provenance attestation (SLSA v1) present → `npm audit signatures` after install.
+- Files: `dist/browser/index.js` (5.4 MB: brotli-compressed WASM as base64 + JS brotli decoder + Go `wasm_exec` + worker source as a string), `dist/browser/worker.js` (171 kB, same worker code as a file), `dist/wasm/d2.wasm` (11.6 MB, Node builds only), `dist/node-*` (Node, `fs`), `cli/d2-svg.js` (Node bin, `fs`). Only `dist/browser/index.js` would be bundled (package `exports` → `browser`).
+- **Always runs in a Worker**: `D2` creates a module Worker, either from `workerURL` or from a **Blob URL** (`new Blob([workerSource])` → `URL.createObjectURL` → `new Worker(url, {type:"module"})`). The main thread posts the WASM bytes; the worker decompresses (brotli, JS) and runs `WebAssembly.instantiate` + Go runtime. Messages: `init`, `compile`, `render`, `renderSVG`, `validate`, `format`, `encode`, `decode`, `version`.
+  - Frame CSP today: `default-src 'none'; script-src <app origins> 'wasm-unsafe-eval'` → no `worker-src`, falls back to `script-src` → **Blob worker is blocked**. Options for step 4: (a) add `worker-src blob:` to the frame CSP — a Blob worker inherits the frame's CSP (`connect-src 'none'`, no `unsafe-eval`); (b) pass `workerURL` to a served copy of `worker.js` — allowed by `script-src`, but a URL worker gets the CSP of its own response (Tauri sets CSP on HTML only?) → would need checking; (a) preferred. Same change the Worker spike (C6-09, C8-05) needs.
+  - Plus: layout runs off the frame's main thread → a huge D2 graph cannot block the window (but needs a timeout + `dispose()`/`terminate()` for runaway layouts).
+- **No code execution of input**: worker JS has no `eval`/`new Function`/`importScripts`/`fetch`/`XMLHttpRequest`/`WebSocket`; `JSON.parse` only. WASM strings: no `net/http`, no fetch/XHR shims, no `os.Open`; `os/exec` hits are GODEBUG setting names; `fetch`/`@import` hits are syntax-highlighter (chroma) rule tables. Network still blocked by the frame CSP (`connect-src 'none'`) → confirm in step 5.
+- **Imports**: D2 `...@file` imports resolve only against the `fs` map the caller passes (`{fs:{index: source}}`); we pass one file → import of another file = error ("failed to import"). Multi-file imports could later be fed from the project's `picture/` folder (option, not now).
+- **Output content to sanitise** (step 5 hostile samples):
+  - `icon:` / `shape: image` with URLs (default icon host `https://icons.d2lang.com`) → `<image href="https://…">`; `cleanSvg` removes `image` → icons disappear (offline app: expected, document).
+  - Image fit uses `<foreignObject>` with an XHTML `<img>`; markdown labels (`|md …|`) are HTML inside `<foreignObject>` → `cleanSvg` removes `foreignObject` → **markdown text labels would vanish**. Step 4: check what D2 emits for `|md|` and decide (error/hint vs. keep plain text).
+  - `<style>` with embedded fonts as `data:` `@font-face` (font-src data: allowed); `class`/`style` from user `style.*` keywords; `link:`/`tooltip:` → `<a href>` / `<title>`; LaTeX (`|latex|`) → SVG via mathjax-go.
+- **Bundled third-party code** (THIRD_PARTY_NOTICES.txt, 56 kB): Dagro (Go port of Dagre/Graphlib, MIT), rough-go (MIT), Go runtime (BSD-3), MathJax/KaTeX parts (Apache-2.0), RaTeX port (MIT), go-text/typesetting (BSD-3), Noto Sans/Amiri/Noto Color Emoji fonts (Apache-2.0 / OFL-1.1), **elk-go (port of Eclipse Layout Kernel 0.12.0 / ELK.js, EPL-2.0 OR GPL-3.0-or-later)**. EPL code would ship inside the WASM (Mermaid's elkjs is aliased out, F-14; Graphviz EPL-2.0 ships, F-16) → licence decision in step 2 (new finding), and the package's THIRD_PARTY_NOTICES.txt goes into our THIRD-PARTY-NOTICES.
+- `npm` licence field is MPL-2.0 (allow list) → `check-licenses.mjs` passes without override; the EPL part is only visible in the notices file.
+- **Fresh releases**: 0.3.0 is 12 days old, 0.2.0 three days before it; previous 0.1.33. Keep in mind for step 2.
+- **Size**: +5.4 MB lazy chunk (largest so far; Graphviz WASM is smaller). Desktop app, lazy loaded → acceptable, note in Spec.
+- No bidi control characters in the JS/text files.
+
 ## Folder dialog dependencies — check 2026-12-10
 
 npm: `@tauri-apps/plugin-dialog` 2.9.0 (only dependency `@tauri-apps/api` ^2.13.0, already installed) → 1 new package.

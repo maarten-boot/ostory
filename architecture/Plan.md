@@ -89,7 +89,14 @@
     5. [x] WebKit check: normal + hostile WaveDrom samples — 2026-12-12: 4 normal (timing, group/edge/dark skin, assign, reg) + 14 hostile WaveDrom samples (plain-text markup in all label kinds; rich-text onml: handlers, `<script>`, `url(` in style/fill, `<style>@import`, `<image>`/`<use>`/`<a>`/`feImage` links incl. `javascript:`, `foreignObject`/`iframe`, `set`/`animate`, head/foot; prototype skin names) + 4 EXPECT + 8 expected errors. First run: my payload quotes broke JSON5 (fixed); `<style>` content `</style><script>` → invalid XML → "not valid SVG" (refused, nothing runs) → moved to expected errors. PASS 42/42; snapshot ok (all 4 drawn; plain-text `&rarr;` shows literally — entities only in rich text); negative control (no sanitiser) FAIL 26 incl. WaveDrom url()/@import/image/links/feImage.
     6. [x] Spec S-FUN-47, TestCases T-PIC-18/19, Changes — 2026-12-12; [x] manual test T-PIC-19 in the release build (user, pass 2026-12-12).
 - [x] **Picture source as code (S-FUN-48, 2026-12-12, user)** — `@embed picture/<x> show=code|both` (reuse of `show=`, chosen over `as code` / `code(…)`); markers on the source; T-EMB-04 auto pass; [ ] T-EMB-05 manual (user).
-- [ ] D2 (after WaveDrom) — same 6 steps; @terrastruct/d2 0.3.0 MPL-2.0, WASM.
+- [ ] **D2 (S-FUN-49, 2026-12-12)** — same 6 steps; @terrastruct/d2 0.3.0 MPL-2.0, WASM, runs in a Worker.
+  - Steps (same as Pikchr):
+    1. [x] `npm pack` @terrastruct/d2 0.3.0 (inspect only) — 2026-12-12: 0 deps, no install scripts, provenance attestation; D2 core 0.10.1 Go→WASM (brotli + base64 inline in `dist/browser/index.js`, 5.4 MB); always a module Worker from a Blob URL → frame CSP needs `worker-src blob:` (Blob worker inherits `connect-src 'none'`); no eval/fetch/XHR in worker JS, no net/http in WASM; imports only from caller's `fs` map; output has `<image>` (icons, `https://icons.d2lang.com`), `<foreignObject>` (markdown labels, image fit) → removed by `cleanSvg` (markdown labels vanish → decide in step 4); bundled elk-go = EPL-2.0 OR GPL-3.0-or-later → licence finding in step 2. Details in DependencyReview "D2 candidates".
+    2. [ ] secure.software lookup → DependencyReview + check-log row; EPL decision (elk-go in WASM).
+    3. [ ] Install with user OK.
+    4. [ ] Frame CSP `worker-src blob:`; diagram-frame.ts `render()` case `d2`, `diagramKind()` (`.d2`) + tests; timeout + `dispose()`; markdown label decision; output through `htmlEntitiesToXml`?/`cleanSvg`/`sizeSvg`.
+    5. [ ] WebKit check: normal + hostile D2 samples (icons/links/markdown/style/imports/fetch).
+    6. [ ] Spec S-FUN-49, TestCases, Changes; manual test (user).
 - [ ] draw.io (offline bundle) — reuse sandbox frame.
 - [ ] Spike: Graphviz and nomnoml layout in a Worker inside the frame (C6-09, C8-05; needs `worker-src blob:` in frame CSP), so a huge graph cannot block the window.
 - [ ] Other textual picture languages (candidates, each needs S-SEC check; Pikchr done, S-FUN-45; nomnoml/WaveDrom/D2 above): svgbob (ASCII art → SVG, Rust, backend), Vega-Lite (charts, with sheets). Not suitable: ditaa (Java), Kroki (server), TikZ/gnuplot (external programs).
