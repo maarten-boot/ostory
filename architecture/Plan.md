@@ -83,7 +83,7 @@
 - [ ] WaveDrom (after nomnoml) — same 6 steps; wavedrom 3.11.1 MIT, 5 deps (onml, json5, tspan, logidrom, bit-field).
   - Steps (same as Pikchr):
     1. [x] `npm pack` wavedrom 3.11.1 + onml 2.5.0, tspan 0.4.0, logidrom 1.3.0, bit-field 1.12.0, json5 2.2.3, sax 1.6.1, estraverse 5.3.0 (inspect only) — 2026-12-12: `eva`/`evaSource` run WaveJSON as JS (`new Function`) → not used; we parse with `JSON5.parse`, render with `renderAny` + `onml.stringify`. Rich-text onml arrays reach the SVG after wavedrom's blocklist `sanitize` → `<style>`/`url(`/external href hostile samples in step 5; named entities pass → `htmlEntitiesToXml`. sax BlueOak-1.0.0 (not bundled) → licence decision needed. wavedrom/onml/logidrom/bit-field released 8–13 days ago. Details in DependencyReview "WaveDrom candidates".
-    2. [ ] secure.software lookup → DependencyReview + check-log row.
+    2. [x] secure.software lookup → DependencyReview + check-log row — 2026-12-12: 7 pass; wavedrom warning SQ34302 (minified `homepage…author` e-mail read as credential URL, unbundled `*.min.js`) + TH17104 (README links) → F-17 false positive, accept proposed (user OK pending); json5 TH16102 = ZWNJ/ZWJ, no finding; sax → F-18 override-ok (named override added to `check-licenses.mjs`).
     3. [ ] Install with user OK.
     4. [ ] diagram-frame.ts `render()` case `wavedrom`, `diagramKind()` + tests.
     5. [ ] WebKit check: normal + hostile WaveDrom samples.
