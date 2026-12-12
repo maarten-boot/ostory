@@ -140,17 +140,19 @@ function renderEmbed(md: Md, e: Embed | { error: string }, env: RenderEnv): stri
     // S-FUN-48: show=code → source as code block (markers allowed), show=both → picture + source, else picture.
     if (isRaster(e.path) && pictureShowsCode(e)) return box(" embed-error", `⚠ ${label}: raster pictures have no source to show (show=code|both)`, e.path);
     if (e.name && e.show !== "code") return box(" embed-error", `⚠ ${label}: markers (#name) on pictures only with show=code`, e.path);
-    let img = "", code = "";
+    let img = "", code = "", imgError = "";
     if (pictureShowsImage(e)) {
       const src = env.sources?.get(e.path);
       if (!src) return box("", `⧉ ${label} — loading…`, e.path);
-      if ("error" in src) return box(" embed-error", `⚠ ${label}: ${esc(src.error)}`, e.path);
       // Diagrams: the Editor renders them in the sandbox and passes a data: URL; source text is never shown as SVG.
-      if (!("url" in src) && isDiagram(e.path)) return box(" embed-error", `⚠ ${label}: diagram not rendered`, e.path);
-      const url = "url" in src ? src.url : svgDataUrl(src.content);
+      const url = "error" in src || (!("url" in src) && isDiagram(e.path)) ? "" : "url" in src ? src.url : svgDataUrl(src.content);
+      if ("error" in src) imgError = src.error;
+      else if (!url) imgError = "diagram not rendered";
       // blob: URLs come from the Editor (createObjectURL); data: from svgDataUrl. Anything else is refused.
-      if (!/^(blob:|data:image\/svg\+xml;base64,)/.test(url)) return box(" embed-error", `⚠ ${label}: invalid image source`, e.path);
-      img = `<img src="${esc(url)}" alt="${label}">`;
+      else if (!/^(blob:|data:image\/svg\+xml;base64,)/.test(url)) imgError = "invalid image source";
+      else img = `<img src="${esc(url)}" alt="${label}">`;
+      // C9-05: with show=both the source is still shown below the error (that is when it helps most).
+      if (imgError && !pictureShowsCode(e)) return box(" embed-error", `⚠ ${label}: ${esc(imgError)}`, e.path);
     }
     if (pictureShowsCode(e)) {
       const src = env.sources?.get(SOURCE_KEY + e.path);
@@ -161,6 +163,7 @@ function renderEmbed(md: Md, e: Embed | { error: string }, env: RenderEnv): stri
       if (typeof part !== "string") return box(" embed-error", `⚠ ${label}: ${esc(part.error)}`, e.path);
       code = codeBlock(part);
     }
+    if (imgError) return box(" embed-error embed-code", `<div class="embed-caption">⚠ ${label}: ${esc(imgError)}</div>` + code, e.path);
     return box(code ? (img ? " embed-img embed-code" : " embed-code") : " embed-img", caption + img + code, e.path);
   }
   const src = env.sources?.get(e.path);

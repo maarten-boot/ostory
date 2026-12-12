@@ -20,6 +20,10 @@ dev: run ## Alias for run
 build: ## Frontend build only (sandbox frame + vite)
 	npm run build
 
+# tauri::generate_context! embeds ../dist, so cargo needs a frontend build (C9-01); built once if missing.
+dist/index.html:
+	npm run build
+
 release: ## Release build of the app (tauri build)
 	npm run tauri build
 
@@ -28,13 +32,13 @@ test: test-js test-rust ## All unit tests (vitest + cargo test)
 test-js: ## vitest
 	npm test
 
-test-rust: ## cargo test
+test-rust: dist/index.html ## cargo test
 	cd $(CARGO_DIR) && cargo test --locked
 
 check: ## svelte-check (types)
 	npm run check
 
-lint: ## cargo fmt --check + clippy
+lint: dist/index.html ## cargo fmt --check + clippy
 	cd $(CARGO_DIR) && cargo fmt --check
 	cd $(CARGO_DIR) && cargo clippy --locked --all-targets -- -D warnings
 
@@ -52,7 +56,7 @@ licenses: ## npm licence check (S-FUN-25)
 check-sandbox: build ## WebKit sandbox check (Linux, headless via xvfb)
 	xvfb-run -a /usr/bin/python3 scripts/webkit-sandbox-check.py
 
-ci: test check build lint audit licenses check-sandbox ## Everything CI runs (Linux)
+ci: build test check lint audit licenses check-sandbox ## Everything CI runs (Linux)
 
 clean: ## Remove build output (dist, cargo target)
 	rm -rf dist

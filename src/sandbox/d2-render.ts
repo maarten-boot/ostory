@@ -25,3 +25,14 @@ export function d2Result(svg: string): string {
   if (!/<g[\s>/]/.test(out)) throw new Error("empty D2 diagram");
   return out;
 }
+
+/** D2's own refusals that come as plain text, not as the JSON list (layout object limit, dense graph, LaTeX size). */
+const D2_LIMIT = /safe limit|too interconnected|exceeding limit/;
+
+/** true when the D2 instance (and its worker) should be dropped after this error: timeout, worker crash, anything
+ *  unknown. Source errors, our own output checks and D2's limit messages keep it, so the next edit needs no reload (C9-02). */
+export function d2DropsWorker(message: string): boolean {
+  if (d2Diagnostics(message) !== null) return false;
+  if (/^(empty D2 diagram|D2 gave no SVG)$|^invalid character/.test(message)) return false;
+  return !D2_LIMIT.test(message);
+}

@@ -58,6 +58,7 @@
 
 - [x] Pictures step 2a Mermaid spike (S-FUN-43): sandbox design works; T-PIC-07 pass on Linux release 2026-12-11.
 - [ ] T-PIC-07 on Windows (WebView2, `http://tauri.localhost`) and macOS release; then remove the sandbox probe panel.
+- [ ] T-PIC-21 (D2) on Windows and macOS release: Blob module Worker in the sandboxed frame under WebView2/WKWebView (verified on Linux only, C9-09).
 - [x] Sandbox check in CI (frontend job) — first run 48873369879 PASS (WebKit process sandbox works on runner, no workaround needed).
 - [x] Pictures step 2b: Graphviz (S-FUN-44) — 2026-12-11; T-PIC-12 pass (Linux release).
 - [x] **Pikchr (S-FUN-45, 2026-12-11/12)** — pictures step 2c, reuse sandbox frame (kind `pikchr`, extensions `.pikchr` + `.pic`). T-PIC-15 pass (Linux release, 2026-12-12).
@@ -99,6 +100,7 @@
     6. [x] Spec S-FUN-49, TestCases, Changes; manual test (user) — 2026-12-12: Spec S-FUN-49 (+ S-FUN-05/40/48 mention D2, S-FUN-26 `worker-src blob:`); Changes (Added: D2; Security: package, F-19, CSP, sandbox check); T-PIC-21 manual: pass (Linux release, 2026-12-12).
 - [ ] draw.io (offline bundle) — reuse sandbox frame.
 - [ ] Spike: Graphviz and nomnoml layout in a Worker inside the frame (C6-09, C8-05; needs `worker-src blob:` in frame CSP), so a huge graph cannot block the window.
+- [x] **Crosscheck-2026-12-12-09** fixes C9-01..09 (2026-12-12): Makefile cargo targets build `dist/` if missing, `ci` builds first; D2 keeps its worker on source/limit errors (`d2DropsWorker`); frame reports `started`, app 10 s counts from then (queue 120 s); `show=both` shows source under a picture error; Spec S-FUN-43/47/48/49, T-PIC-09/20/22, T-EMB-04, T-HARD-03.
 - [ ] Other textual picture languages (candidates, each needs S-SEC check; Pikchr done, S-FUN-45; nomnoml/WaveDrom/D2 above): svgbob (ASCII art → SVG, Rust, backend), Vega-Lite (charts, with sheets). Not suitable: ditaa (Java), Kroki (server), TikZ/gnuplot (external programs).
 - [ ] PlantUML (future option, user 2026-12-12; user has PlantUML experience): Java, so not in the frame; render via local Docker image (e.g. `plantuml/plantuml-server` or CLI `plantuml/plantuml -tsvg -pipe`), output SVG through `cleanSvg`/`sizeSvg`. Open: Docker optional dependency (detect, clear message when absent), image pinning by digest + S-SEC check of image, no network for the container (`--network none`), `!include`/`!includeurl` and file access disabled (`PLANTUML_SECURITY_PROFILE=SANDBOX`), timeout/memory limit.
 - [ ] Sheet viewer (then its embeds), code execution for `show=output`.

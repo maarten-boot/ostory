@@ -2,7 +2,7 @@
 // T-PIC-20 (S-FUN-49): D2 helpers with the real @d2lang/d2 0.3.0 (Node build: worker_threads + WASM file).
 import { afterAll, describe, expect, it } from "vitest";
 import { D2 } from "@d2lang/d2";
-import { D2_OPTIONS, d2Diagnostics, d2Result } from "./d2-render";
+import { D2_OPTIONS, d2Diagnostics, d2DropsWorker, d2Result } from "./d2-render";
 
 const d2 = new D2();
 afterAll(() => d2.dispose());
@@ -45,6 +45,20 @@ describe("D2", () => {
     for (let i = 0; i < 40; i++) for (let j = i + 1; j < 40; j++) l.push(`a${i} -> a${j}`);
     expect(await fail(l.join("\n"))).toMatch(/too interconnected/);
   });
+  it("a source with only layers draws nothing on the root board → empty (C9-07)", async () => {
+    expect(await fail("layers: {x: {a}}")).toBe("empty D2 diagram");
+  });
+  it("D2's own limit messages keep the worker (C9-02)", async () => {
+    const l: string[] = [];
+    for (let i = 0; i < 40; i++) for (let j = i + 1; j < 40; j++) l.push(`a${i} -> a${j}`);
+    const chain = Array.from({ length: 1100 }, (_, i) => `n${i} -> n${i + 1}`).join("\n");
+    const latex = `x: |latex\n${"a".repeat(5000)}\n|`;
+    for (const src of [l.join("\n"), chain, latex, "a -> {", ""]) {
+      const raw = await d2.renderSVG(src, D2_OPTIONS).then(d2Result).then(() => "rendered", (e: Error) => e.message);
+      expect(raw).not.toBe("rendered");
+      expect(d2DropsWorker(raw), raw).toBe(false);
+    }
+  });
 });
 
 describe("d2Diagnostics / d2Result", () => {
@@ -53,6 +67,11 @@ describe("d2Diagnostics / d2Result", () => {
     expect(d2Diagnostics("[]")).toBeNull();
     expect(d2Diagnostics('[{"x":1}]')).toBeNull();
     expect(d2Diagnostics('[{"errmsg":"index:3:4: bad"},{"errmsg":"other"}]')).toBe("line 3, column 4: bad\nother");
+  });
+  it("timeouts, crashes and unknown errors drop the worker; known errors keep it", () => {
+    for (const m of ["D2 diagram took too long", "D2 worker encountered an error", "D2 instance has been disposed", "boom"]) expect(d2DropsWorker(m), m).toBe(true);
+    for (const m of ['[{"errmsg":"index:1:1: x"}]', "empty D2 diagram", "D2 gave no SVG", "invalid character in diagram (U+0001, line 2)",
+      "failed to dagre layout: dagre layout object count 1101 exceeds safe limit of 1024"]) expect(d2DropsWorker(m), m).toBe(false);
   });
   it("output without <svg> or without drawing is an error", () => {
     expect(() => d2Result("oops")).toThrow("D2 gave no SVG");

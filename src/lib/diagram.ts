@@ -17,7 +17,9 @@ export const isDiagram = (p: string) => diagramKind(p) !== null;
 
 export const FRAME_URL = "/sandbox/diagram.html";
 export const FRAME_SANDBOX = "allow-scripts"; // never add allow-same-origin (T-HARD-01)
-const START_MS = 20000, RENDER_MS = 10000;
+// RENDER_MS: one render, from the frame's "started" message (C9-04). QUEUE_MS: longest wait for that message; the
+// running render's own timer restarts a hung frame long before, so this only catches a frame that stopped answering.
+const START_MS = 20000, RENDER_MS = 10000, QUEUE_MS = 120000;
 export const MAX_SVG = 10 * 1024 * 1024;
 const CACHE_ITEMS = 50, CACHE_CHARS = 20 * 1024 * 1024;
 
@@ -28,7 +30,8 @@ export function checkReply(d: unknown): { svg: string } | { error: string } {
   return { error: typeof r?.error === "string" ? r.error : "invalid diagram output" };
 }
 
-type Pending = { resolve: (svg: string) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> };
+type Timer = ReturnType<typeof setTimeout>;
+type Pending = { resolve: (svg: string) => void; reject: (e: Error) => void; timer: Timer; arm: (ms: number) => Timer };
 let frame: HTMLIFrameElement | null = null;
 let listener: ((e: MessageEvent) => void) | null = null;
 let ready: Promise<HTMLIFrameElement> | null = null;
@@ -81,6 +84,7 @@ function start(): Promise<HTMLIFrameElement> {
       if (typeof d?.id !== "number") return;
       const pend = pending.get(d.id);
       if (!pend) return;
+      if ((d as { started?: unknown }).started === true) { clearTimeout(pend.timer); pend.timer = pend.arm(RENDER_MS); return; }
       pending.delete(d.id); clearTimeout(pend.timer);
       const r = checkReply(e.data);
       if ("svg" in r) pend.resolve(r.svg); else pend.reject(new Error(r.error));
@@ -117,13 +121,14 @@ export async function renderDiagram(kind: DiagramKind, text: string): Promise<st
   const f = await start();
   const id = ++seq;
   const svg = await new Promise<string>((resolve, reject) => {
-    const timer = setTimeout(() => {
+    const arm = (ms: number) => setTimeout(() => {
       pending.delete(id);
       // C5-01: the frame renders one diagram at a time; a hanging one would block all later ones → restart.
       if (frame === f) reset("diagram renderer restarted");
       reject(new Error("diagram took too long (renderer restarted)"));
-    }, RENDER_MS);
-    pending.set(id, { resolve, reject, timer });
+    }, ms);
+    // Queued until the frame says "started" (C9-04); then RENDER_MS for the render itself.
+    pending.set(id, { resolve, reject, timer: arm(QUEUE_MS), arm });
     // "*": an opaque origin cannot be named; the text is not secret (it is the diagram source).
     f.contentWindow?.postMessage({ id, kind, text }, "*");
   });

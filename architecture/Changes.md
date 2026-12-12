@@ -41,6 +41,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - Minimum Rust version 1.80 → 1.94 (`rust-version`; required by tauri-plugin-dialog 2.9.0).
 
 ### Fixed
+- `make test`/`make lint`/`make ci` work on a clean tree (frontend built first); D2 is not reloaded after its own limit errors; several slow diagrams in one story no longer time out while waiting for each other; `show=both` keeps the source visible when the picture fails (C9-01, C9-02, C9-04, C9-05).
 - Diagrams: a fill or stroke with an external `url(…)` is drawn as `none` instead of inheriting a dark/black paint; nomnoml: huge diagrams no longer reported as empty, control characters reported with code point and line, odd classifier names give a clear error (C8-01..04).
 - Pikchr: `print` no longer breaks the picture; `&#11;`-style references, very long entity names and `&Tab;`/`&NewLine;` handled; huge diagrams shown at most 20 000 px (C7-01..04, C7-07).
 - `@embed code/graph.dot` shows code again (only `picture/` diagrams are drawn); Graphviz recovers after a failed load or a WebAssembly crash; Graphviz pictures at their intended size; invalid frame request answered at once (C6-01..03, C6-05, C6-06).

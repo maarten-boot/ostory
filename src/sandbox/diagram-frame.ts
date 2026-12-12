@@ -5,7 +5,7 @@ import mermaid from "mermaid";
 import type { Graphviz } from "@hpcc-js/wasm-graphviz";
 import { checkXmlText, cleanSvg, htmlEntitiesToXml, nomnomlResult, pikchrResult, sizeSvg } from "./svgsize";
 import { skinTable, wavedromSvg } from "./wavedrom-render";
-import { D2_OPTIONS, D2_RENDER_MS, d2Diagnostics, d2Result } from "./d2-render";
+import { D2_OPTIONS, D2_RENDER_MS, d2Diagnostics, d2DropsWorker, d2Result } from "./d2-render";
 
 mermaid.initialize({
   startOnLoad: false,
@@ -126,8 +126,9 @@ async function renderD2(text: string): Promise<string> {
     const msg = e instanceof Error ? e.message : String(e);
     const diag = d2Diagnostics(msg);
     if (diag !== null) throw new Error(diag);
-    if (!/^(empty D2 diagram|D2 gave no SVG)$|^invalid character/.test(msg)) {
+    if (d2DropsWorker(msg)) {
       if (d2 === p) d2 = null; // timeout, worker crash: start afresh next time
+      // D2 0.3.0 dispose() waits for init first: a worker whose init hangs lives on until the frame restarts (C9-03).
       inst.dispose().catch(() => { /* already gone */ });
     }
     throw e;
@@ -180,6 +181,8 @@ window.addEventListener("message", (e) => {
   const { id, kind, text } = d as { id: number; kind: string; text: string };
   // One render at a time: mermaid keeps global state while rendering.
   chain = chain.then(async () => {
+    // C9-04: tell the app the job starts now, so its render timer does not count the time spent in this queue.
+    window.parent.postMessage({ id, started: true }, "*");
     try {
       // cleanSvg: no scripts, event handlers, links or HTML in the output, whatever the renderer produced.
       const svg = sizeSvg(cleanSvg(await render(kind, text)));

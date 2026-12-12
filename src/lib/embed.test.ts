@@ -102,9 +102,25 @@ describe("T-PIC-02 picture embeds (S-FUN-42)", () => {
     expect(both).toContain("<pre><code>");
     expect(both.indexOf("<img")).toBeLessThan(both.indexOf("<pre>"));
     expect(renderMarkdown("@embed picture/m.mmd show=both\n", src({ "picture/m.mmd": { url: URL } }))).toContain("loading…");
+    // C9-05: picture fails → error, source still below it with show=both; picture-only embeds show just the error.
+    const bad = renderMarkdown("@embed picture/m.mmd show=both\n", src({ "picture/m.mmd": { error: "Parse error on line 1" }, ["src:picture/m.mmd"]: { content: SRC } }));
+    expect(bad).toContain("embed-error");
+    expect(bad).toContain("Parse error on line 1");
+    expect(bad).toContain("<pre><code>// ost:begin part");
+    expect(bad.indexOf("Parse error")).toBeLessThan(bad.indexOf("<pre>"));
+    const badD2 = renderMarkdown("@embed picture/t.d2 show=both\n", src({ "picture/t.d2": { content: "a -> b" }, ["src:picture/t.d2"]: { content: "a -> b" } }));
+    expect(badD2).toContain("diagram not rendered");
+    expect(badD2).toContain("<pre><code>a -&gt; b");
+    const only = renderMarkdown("@embed picture/m.mmd\n", src({ "picture/m.mmd": { error: "Parse error on line 1" } }));
+    expect(only).toContain("Parse error on line 1");
+    expect(only).not.toContain("<pre>");
     expect(renderMarkdown("@embed picture/m.mmd show=output\n", src({ "picture/m.mmd": { url: URL } }))).toContain("<img");
     const svg = renderMarkdown("@embed picture/p.svg show=code\n", src({ ["src:picture/p.svg"]: { content: "<svg onload=x/>" } }));
     expect(svg).toContain("&lt;svg onload=x/&gt;");
+    const d2code = renderMarkdown("@embed picture/t.d2 show=code\n", src({ ["src:picture/t.d2"]: { content: "a -> b: <x>" } })); // C9-08
+    expect(d2code).toContain("<pre><code>a -&gt; b: &lt;x&gt;");
+    expect(d2code).not.toContain("<img");
+    expect(embedTargets("@embed picture/t.d2 show=both\n")).toEqual(["picture/t.d2", "src:picture/t.d2"]);
     expect(renderMarkdown("@embed picture/w.wavedrom show=code\n", src({ ["src:picture/w.wavedrom"]: { error: "picture/w.wavedrom: not found" } }))).toContain("not found");
     expect(renderMarkdown("@embed picture/i.png show=code\n", src({}))).toContain("raster pictures have no source to show");
     expect(renderMarkdown("@embed picture/m.mmd#part show=both\n", src({}))).toContain("markers (#name) on pictures only with show=code");
@@ -131,6 +147,9 @@ describe("T-PIC-02 picture embeds (S-FUN-42)", () => {
     expect(embedFetch("picture/u.wavedrom")).toBe("diagram"); // S-FUN-47
     expect(embedFetch("picture/u.wavejson")).toBe("diagram");
     expect(embedFetch("picture/U.NOMNOML")).toBe("diagram"); // C8-08
+    expect(embedFetch("picture/t.d2")).toBe("diagram"); // S-FUN-49, C9-08
+    expect(embedFetch("picture/T.D2")).toBe("diagram");
+    expect(embedFetch("code/t.d2")).toBe("text");
     expect(embedFetch("picture/i.png")).toBe("raster");
     expect(embedFetch("picture/p.svg")).toBe("text");
     expect(embedFetch("code/graph.dot")).toBe("text");

@@ -257,6 +257,7 @@ const waiting = new Map();
 window.addEventListener("message", (e) => {
   if (e.source == null || e.source !== f.contentWindow) return;
   if (e.data && e.data.ready) { waiting.get("ready")?.(e.data.probe); return; }
+  if (e.data && e.data.started === true) return; // C9-04: job taken up; the reply follows
   waiting.get(e.data && e.data.id)?.(e.data);
 });
 const wait = (key, ms) => new Promise((res) => {
