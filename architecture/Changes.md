@@ -27,6 +27,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - Diagram preview shows "Rendering Mermaid/Graphviz diagram…" while drawing.
 - Pikchr diagrams (`.pikchr`, `.pic`): live preview and story embeds in the same sandbox; HTML entities in labels supported; Pikchr's own error message with caret.
 - nomnoml diagrams (`.nomnoml`): live preview and story embeds in the same sandbox; nomnoml's own parse error message.
+- WaveDrom diagrams (`.wavedrom`, `.wavejson`): timing, logic and register diagrams, live preview and story embeds in the same sandbox; WaveJSON read as JSON5 data (never run as JavaScript); all wavedrom skins; size limits against hangs.
+- `Makefile` with shortcuts (`make help`, `make run`, `make test`, `make release`, `make ci`).
 - `npm run check:sandbox`: diagram sandbox check in a real WebKitGTK webview incl. hostile diagrams (Linux; also in CI).
 - Mermaid 12.4.1 dependency (115 npm packages checked; F-01, F-15 override-ok; elkjs not shipped, F-14).
 - Each tab remembers its open item; kept per project across restarts (`projectState` in settings.json), last active tab restored.
@@ -73,3 +75,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - nomnoml 1.7.0 + graphre 0.1.3 added (MIT, pure JS, secure.software pass; TH16102 explained: escaped bidi characters in an unbundled CodeMirror file).
 - Sandbox check: expected nomnoml errors and `fill="none"` checks; unquoted handlers/links flagged again (C8-06).
 - Sandbox check: hostile nomnoml samples (style directives with external `url(`/`@import` — first renderer that puts them into attributes); event handlers and links found by attribute name, so ` onload=` inside an escaped value is not a false alarm.
+- wavedrom 3.11.1 + json5 2.2.3 added (8 packages, MIT/BSD/BlueOak; secure.software 7 pass, wavedrom warning SQ34302/TH17104 = false positive in unbundled files, F-17; sax BlueOak-1.0.0 not bundled, named override F-18). wavedrom's `eva`/`evaSource` (`new Function`) not used.
+- Sandbox check: WaveDrom samples (rich-text labels with handlers, scripts, `url(`/`@import`, external images/links, `feImage`, `foreignObject`, animations; JavaScript instead of data; size limits).
