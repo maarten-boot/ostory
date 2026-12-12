@@ -97,4 +97,24 @@ describe("nomnomlResult", () => {
     expect(() => nomnomlResult('<svg version="1.1" width="0.0" height="8.0" viewBox="0 0 0 8"></svg>')).toThrow("empty nomnoml diagram");
     expect(() => nomnomlResult("<svg></svg>")).toThrow("empty nomnoml diagram");
   });
+  it("C8-02: viewBox numbers with exponents and decimals", () => {
+    const vb = (v: string) => `<svg version="1.1" width="1" height="1" viewBox="${v}"></svg>`;
+    expect(nomnomlResult(vb("0 0 4e+300 4e+300"))).toBe(vb("0 0 4e+300 4e+300")); // huge: sizeSvg caps it
+    expect(nomnomlResult(vb("0 0 83 1e+21"))).toBe(vb("0 0 83 1e+21"));
+    expect(nomnomlResult(vb("0 0 1.5 2.5"))).toBe(vb("0 0 1.5 2.5"));
+    expect(() => nomnomlResult(vb("0 0 Infinity 8"))).toThrow("nomnoml diagram too large");
+    expect(() => nomnomlResult(vb("0 0 NaN 8"))).toThrow("empty nomnoml diagram");
+    expect(() => nomnomlResult(vb("0 0 83"))).toThrow("empty nomnoml diagram");
+  });
+});
+
+// C8-03: characters XML does not allow are reported with code point and line.
+import { checkXmlText } from "./svgsize";
+describe("checkXmlText", () => {
+  it("passes normal text, rejects control characters and lone surrogates", () => {
+    expect(() => checkXmlText("[A]\t->\r\n[B é 😀]")).not.toThrow();
+    expect(() => checkXmlText("[A]\n// x\u0001")).toThrow("invalid character in diagram (U+0001, line 2)");
+    expect(() => checkXmlText("[A\ud800]")).toThrow("U+D800, line 1");
+    expect(() => checkXmlText("\uffff")).toThrow("U+FFFF");
+  });
 });

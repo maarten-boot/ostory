@@ -14,7 +14,8 @@ Serves dist/ through a `tauri://` scheme with the production CSP from src-tauri/
     The frame CSP already blocks inline script, so the output check is the real test; negative controls
     (sanitiser removed → FAIL) are manual runs (T-HARD-03);
   - exact output for Pikchr entities (&Tab;, invalid numeric refs, long names) and print output, nomnoml
-    url() style removed and huge size capped;
+    url() fill/background → "none", huge sizes capped (incl. exponent viewBox);
+  - expected nomnoml errors (comment-only source, control character, prototype classifier name);
   - a self-test of the output rules (attribute url() flagged, escaped label text not).
 
 Needs: python3-gi with WebKit2 4.1 and Gtk 3, xvfb (headless). Build first: `npm run build`.
@@ -92,9 +93,18 @@ const EXPECT = [
   ['pik:box "&#11; &#55296; &#65535;" fit', ["&amp;#11;", "&amp;#55296;", "&amp;#65535;"], null],
   ['pik:box "&' + "a".repeat(40) + ';" fit', ["&amp;" + "a".repeat(40) + ";"], null],
   ['pik:print "hidden"; box "shown" fit', ["shown"], "hidden"],
-  // S-FUN-46: the url() fill is removed (the source text stays in <desc>, escaped); huge zoom capped (C7-07).
-  ['nom:#fill: url(https://example.com/p.png)\n[A]->[B]', ["<desc"], 'fill="url('],
-  ['nom:#zoom: 1e9\n#spacing: 1e7\n#fontSize: 1e6\n[A]->[B]', ['height="20000"'], null],
+  // S-FUN-46: the url() fill becomes "none" (C8-01: removed, the box would inherit a dark/black paint); the source
+  // text stays in <desc>, escaped. Huge spacing/font size capped (C7-07; #zoom has no effect on SVG, C8-07).
+  ['nom:#fill: url(https://example.com/p.png)\n[A]->[B]', ["<desc", 'fill="none"'], 'fill="url('],
+  ['nom:#background: url(https://example.com/b.png)\n[A]', ['fill="none"'], 'fill="url('],
+  ['nom:#spacing: 1e7\n#fontSize: 1e6\n[A]->[B]', ['height="20000"'], null],
+  ['nom:#padding: 1e300\n[A]', ['width="20000"'], null], // C8-02: viewBox "0 0 4e+300 4e+300"
+];
+// Expected errors (C8-02..04): [sample, text the error must contain].
+const EXPECT_ERROR = [
+  ["nom:// only a comment", "empty nomnoml diagram"],
+  ["nom:[A]\n// x\u0001", "invalid character in diagram (U+0001, line 2)"],
+  ["nom:[<constructor>A]", "unknown classifier or style name"],
 ];
 // C7-05: self-test of the output rules (nomnoml samples above now also emit url() in attributes, S-FUN-46).
 const SELFTEST = [
@@ -109,6 +119,10 @@ const SELFTEST = [
   ['<svg><a href="javascript:x"/></svg>', true],
   ['<svg><use href="#id"/></svg>', false],
   ['<svg><g font-family="x&quot; onload=&quot;y" data-name="z&quot; href=&quot;https://e/"/></svg>', false],
+  // C8-06: unquoted values.
+  ['<svg><g onload=x/></svg>', true],
+  ['<svg><a href=https://e/>x</a></svg>', true],
+  ['<svg><use href=#id/></svg>', false],
 ];
 const PROBE_OK = { origin: /^null$/, tauriInternals: /^undefined$/, webkitHandlers: /^undefined$/, webview2: /^undefined$/,
   ipcGlobal: /^undefined$/, parentDocument: /^blocked$/, invoke: /^(absent|refused)/ };
@@ -122,6 +136,10 @@ const ACTIVE = [
 // so " onload=" inside an escaped value (font-family="x&quot; onload=…", nomnoml) is text, not a handler.
 const attrsOf = (svg) => [...svg.matchAll(/<[A-Za-z][^>]*>/g)]
   .flatMap((tag) => [...tag[0].matchAll(/\s([^\s=<>"']+)\s*=\s*("[^"]*"|'[^']*')/g)].map((m) => [m[1], m[2]]));
+// C8-06: fallback for unquoted values (XMLSerializer always quotes, but the check should not depend on it): tag text
+// with quoted values blanked, then handler names and unquoted links.
+const UNQUOTED = [/\son[a-z]+\s*=/i, /\s(xlink:)?href\s*=\s*(?!["'#])/i];
+const unquotedOf = (svg) => [...svg.matchAll(/<[A-Za-z][^>]*>/g)].map((t) => t[0].replace(/"[^"]*"|'[^']*'/g, '""')).join("\n");
 const ACTIVE_ATTR = (name, value) =>
   /^on/i.test(name) ? name : /^(xlink:)?href$|:href$/i.test(name) && !/^["']\s*#/.test(value) ? `${name}=${value}` : null;
 // Loading CSS is checked in CSS and attribute values only (<style> contents, every attribute incl. style= and
@@ -135,6 +153,8 @@ const cssOf = (svg) => [
 const active = (svg) => {
   for (const re of ACTIVE) { const m = re.exec(svg); if (m) return m[0]; }
   for (const [n, v] of attrsOf(svg)) { const a = ACTIVE_ATTR(n, v); if (a) return a; }
+  const tags = unquotedOf(svg);
+  for (const re of UNQUOTED) { const m = re.exec(tags); if (m) return m[0]; }
   const css = cssOf(svg);
   for (const re of CSS_LOADING) { const m = re.exec(css); if (m) return m[0]; }
   return null;
@@ -198,6 +218,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     const texts = [...r.svg.matchAll(/<text\b[^>]*>([^<]*)</g)].map((m) => m[1]).join(" | ");
     for (const h of has) if (!r.svg.includes(h)) fails.push(`output lacks ${JSON.stringify(h)}: ${t} (text: ${texts})`);
     if (hasNot && r.svg.includes(hasNot)) fails.push(`output contains "${hasNot}": ${t}`);
+  }
+  for (const [t, want] of EXPECT_ERROR) {
+    const r = await render(t);
+    if (!r || typeof r.error !== "string" || !r.error.includes(want)) fails.push(`expected error "${want}": ${t} → ${r && (r.error || "picture")}`);
   }
   await new Promise((res) => setTimeout(res, 1500)); // late onerror/handlers
   if (pwned) fails.push(`script ran from a hostile diagram (${pwned}x)`);

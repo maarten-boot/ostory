@@ -37,6 +37,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - Minimum Rust version 1.80 → 1.94 (`rust-version`; required by tauri-plugin-dialog 2.9.0).
 
 ### Fixed
+- Diagrams: a fill or stroke with an external `url(…)` is drawn as `none` instead of inheriting a dark/black paint; nomnoml: huge diagrams no longer reported as empty, control characters reported with code point and line, odd classifier names give a clear error (C8-01..04).
 - Pikchr: `print` no longer breaks the picture; `&#11;`-style references, very long entity names and `&Tab;`/`&NewLine;` handled; huge diagrams shown at most 20 000 px (C7-01..04, C7-07).
 - `@embed code/graph.dot` shows code again (only `picture/` diagrams are drawn); Graphviz recovers after a failed load or a WebAssembly crash; Graphviz pictures at their intended size; invalid frame request answered at once (C6-01..03, C6-05, C6-06).
 - Diagrams: frame restarted after a hanging render; embeds no longer wait for the slowest one; message listener removed on restart; cache bounded by size; no render of the previous item's text after switching (C5-01..04, C5-07).
@@ -70,4 +71,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - Diagram output cleaning also removes attributes that load something (`fill="url(https://…)"`, `style` with `@import`); sandbox check checks every attribute again, self-tests its rules, exits with a clear message on WebKitGTK < 2.40 (C7-05, C7-06).
 - Sandbox check: hostile Pikchr samples; CSS load rules applied to CSS only; full result read from the page (long fail lists were cut off and shown as "timeout").
 - nomnoml 1.7.0 + graphre 0.1.3 added (MIT, pure JS, secure.software pass; TH16102 explained: escaped bidi characters in an unbundled CodeMirror file).
+- Sandbox check: expected nomnoml errors and `fill="none"` checks; unquoted handlers/links flagged again (C8-06).
 - Sandbox check: hostile nomnoml samples (style directives with external `url(`/`@import` — first renderer that puts them into attributes); event handlers and links found by attribute name, so ` onload=` inside an escaped value is not a false alarm.

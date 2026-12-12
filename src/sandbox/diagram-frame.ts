@@ -3,7 +3,7 @@
 // what the frame can reach (spike).
 import mermaid from "mermaid";
 import type { Graphviz } from "@hpcc-js/wasm-graphviz";
-import { cleanSvg, htmlEntitiesToXml, nomnomlResult, pikchrResult, sizeSvg } from "./svgsize";
+import { checkXmlText, cleanSvg, htmlEntitiesToXml, nomnomlResult, pikchrResult, sizeSvg } from "./svgsize";
 
 mermaid.initialize({
   startOnLoad: false,
@@ -85,8 +85,15 @@ async function render(kind: string, text: string): Promise<string> {
   if (kind === "nomnoml") {
     // S-FUN-46 (MIT, pure JS, loaded on first use). `renderSvg` does not resolve `#import` (no file access);
     // `document` only gives a <canvas> for text measuring. Errors are ParseError with line/column text.
+    // Synchronous: a very large diagram blocks the frame; the timeout cannot interrupt it (C8-05, like C6-09).
+    checkXmlText(text); // C8-03
     const nm = await import("nomnoml");
-    return nomnomlResult(nm.renderSvg(text, document));
+    try { return nomnomlResult(nm.renderSvg(text, document)); }
+    catch (e) {
+      // C8-04: classifier/style names like <constructor> hit Object.prototype inside nomnoml → TypeError.
+      if (e instanceof TypeError) throw new Error(`nomnoml error (unknown classifier or style name?): ${e.message}`);
+      throw e;
+    }
   }
   if (kind === "pikchr") {
     const pk = await loadPikchr();

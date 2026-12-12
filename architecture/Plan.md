@@ -83,7 +83,7 @@
 - [ ] WaveDrom (after nomnoml) — same 6 steps; wavedrom 3.11.1 MIT, 5 deps (onml, json5, tspan, logidrom, bit-field).
 - [ ] D2 (after WaveDrom) — same 6 steps; @terrastruct/d2 0.3.0 MPL-2.0, WASM.
 - [ ] draw.io (offline bundle) — reuse sandbox frame.
-- [ ] Spike: Graphviz layout in a Worker inside the frame (C6-09; needs `worker-src blob:` in frame CSP), so a huge graph cannot block the window.
+- [ ] Spike: Graphviz and nomnoml layout in a Worker inside the frame (C6-09, C8-05; needs `worker-src blob:` in frame CSP), so a huge graph cannot block the window.
 - [ ] Other textual picture languages (candidates, each needs S-SEC check; Pikchr done, S-FUN-45; nomnoml/WaveDrom/D2 above): svgbob (ASCII art → SVG, Rust, backend), Vega-Lite (charts, with sheets). Not suitable: ditaa (Java), Kroki (server), TikZ/gnuplot (external programs).
 - [ ] PlantUML (future option, user 2026-12-12; user has PlantUML experience): Java, so not in the frame; render via local Docker image (e.g. `plantuml/plantuml-server` or CLI `plantuml/plantuml -tsvg -pipe`), output SVG through `cleanSvg`/`sizeSvg`. Open: Docker optional dependency (detect, clear message when absent), image pinning by digest + S-SEC check of image, no network for the container (`--network none`), `!include`/`!includeurl` and file access disabled (`PLANTUML_SECURITY_PROFILE=SANDBOX`), timeout/memory limit.
 - [ ] Sheet viewer (then its embeds), code execution for `show=output`.

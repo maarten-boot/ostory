@@ -47,7 +47,11 @@ export function cleanSvg(svg: string): string {
       if (name.startsWith("on")) el.removeAttribute(a.name);
       else if ((name === "href" || name.endsWith(":href")) && !a.value.trim().startsWith("#")) el.removeAttribute(a.name);
       // C7-05: presentation attributes and style="" that load something (fill="url(https://…)", @import).
-      else if (loadsCss(a.value)) el.removeAttribute(a.name);
+      // C8-01: fill/stroke become "none" (removed, the shape would inherit the parent's paint: dark or black).
+      else if (loadsCss(a.value)) {
+        if (name === "fill" || name === "stroke") el.setAttribute(a.name, "none");
+        else el.removeAttribute(a.name);
+      }
     }
   }
   return new XMLSerializer().serializeToString(root);
@@ -62,11 +66,26 @@ export function pikchrResult(r: { svg: string; width: number }): string {
   return r.svg.slice(at);
 }
 
-/** S-FUN-46: nomnoml draws an empty diagram (no nodes) as a 0-wide SVG → an Error instead of an invisible picture. */
+/** S-FUN-46: nomnoml draws an empty diagram (no nodes) as a 0-wide SVG → an Error instead of an invisible picture.
+ *  C8-02: the viewBox holds raw JS numbers (`4e+300` for huge sizes) → parsed as numbers, not digits. */
 export function nomnomlResult(svg: string): string {
-  const vb = /^<svg\b[^>]*\sviewBox="[^"]*?([\d.]+)\s+([\d.]+)"/.exec(svg);
-  if (!vb || !(Number(vb[1]) > 0 && Number(vb[2]) > 0)) throw new Error("empty nomnoml diagram");
+  const vb = /^<svg\b[^>]*\sviewBox="\s*\S+\s+\S+\s+(\S+)\s+(\S+)\s*"/.exec(svg);
+  const w = Number(vb?.[1]), h = Number(vb?.[2]);
+  if (w === Infinity || h === Infinity) throw new Error("nomnoml diagram too large"); // huge finite sizes: sizeSvg caps them
+  if (!(w > 0 && h > 0)) throw new Error("empty nomnoml diagram");
   return svg;
+}
+
+/** C8-03: a character XML does not allow (control characters, lone surrogates) anywhere in the source would make the
+ *  output invalid (nomnoml copies the source into <desc>) → clear error with code point and line instead. */
+export function checkXmlText(text: string): void {
+  let line = 1;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.codePointAt(i)!;
+    if (c > 0xffff) i++;
+    if (c === 0xa) line++;
+    else if (!xmlChar(c)) throw new Error(`invalid character in diagram (U+${c.toString(16).toUpperCase().padStart(4, "0")}, line ${line})`);
+  }
 }
 
 const XML_ENTITIES = new Set(["amp", "lt", "gt", "quot", "apos"]);
