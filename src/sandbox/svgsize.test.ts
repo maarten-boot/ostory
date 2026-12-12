@@ -56,6 +56,12 @@ describe("diagramKind", () => {
     expect(diagramKind("picture/a.wave")).toBeNull();
     expect(diagramKind("picture/wavedrom")).toBeNull();
   });
+  it("T-PIC-20 (S-FUN-49): D2 .d2", () => {
+    expect(diagramKind("picture/a.d2")).toBe("d2");
+    expect(diagramKind("picture/a.D2")).toBe("d2");
+    expect(diagramKind("picture/a.d2.txt")).toBeNull();
+    expect(diagramKind("picture/d2")).toBeNull();
+  });
 });
 
 // T-PIC-14 (S-FUN-45): Pikchr error text becomes an Error, SVG passes.

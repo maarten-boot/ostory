@@ -28,7 +28,7 @@ export default defineConfig({
     emptyOutDir: false,
     copyPublicDir: false,
     sourcemap: false,
-    chunkSizeWarningLimit: 8000,
+    chunkSizeWarningLimit: 12000, // D2 (S-FUN-49): WASM inline, 5.4 MB
     lib: { entry: "src/sandbox/diagram-frame.ts", formats: ["iife"], name: "OstoryDiagram", fileName: () => "diagram.js" },
     rolldownOptions: { output: { inlineDynamicImports: true } },
   },

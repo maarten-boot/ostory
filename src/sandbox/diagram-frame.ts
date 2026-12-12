@@ -1,10 +1,11 @@
-// S-FUN-26 / S-FUN-43..47: diagram renderers (Mermaid, Graphviz, Pikchr, nomnoml, WaveDrom) inside the sandboxed frame. Talks to
+// S-FUN-26 / S-FUN-43..47, S-FUN-49: diagram renderers (Mermaid, Graphviz, Pikchr, nomnoml, WaveDrom, D2) inside the sandboxed frame. Talks to
 // the app only via postMessage: in {id, kind, text} → out {id, svg} | {id, error}. Also reports a probe of
 // what the frame can reach (spike).
 import mermaid from "mermaid";
 import type { Graphviz } from "@hpcc-js/wasm-graphviz";
 import { checkXmlText, cleanSvg, htmlEntitiesToXml, nomnomlResult, pikchrResult, sizeSvg } from "./svgsize";
 import { skinTable, wavedromSvg } from "./wavedrom-render";
+import { D2_OPTIONS, D2_RENDER_MS, d2Diagnostics, d2Result } from "./d2-render";
 
 mermaid.initialize({
   startOnLoad: false,
@@ -97,7 +98,44 @@ function loadWavedrom(): Promise<WaveDromLoaded> {
   return wavedrom;
 }
 
+// D2 (S-FUN-49, F-19): WebAssembly in its own module Worker (Blob URL, frame CSP `worker-src blob:`), loaded on
+// first use. Layout runs off this thread, so a slow diagram cannot block the frame; after D2_RENDER_MS, a worker
+// crash or any non-diagnostic error the worker is terminated and the next render starts a new one.
+let d2: Promise<import("@d2lang/d2").D2> | null = null;
+function loadD2(): Promise<import("@d2lang/d2").D2> {
+  if (!d2) {
+    const p = import("@d2lang/d2").then((m) => new m.D2());
+    p.catch(() => { if (d2 === p) d2 = null; });
+    d2 = p;
+  }
+  return d2;
+}
+
+async function renderD2(text: string): Promise<string> {
+  checkXmlText(text);
+  const p = loadD2();
+  const inst = await p;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const svg = await Promise.race([
+      inst.renderSVG(text, D2_OPTIONS),
+      new Promise<never>((_, rej) => { timer = setTimeout(() => rej(new Error("D2 diagram took too long")), D2_RENDER_MS); }),
+    ]);
+    return htmlEntitiesToXml(d2Result(svg), decodeEntity);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    const diag = d2Diagnostics(msg);
+    if (diag !== null) throw new Error(diag);
+    if (!/^(empty D2 diagram|D2 gave no SVG)$|^invalid character/.test(msg)) {
+      if (d2 === p) d2 = null; // timeout, worker crash: start afresh next time
+      inst.dispose().catch(() => { /* already gone */ });
+    }
+    throw e;
+  } finally { clearTimeout(timer); }
+}
+
 async function render(kind: string, text: string): Promise<string> {
+  if (kind === "d2") return renderD2(text);
   if (kind === "wavedrom") {
     // S-FUN-47. Synchronous like nomnoml; sizes that would hang it are refused first (WAVEDROM_LIMITS).
     const { wd, skins, parse } = await loadWavedrom();

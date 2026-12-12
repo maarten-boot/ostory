@@ -94,7 +94,7 @@
   // last good picture stays and the error is shown above it.
   let diagramError = $state("");
   let rendering: DiagramKind | null = $state(null);
-  const KIND_NAME: Record<DiagramKind, string> = { mermaid: "Mermaid", graphviz: "Graphviz", pikchr: "Pikchr", nomnoml: "nomnoml", wavedrom: "WaveDrom" };
+  const KIND_NAME: Record<DiagramKind, string> = { mermaid: "Mermaid", graphviz: "Graphviz", pikchr: "Pikchr", nomnoml: "nomnoml", wavedrom: "WaveDrom", d2: "D2" };
   let diagramGen = 0;
   let diagramTimer: ReturnType<typeof setTimeout> | undefined;
   $effect(() => {

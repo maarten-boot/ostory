@@ -1,8 +1,8 @@
-// S-FUN-43/44/45/46/47: text diagrams (Mermaid, Graphviz, Pikchr, nomnoml, WaveDrom) rendered in a sandboxed frame (S-FUN-26). The frame has an opaque origin
+// S-FUN-43/44/45/46/47/49: text diagrams (Mermaid, Graphviz, Pikchr, nomnoml, WaveDrom, D2) rendered in a sandboxed frame (S-FUN-26). The frame has an opaque origin
 // (sandbox="allow-scripts", no allow-same-origin), its own CSP without network/IPC, and only postMessage.
 // The returned SVG is shown through <img> (data: URL), like any other SVG picture.
 
-export type DiagramKind = "mermaid" | "graphviz" | "pikchr" | "nomnoml" | "wavedrom";
+export type DiagramKind = "mermaid" | "graphviz" | "pikchr" | "nomnoml" | "wavedrom" | "d2";
 /** Diagram language of a picture item by extension, or null. */
 export function diagramKind(p: string): DiagramKind | null {
   if (/\.mmd$/i.test(p)) return "mermaid";
@@ -10,6 +10,7 @@ export function diagramKind(p: string): DiagramKind | null {
   if (/\.(pikchr|pic)$/i.test(p)) return "pikchr";
   if (/\.nomnoml$/i.test(p)) return "nomnoml";
   if (/\.(wavedrom|wavejson)$/i.test(p)) return "wavedrom";
+  if (/\.d2$/i.test(p)) return "d2";
   return null;
 }
 export const isDiagram = (p: string) => diagramKind(p) !== null;

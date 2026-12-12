@@ -21,7 +21,10 @@ describe("tauri.conf.json", () => {
       expect(csp).toContain("object-src 'none'");
       expect(directive(csp, "frame-src")).toBe("frame-src 'self'");
       expect(directive(csp, "frame-ancestors")).toBe("frame-ancestors 'self'");
+      // S-FUN-49: D2's Worker comes from a Blob URL in the diagram frame, which is also under this policy.
+      expect(directive(csp, "worker-src")).toBe("worker-src blob:");
     }
+    expect(directive(conf.app.security.devCsp, "worker-src")).toBe("worker-src blob:");
     // C5-06: each platform names only its own app origin in script-src.
     expect(directive(conf.app.security.csp, "script-src")).toBe("script-src 'self' tauri://localhost 'wasm-unsafe-eval'");
     expect(directive(win.app.security.csp, "script-src")).toBe("script-src 'self' http://tauri.localhost 'wasm-unsafe-eval'");

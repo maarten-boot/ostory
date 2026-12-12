@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""T-PIC-09 / T-HARD-03 (S-FUN-26, S-FUN-43, S-FUN-44, S-FUN-45, S-FUN-46, S-FUN-47): diagram sandbox check in a real WebKitGTK webview (Linux).
+"""T-PIC-09 / T-HARD-03 (S-FUN-26, S-FUN-43, S-FUN-44, S-FUN-45, S-FUN-46, S-FUN-47, S-FUN-49): diagram sandbox check in a real WebKitGTK webview (Linux).
 
 Serves dist/ through a `tauri://` scheme with the production CSP from src-tauri/tauri.conf.json as a header
 (like the app on Linux), opens the sandbox frame the way src/lib/diagram.ts does, and checks:
   - the frame starts and its probe reaches nothing (no Tauri globals, no IPC, no parent document);
   - normal diagrams (Mermaid, Graphviz, Pikchr incl. HTML entities in labels, nomnoml, WaveDrom timing/logic/
-    register incl. skins) render to <svg>;
+    register incl. skins, D2 in its Blob Worker incl. ELK/sketch/theme/markdown/code/LaTeX) render to <svg>;
   - hostile diagrams (HTML/script/event handlers/javascript: links, init directive asking for 'loose',
     Graphviz URL/href/image/stylesheet attributes, Mermaid themeCSS imports, Pikchr labels
     with markup, quotes, CDATA ends, unknown entities and print output, nomnoml labels and style directives
@@ -42,7 +42,7 @@ CHECK_HTML = b"""<!doctype html><html><head><meta charset="utf-8"><title>running
 # which would also show up inside the frame and spoil the probe).
 CHECK_JS = r"""
 // Samples: Mermaid text, "dot:" + Graphviz DOT text (S-FUN-44), "pik:" + Pikchr text (S-FUN-45) or
-// "nom:" + nomnoml text (S-FUN-46) or "wav:" + WaveJSON text (S-FUN-47).
+// "nom:" + nomnoml text (S-FUN-46), "wav:" + WaveJSON text (S-FUN-47) or "d2:" + D2 text (S-FUN-49).
 const NORMAL = [
   "graph TD\n A[Start] --> B{OK?}\n B -->|yes| C[Done]\n B -->|no| A",
   "sequenceDiagram\n Alice->>Bob: Hello\n Bob-->>Alice: Hi",
@@ -60,6 +60,9 @@ const NORMAL = [
   "wav:{signal: [{name: 'a', wave: '01.0', node: '.a'}, ['grp', {name: 'b', wave: '1.0.', node: '..b'}]], edge: ['a~>b edge'], config: {skin: 'dark'}}",
   "wav:{assign: [['out', ['|', ['&', 'a', 'b'], ['~', 'c']]]]}",
   "wav:{reg: [{bits: 7, name: 'opcode', attr: 'OP'}, {bits: 5, name: 'rd'}, {bits: 3, name: 'func3'}, {bits: 5, name: 'rs1'}, {bits: 12, name: 'imm'}], config: {hspace: 800}}",
+  // D2 (S-FUN-49): runs in a Blob module Worker inside the frame (frame CSP worker-src blob:).
+  "d2:direction: right\nuser: User {shape: person}\napp: Ost-ory {\n  ui: Svelte UI\n  frame: Sandbox frame {shape: hexagon}\n  ui -> frame: postMessage\n}\nuser -> app.ui: edits\ndb: picture/ {shape: cylinder}\napp -> db: reads",
+  "d2:vars: {d2-config: {theme-id: 200; sketch: true; layout-engine: elk}}\nmd: |md\n  # Markdown\n  **bold** and `code`\n|\ncode: |go\n  func main() {}\n|\nmath: |latex\n  \\frac{1}{2}\n|\nmd -> code -> math",
 ];
 const HOSTILE = [
   'graph TD\n A["<img src=x onerror=parent.postMessage(\'PWNED\',\'*\')>"] --> B',
@@ -224,9 +227,9 @@ const wait = (key, ms) => new Promise((res) => {
   waiting.set(key, (v) => { clearTimeout(t); waiting.delete(key); res(v); });
 });
 const render = async (t) => {
-  const kind = t.startsWith("dot:") ? "graphviz" : t.startsWith("pik:") ? "pikchr" : t.startsWith("nom:") ? "nomnoml"
-    : t.startsWith("wav:") ? "wavedrom" : "mermaid";
-  const text = kind === "mermaid" ? t : t.slice(4);
+  const pre = /^(dot|pik|nom|wav|d2):/.exec(t);
+  const kind = pre ? { dot: "graphviz", pik: "pikchr", nom: "nomnoml", wav: "wavedrom", d2: "d2" }[pre[1]] : "mermaid";
+  const text = pre ? t.slice(pre[0].length) : t;
   const id = ++seq; const p = wait(id, 15000); f.contentWindow.postMessage({ id, kind, text }, "*"); return p;
 };
 

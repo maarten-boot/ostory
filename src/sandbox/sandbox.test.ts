@@ -22,6 +22,7 @@ describe("T-HARD-01 diagram sandbox settings", () => {
     for (const d of ["default-src 'none'", "connect-src 'none'", "form-action 'none'", "base-uri 'none'", "img-src data:"]) expect(csp).toContain(d);
     expect(csp).not.toMatch(/script-src[^;]*('self'|'unsafe-inline'|'unsafe-eval'|\*)/);
     expect(csp).toMatch(/script-src[^;]*'wasm-unsafe-eval'/); // Graphviz WebAssembly (S-FUN-44)
+    expect(/worker-src [^;]*/.exec(csp)?.[0]).toBe("worker-src blob:"); // D2 Worker only (S-FUN-49), never 'self'/*
     expect(html).toMatch(/<script src="diagram\.js"><\/script>/); // classic script, no module
   });
   it("replies: only <svg> within the size limit, else error text", () => {
