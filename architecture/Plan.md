@@ -72,9 +72,19 @@
     4. [x] diagram-frame.ts `render()` case `pikchr`; `diagramKind()` + tests; output through `cleanSvg`/`sizeSvg` — 2026-12-11: `.pikchr` + `.pic` (`.pic` to confirm), lazy load, PLAINTEXT_ERRORS → `pikchrResult()` (error text, empty diagram), WASM crash drops instance; Editor label "Rendering Pikchr diagram…"; T-PIC-14 auto. Not yet run in WebKit (step 5).
     5. [x] WebKit check: normal + hostile Pikchr samples — 2026-12-12: 2 normal + 6 hostile Pikchr samples, PASS (19/19 hostile rendered, clean). Found + fixed: HTML entities from Pikchr labels broke the XML view (`htmlEntitiesToXml`); check's CSS rules scoped to real CSS; result read via `evaluate_javascript` (title truncation hid negative-control results).
     6. [x] Spec S-FUN-45, TestCases T-PIC-14/15, Changes — 2026-12-12; [x] manual test T-PIC-15 in the release build (user, pass 2026-12-12).
+- [ ] **nomnoml (S-FUN-46, started 2026-12-12)** — pictures step 2d, reuse sandbox frame (kind `nomnoml`, extension `.nomnoml`). Order agreed 2026-12-12: nomnoml → WaveDrom → D2, then THIRD-PARTY-NOTICES, then architecture outline.
+  - Steps (same as Pikchr):
+    1. [x] `npm pack` nomnoml 1.7.0 + graphre 0.1.3 (inspect only) — 2026-12-12: pure JS, MIT both, no eval/Function/Worker/fetch; text + attributes XML-escaped; `#import` only via `processImports`/`compileFile` (not called by `renderSvg`); style directives (`#fill`, `#stroke`, `#font`, `#.class: fill=…`) go into attributes → hostile `url(` samples in step 5. Details in DependencyReview "nomnoml candidates".
+    2. [ ] secure.software lookup (nomnoml 1.7.0, graphre 0.1.3) → DependencyReview + check-log row.
+    3. [ ] Install with user OK.
+    4. [ ] diagram-frame.ts `render()` case `nomnoml` (`renderSvg(code, document)`), `diagramKind()` + tests; `ParseError` → plain-text error; output through `cleanSvg`/`sizeSvg`.
+    5. [ ] WebKit check: normal + hostile nomnoml samples (labels with markup, `#fill: url(…)`, `#font` injection, `#import`, huge `#zoom`/`#spacing`).
+    6. [ ] Spec S-FUN-46, TestCases, Changes; manual test in the release build.
+- [ ] WaveDrom (after nomnoml) — same 6 steps; wavedrom 3.11.1 MIT, 5 deps (onml, json5, tspan, logidrom, bit-field).
+- [ ] D2 (after WaveDrom) — same 6 steps; @terrastruct/d2 0.3.0 MPL-2.0, WASM.
 - [ ] draw.io (offline bundle) — reuse sandbox frame.
 - [ ] Spike: Graphviz layout in a Worker inside the frame (C6-09; needs `worker-src blob:` in frame CSP), so a huge graph cannot block the window.
-- [ ] Other textual picture languages (candidates, each needs S-SEC check; Pikchr done, S-FUN-45): svgbob (ASCII art → SVG, Rust, backend), WaveDrom (timing), nomnoml (UML), D2 (WASM, MPL-2.0), Vega-Lite (charts, with sheets). Not suitable: PlantUML/ditaa (Java), Kroki (server), TikZ/gnuplot (external programs).
+- [ ] Other textual picture languages (candidates, each needs S-SEC check; Pikchr done, S-FUN-45; nomnoml/WaveDrom/D2 above): svgbob (ASCII art → SVG, Rust, backend), Vega-Lite (charts, with sheets). Not suitable: PlantUML/ditaa (Java), Kroki (server), TikZ/gnuplot (external programs).
 - [ ] Sheet viewer (then its embeds), code execution for `show=output`.
 - [ ] Architecture outline (components, data flow).
 

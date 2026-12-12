@@ -113,6 +113,19 @@ Installed in cce7996 (lockfile = exactly the checked set, see check log). Resolv
 - No new finding (TH30106 only informational, as for earlier packages).
 - Installed 2026-12-11 with user OK (`--ignore-scripts`, exact): lockfile +1 package (pikchr-js 0.1.4, sha512 integrity, bin links only), installed files identical to the inspected tarball.
 
+## nomnoml candidates — inspection 2026-12-12
+
+`npm pack` into scratch, inspected only (no install scripts, code not run). Only one npm package renders nomnoml.
+
+| Package | Version | Package licence | Build | Runtime surface | Verdict |
+|---|---|---|---|---|---|
+| nomnoml | 1.7.0 (2024-12-14) | MIT (Daniel Kallin) | pure JS, UMD `dist/nomnoml.js` (72 KB), 1 dep (graphre); repo active (last commit 2026-05, not archived) | `renderSvg(code, document)` builds SVG strings; text and attribute values XML-escaped (`xmlEncode`: & < > " '); `document` only used for a measuring `<canvas>`; `require('fs'/'path')` only in `compileFile` (Node; not used); `#import` resolved only by `processImports`/`processAsyncImports` (not called by `renderSvg`); full source copied into `<desc>` (escaped); errors `ParseError` with line/column text. Package also ships webapp (`dist/webapp.js`, `index.html`, CodeMirror copy) and CLI `dist/nomnoml-cli.js` — none bundled (only `main`) | chosen |
+| graphre | 0.1.3 (2022-05) | MIT (dagre fork; header Chris Pettitt MIT) | pure JS `dist/graphre.js` (39 KB), 0 deps; repo last push 2020 | layout only, no DOM/network/eval | dependency of nomnoml |
+
+- No eval/`new Function`/Worker/dynamic import/fetch/XHR/`innerHTML`/storage in either.
+- User-controlled style values reach SVG attributes unchanged except escaping: `#fill`, `#stroke`, `#font`, `#background`, custom styles `#.name: fill=… stroke=…` → `fill="url(https://…)"` possible; `cleanSvg` already removes attributes with external `url(` (C7-05). Covered by hostile samples in step 5.
+- Root `<svg>` has `xmlns:xlink`/`xmlns:ev` namespaces but no links or event attributes are emitted.
+
 ## Folder dialog dependencies — check 2026-12-10
 
 npm: `@tauri-apps/plugin-dialog` 2.9.0 (only dependency `@tauri-apps/api` ^2.13.0, already installed) → 1 new package.
@@ -178,3 +191,4 @@ Informational (pass, noted):
 | 2026-12-11 | install @hpcc-js/wasm-graphviz 1.32.1 (S-FUN-44) | `npm install` (ignore-scripts); lockfile diff; npm audit; `npm run licenses` | +1 package (no deps) | lockfile = only the checked package; npm audit 0; licences ok (212) |
 | 2026-12-11 | Pikchr (pictures step 2c) | `npm pack` inspection of pikchr-js 0.1.4 and pikchr-wasm 2.0.1 (not executed); wasm-objdump of inline WASM; pikchr.org timeline; secure.software web lookup | pikchr-js 0.1.4, 0 deps | pass, 0 issues except TH30106 (low popularity, info); 0BSD; bundled Pikchr = current trunk a7f1c35bc0; no finding |
 | 2026-12-11 | install pikchr-js 0.1.4 (S-FUN-45, step 3) | `npm install` (ignore-scripts, save-exact); lockfile diff; `diff -r` vs fresh `npm pack`; npm audit; `npm run licenses` | +1 package = exactly the checked one | identical files; npm audit 0; licences ok (213) |
+| 2026-12-12 | nomnoml (pictures step 2d) | `npm pack` inspection of nomnoml 1.7.0 and graphre 0.1.3 (not executed); GitHub repo activity | nomnoml 1.7.0 + graphre 0.1.3 | inspection ok (MIT, pure JS, escaped output); secure.software pending (step 2) |
