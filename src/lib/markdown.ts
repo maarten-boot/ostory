@@ -69,8 +69,13 @@ export interface RenderEnv {
 
 /** Folders whose items are shown as text (markdown or code). Pictures: isImage below; sheets later. */
 export const TEXT_EMBED_DIRS = ["story", "text", "code"];
-/** Picture embeds shown as images (S-FUN-42, diagrams S-FUN-43/44/45/46); other picture formats (draw.io) later. */
+/** Picture embeds shown as images (S-FUN-42, diagrams S-FUN-43..47); other picture formats (draw.io) later. */
 const isImage = (p: string) => p.startsWith("picture/") && (isSvg(p) || isRaster(p) || isDiagram(p));
+/** S-FUN-48: a text picture (SVG, diagram source) embedded with `show=code|both` also needs its source text. Its
+ *  sources entry is keyed `src:<path>` (paths cannot hold ":"), next to the `<path>` entry of the drawn picture. */
+export const SOURCE_KEY = "src:";
+const pictureShowsCode = (e: Embed) => e.show === "code" || e.show === "both";
+const pictureShowsImage = (e: Embed) => e.show !== "code";
 
 /** How the Editor fetches an embed target (C6-01): raster bytes, diagram rendered in the sandbox (only under
  *  `picture/` — `code/graph.dot` stays code), or text. */
@@ -129,19 +134,38 @@ function renderEmbed(md: Md, e: Embed | { error: string }, env: RenderEnv): stri
     const what = top === "picture" ? `.${e.path.split(".").pop()} pictures` : `${top} embeds`;
     return box("", `⧉ ${label} — ${esc(what)} not rendered yet`, e.path);
   }
-  if (image && e.name) return box(" embed-error", `⚠ ${label}: markers (#name) are not supported for pictures`, e.path);
+  const caption = `<div class="embed-caption">⧉ ${label}</div>`;
+  const codeBlock = (part: string) => `<pre><code>${esc(part.endsWith("\n") ? part : part + "\n")}</code></pre>`;
+  if (image) {
+    // S-FUN-48: show=code → source as code block (markers allowed), show=both → picture + source, else picture.
+    if (isRaster(e.path) && pictureShowsCode(e)) return box(" embed-error", `⚠ ${label}: raster pictures have no source to show (show=code|both)`, e.path);
+    if (e.name && e.show !== "code") return box(" embed-error", `⚠ ${label}: markers (#name) on pictures only with show=code`, e.path);
+    let img = "", code = "";
+    if (pictureShowsImage(e)) {
+      const src = env.sources?.get(e.path);
+      if (!src) return box("", `⧉ ${label} — loading…`, e.path);
+      if ("error" in src) return box(" embed-error", `⚠ ${label}: ${esc(src.error)}`, e.path);
+      // Diagrams: the Editor renders them in the sandbox and passes a data: URL; source text is never shown as SVG.
+      if (!("url" in src) && isDiagram(e.path)) return box(" embed-error", `⚠ ${label}: diagram not rendered`, e.path);
+      const url = "url" in src ? src.url : svgDataUrl(src.content);
+      // blob: URLs come from the Editor (createObjectURL); data: from svgDataUrl. Anything else is refused.
+      if (!/^(blob:|data:image\/svg\+xml;base64,)/.test(url)) return box(" embed-error", `⚠ ${label}: invalid image source`, e.path);
+      img = `<img src="${esc(url)}" alt="${label}">`;
+    }
+    if (pictureShowsCode(e)) {
+      const src = env.sources?.get(SOURCE_KEY + e.path);
+      if (!src) return box("", `⧉ ${label} — loading…`, e.path);
+      if ("error" in src) return box(" embed-error", `⚠ ${label}: ${esc(src.error)}`, e.path);
+      if (!("content" in src)) return box(" embed-error", `⚠ ${label}: not a text item`, e.path);
+      const part = e.name ? extractMarker(src.content, e.name) : src.content;
+      if (typeof part !== "string") return box(" embed-error", `⚠ ${label}: ${esc(part.error)}`, e.path);
+      code = codeBlock(part);
+    }
+    return box(code ? (img ? " embed-img embed-code" : " embed-code") : " embed-img", caption + img + code, e.path);
+  }
   const src = env.sources?.get(e.path);
   if (!src) return box("", `⧉ ${label} — loading…`, e.path);
   if ("error" in src) return box(" embed-error", `⚠ ${label}: ${esc(src.error)}`, e.path);
-  const caption = `<div class="embed-caption">⧉ ${label}</div>`;
-  if (image) {
-    // Diagrams: the Editor renders them in the sandbox and passes a data: URL; source text is never shown as SVG.
-    if (!("url" in src) && isDiagram(e.path)) return box(" embed-error", `⚠ ${label}: diagram not rendered`, e.path);
-    const url = "url" in src ? src.url : svgDataUrl(src.content);
-    // blob: URLs come from the Editor (createObjectURL); data: from svgDataUrl. Anything else is refused.
-    if (!/^(blob:|data:image\/svg\+xml;base64,)/.test(url)) return box(" embed-error", `⚠ ${label}: invalid image source`, e.path);
-    return box(" embed-img", caption + `<img src="${esc(url)}" alt="${label}">`, e.path);
-  }
   if (!("content" in src)) return box(" embed-error", `⚠ ${label}: not a text item`, e.path);
   const part = e.name ? extractMarker(src.content, e.name) : src.content;
   if (typeof part !== "string") return box(" embed-error", `⚠ ${label}: ${esc(part.error)}`, e.path);
@@ -150,18 +174,24 @@ function renderEmbed(md: Md, e: Embed | { error: string }, env: RenderEnv): stri
   }
   // Code (or text shown as code). Output needs code execution (S-FUN-12, later).
   const show = e.show ?? "code";
-  const code = show === "output" ? "" : `<pre><code>${esc(part.endsWith("\n") ? part : part + "\n")}</code></pre>`;
+  const code = show === "output" ? "" : codeBlock(part);
   const out = show === "code" ? "" : `<div class="embed-output">output: not available yet (code execution comes later)</div>`;
   return box(" embed-code", caption + code + out, e.path);
 }
 
-/** Embed targets of a document that the preview can show as text (to fetch before rendering). */
+/** Embed targets of a document to fetch before rendering: item paths, and `src:<path>` for the source text of
+ *  a text picture shown with show=code|both (S-FUN-48; a picture only shown as code is not drawn). */
 export function embedTargets(src: string): string[] {
   const out = new Set<string>();
   for (const line of src.split("\n")) {
     if (!line.trimStart().startsWith("@embed")) continue;
     const e = parseEmbed(line);
-    if (e && !("error" in e) && (TEXT_EMBED_DIRS.includes(e.path.split("/")[0]) || isImage(e.path))) out.add(e.path);
+    if (!e || "error" in e) continue;
+    if (TEXT_EMBED_DIRS.includes(e.path.split("/")[0])) out.add(e.path);
+    else if (isImage(e.path)) {
+      if (pictureShowsImage(e)) out.add(e.path);
+      if (pictureShowsCode(e) && !isRaster(e.path)) out.add(SOURCE_KEY + e.path);
+    }
   }
   return [...out];
 }

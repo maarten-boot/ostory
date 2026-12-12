@@ -82,8 +82,33 @@ describe("T-PIC-02 picture embeds (S-FUN-42)", () => {
     expect(bad).not.toContain("<img");
   });
   it("#name on a picture is an error; read error shown", () => {
-    expect(renderMarkdown("@embed picture/p.svg#x\n", src({}))).toContain("not supported for pictures");
+    expect(renderMarkdown("@embed picture/p.svg#x\n", src({}))).toContain("markers (#name) on pictures only with show=code");
     expect(renderMarkdown("@embed picture/i.png\n", src({ "picture/i.png": { error: "picture/i.png: not found" } }))).toContain("not found");
+  });
+  it("T-EMB-04 (S-FUN-48): picture source as code with show=code|both, no copy in code/", () => {
+    const SRC = "// ost:begin part\ngraph TD; A--><b>B</b>\n// ost:end\n";
+    const URL = "data:image/svg+xml;base64,PHN2Zy8+";
+    expect(embedTargets("@embed picture/m.mmd show=code\n")).toEqual(["src:picture/m.mmd"]); // not drawn
+    expect(embedTargets("@embed picture/m.mmd show=both\n")).toEqual(["picture/m.mmd", "src:picture/m.mmd"]);
+    expect(embedTargets("@embed picture/m.mmd show=output\n@embed picture/m.mmd\n")).toEqual(["picture/m.mmd"]);
+    expect(embedTargets("@embed picture/i.png show=code\n")).toEqual([]);
+    const code = renderMarkdown("@embed picture/m.mmd show=code\n", src({ ["src:picture/m.mmd"]: { content: SRC } }));
+    expect(code).toContain("<pre><code>// ost:begin part\ngraph TD; A--&gt;&lt;b&gt;B&lt;/b&gt;");
+    expect(code).not.toContain("<img");
+    const part = renderMarkdown("@embed picture/m.mmd#part show=code\n", src({ ["src:picture/m.mmd"]: { content: SRC } }));
+    expect(part).toContain("<pre><code>graph TD; A--&gt;&lt;b&gt;B&lt;/b&gt;\n</code></pre>");
+    const both = renderMarkdown("@embed picture/m.mmd show=both\n", src({ "picture/m.mmd": { url: URL }, ["src:picture/m.mmd"]: { content: SRC } }));
+    expect(both).toContain(`<img src="${URL}"`);
+    expect(both).toContain("<pre><code>");
+    expect(both.indexOf("<img")).toBeLessThan(both.indexOf("<pre>"));
+    expect(renderMarkdown("@embed picture/m.mmd show=both\n", src({ "picture/m.mmd": { url: URL } }))).toContain("loading…");
+    expect(renderMarkdown("@embed picture/m.mmd show=output\n", src({ "picture/m.mmd": { url: URL } }))).toContain("<img");
+    const svg = renderMarkdown("@embed picture/p.svg show=code\n", src({ ["src:picture/p.svg"]: { content: "<svg onload=x/>" } }));
+    expect(svg).toContain("&lt;svg onload=x/&gt;");
+    expect(renderMarkdown("@embed picture/w.wavedrom show=code\n", src({ ["src:picture/w.wavedrom"]: { error: "picture/w.wavedrom: not found" } }))).toContain("not found");
+    expect(renderMarkdown("@embed picture/i.png show=code\n", src({}))).toContain("raster pictures have no source to show");
+    expect(renderMarkdown("@embed picture/m.mmd#part show=both\n", src({}))).toContain("markers (#name) on pictures only with show=code");
+    expect(renderMarkdown("@embed picture/m.mmd#nope show=code\n", src({ ["src:picture/m.mmd"]: { content: SRC } }))).toContain("embed-error");
   });
   it("T-PIC-06 Mermaid embed (S-FUN-43): only a rendered data: URL is shown, never the source as SVG", () => {
     const ok = renderMarkdown("@embed picture/m.mmd\n", src({ "picture/m.mmd": { url: "data:image/svg+xml;base64,PHN2Zy8+" } }));

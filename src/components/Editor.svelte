@@ -10,7 +10,7 @@
   import { tags as t } from "@lezer/highlight";
   import { readBytes, readText, writeText } from "../lib/project";
   import { isRaster, isSvg, rasterMime, svgDataUrl } from "../lib/picture";
-  import { embedFetch, embedTargets, renderMarkdown, type EmbedSource } from "../lib/markdown";
+  import { embedFetch, embedTargets, renderMarkdown, SOURCE_KEY, type EmbedSource } from "../lib/markdown";
   import { diagramKind, isRendered, onProbe, renderDiagram, type DiagramKind } from "../lib/diagram";
 
   let { path }: { path: string } = $props();
@@ -50,7 +50,8 @@
       for (const t of targets) {
         const how = embedFetch(t), kind = diagramKind(t);
         const got: Promise<EmbedSource> =
-          how === "raster" ? rasterUrl(t).then((url) => ({ url }))
+          t.startsWith(SOURCE_KEY) ? readText(t.slice(SOURCE_KEY.length)).then((it) => ({ content: it.content })) // S-FUN-48
+          : how === "raster" ? rasterUrl(t).then((url) => ({ url }))
           : how === "diagram" && kind ? readText(t).then((it) => renderDiagram(kind, it.content)).then((svg) => ({ url: svgDataUrl(svg) }))
           : readText(t).then((it) => ({ content: it.content }));
         got.catch((e): EmbedSource => ({ error: String(e) })).then((v) => {

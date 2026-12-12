@@ -28,6 +28,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - Pikchr diagrams (`.pikchr`, `.pic`): live preview and story embeds in the same sandbox; HTML entities in labels supported; Pikchr's own error message with caret.
 - nomnoml diagrams (`.nomnoml`): live preview and story embeds in the same sandbox; nomnoml's own parse error message.
 - WaveDrom diagrams (`.wavedrom`, `.wavejson`): timing, logic and register diagrams, live preview and story embeds in the same sandbox; WaveJSON read as JSON5 data (never run as JavaScript); all wavedrom skins; size limits against hangs.
+- Story embeds of text pictures (SVG, diagrams) take `show=code` (source as code, `#name` markers allowed) and `show=both` (picture + source): no copy of the source in `code/` needed.
 - `Makefile` with shortcuts (`make help`, `make run`, `make test`, `make release`, `make ci`).
 - `npm run check:sandbox`: diagram sandbox check in a real WebKitGTK webview incl. hostile diagrams (Linux; also in CI).
 - Mermaid 12.4.1 dependency (115 npm packages checked; F-01, F-15 override-ok; elkjs not shipped, F-14).
