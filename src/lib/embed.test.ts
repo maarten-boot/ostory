@@ -101,6 +101,8 @@ describe("T-PIC-02 picture embeds (S-FUN-42)", () => {
     expect(embedFetch("picture/m.mmd")).toBe("diagram");
     expect(embedFetch("picture/k.pikchr")).toBe("diagram"); // S-FUN-45
     expect(embedFetch("code/k.pic")).toBe("text");
+    expect(embedFetch("picture/u.nomnoml")).toBe("diagram"); // S-FUN-46
+    expect(embedFetch("code/u.nomnoml")).toBe("text");
     expect(embedFetch("picture/i.png")).toBe("raster");
     expect(embedFetch("picture/p.svg")).toBe("text");
     expect(embedFetch("code/graph.dot")).toBe("text");

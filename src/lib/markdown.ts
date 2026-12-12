@@ -69,7 +69,7 @@ export interface RenderEnv {
 
 /** Folders whose items are shown as text (markdown or code). Pictures: isImage below; sheets later. */
 export const TEXT_EMBED_DIRS = ["story", "text", "code"];
-/** Picture embeds shown as images (S-FUN-42, diagrams S-FUN-43/44); other picture formats (draw.io) later. */
+/** Picture embeds shown as images (S-FUN-42, diagrams S-FUN-43/44/45/46); other picture formats (draw.io) later. */
 const isImage = (p: string) => p.startsWith("picture/") && (isSvg(p) || isRaster(p) || isDiagram(p));
 
 /** How the Editor fetches an embed target (C6-01): raster bytes, diagram rendered in the sandbox (only under

@@ -43,6 +43,12 @@ describe("diagramKind", () => {
     expect(diagramKind("picture/a.pict")).toBeNull();
     expect(diagramKind("picture/pikchr")).toBeNull();
   });
+  it("T-PIC-16 (S-FUN-46): nomnoml .nomnoml", () => {
+    expect(diagramKind("picture/a.nomnoml")).toBe("nomnoml");
+    expect(diagramKind("picture/a.NOMNOML")).toBe("nomnoml");
+    expect(diagramKind("picture/a.noml")).toBeNull();
+    expect(diagramKind("picture/nomnoml")).toBeNull();
+  });
 });
 
 // T-PIC-14 (S-FUN-45): Pikchr error text becomes an Error, SVG passes.
@@ -79,5 +85,16 @@ describe("htmlEntitiesToXml", () => {
     const long = "a".repeat(40);
     expect(htmlEntitiesToXml(`&${long};`, dec)).toBe(`&amp;${long};`);
     expect(htmlEntitiesToXml("&bad;", (n) => (n === "bad" ? "\u000b" : null))).toBe("&amp;bad;");
+  });
+});
+
+// T-PIC-16 (S-FUN-46): empty nomnoml diagram is an error, others pass unchanged.
+import { nomnomlResult } from "./svgsize";
+describe("nomnomlResult", () => {
+  it("throws on a 0-wide diagram", () => {
+    const ok = '<svg version="1.1" width="151.0" height="192.0" viewBox="0 0 151 192"><g/></svg>';
+    expect(nomnomlResult(ok)).toBe(ok);
+    expect(() => nomnomlResult('<svg version="1.1" width="0.0" height="8.0" viewBox="0 0 0 8"></svg>')).toThrow("empty nomnoml diagram");
+    expect(() => nomnomlResult("<svg></svg>")).toThrow("empty nomnoml diagram");
   });
 });

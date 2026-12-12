@@ -28,7 +28,7 @@
   let timer: ReturnType<typeof setTimeout> | undefined;
   const isMd = $derived(/\.(md|markdown)$/i.test(path));
   const isSvgItem = $derived(isSvg(path));
-  const itemKind = $derived(diagramKind(path)); // S-FUN-43/44/45: Mermaid, Graphviz or Pikchr item
+  const itemKind = $derived(diagramKind(path)); // S-FUN-43/44/45/46: Mermaid, Graphviz, Pikchr or nomnoml item
   const hasPreview = $derived(isMd || isSvgItem || itemKind !== null);
   // S-FUN-41: embed targets are read fresh (debounced) on every edit and on load, so the preview shows
   // the current content of embedded items (live links, S-FUN-09).
@@ -89,11 +89,11 @@
     svgTimer = setTimeout(() => (svgUrl = svgDataUrl(text)), untrack(() => svgUrl) ? EMBED_MS : 0);
   });
 
-  // S-FUN-43/44/45: diagram item preview (Mermaid, Graphviz, Pikchr), rendered in the sandbox 300 ms after the last edit. On a syntax error the
+  // S-FUN-43/44/45/46: diagram item preview (Mermaid, Graphviz, Pikchr, nomnoml), rendered in the sandbox 300 ms after the last edit. On a syntax error the
   // last good picture stays and the error is shown above it.
   let diagramError = $state("");
   let rendering: DiagramKind | null = $state(null);
-  const KIND_NAME: Record<DiagramKind, string> = { mermaid: "Mermaid", graphviz: "Graphviz", pikchr: "Pikchr" };
+  const KIND_NAME: Record<DiagramKind, string> = { mermaid: "Mermaid", graphviz: "Graphviz", pikchr: "Pikchr", nomnoml: "nomnoml" };
   let diagramGen = 0;
   let diagramTimer: ReturnType<typeof setTimeout> | undefined;
   $effect(() => {

@@ -1,9 +1,9 @@
-// S-FUN-26 / S-FUN-43 / S-FUN-44 / S-FUN-45: diagram renderers (Mermaid, Graphviz, Pikchr) inside the sandboxed frame. Talks to
+// S-FUN-26 / S-FUN-43 / S-FUN-44 / S-FUN-45 / S-FUN-46: diagram renderers (Mermaid, Graphviz, Pikchr, nomnoml) inside the sandboxed frame. Talks to
 // the app only via postMessage: in {id, kind, text} → out {id, svg} | {id, error}. Also reports a probe of
 // what the frame can reach (spike).
 import mermaid from "mermaid";
 import type { Graphviz } from "@hpcc-js/wasm-graphviz";
-import { cleanSvg, htmlEntitiesToXml, pikchrResult, sizeSvg } from "./svgsize";
+import { cleanSvg, htmlEntitiesToXml, nomnomlResult, pikchrResult, sizeSvg } from "./svgsize";
 
 mermaid.initialize({
   startOnLoad: false,
@@ -82,6 +82,12 @@ function decodeEntity(name: string): string | null {
 }
 
 async function render(kind: string, text: string): Promise<string> {
+  if (kind === "nomnoml") {
+    // S-FUN-46 (MIT, pure JS, loaded on first use). `renderSvg` does not resolve `#import` (no file access);
+    // `document` only gives a <canvas> for text measuring. Errors are ParseError with line/column text.
+    const nm = await import("nomnoml");
+    return nomnomlResult(nm.renderSvg(text, document));
+  }
   if (kind === "pikchr") {
     const pk = await loadPikchr();
     try { return htmlEntitiesToXml(pikchrResult(pk.render(text, "pikchr", pk.flags.PLAINTEXT_ERRORS)), decodeEntity); }

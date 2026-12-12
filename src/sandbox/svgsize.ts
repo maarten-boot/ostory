@@ -62,6 +62,13 @@ export function pikchrResult(r: { svg: string; width: number }): string {
   return r.svg.slice(at);
 }
 
+/** S-FUN-46: nomnoml draws an empty diagram (no nodes) as a 0-wide SVG → an Error instead of an invisible picture. */
+export function nomnomlResult(svg: string): string {
+  const vb = /^<svg\b[^>]*\sviewBox="[^"]*?([\d.]+)\s+([\d.]+)"/.exec(svg);
+  if (!vb || !(Number(vb[1]) > 0 && Number(vb[2]) > 0)) throw new Error("empty nomnoml diagram");
+  return svg;
+}
+
 const XML_ENTITIES = new Set(["amp", "lt", "gt", "quot", "apos"]);
 /** XML 1.0 Char production. */
 const xmlChar = (c: number) =>
