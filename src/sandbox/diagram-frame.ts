@@ -1,9 +1,10 @@
-// S-FUN-26 / S-FUN-43 / S-FUN-44 / S-FUN-45 / S-FUN-46: diagram renderers (Mermaid, Graphviz, Pikchr, nomnoml) inside the sandboxed frame. Talks to
+// S-FUN-26 / S-FUN-43..47: diagram renderers (Mermaid, Graphviz, Pikchr, nomnoml, WaveDrom) inside the sandboxed frame. Talks to
 // the app only via postMessage: in {id, kind, text} → out {id, svg} | {id, error}. Also reports a probe of
 // what the frame can reach (spike).
 import mermaid from "mermaid";
 import type { Graphviz } from "@hpcc-js/wasm-graphviz";
 import { checkXmlText, cleanSvg, htmlEntitiesToXml, nomnomlResult, pikchrResult, sizeSvg } from "./svgsize";
+import { skinTable, wavedromSvg } from "./wavedrom-render";
 
 mermaid.initialize({
   startOnLoad: false,
@@ -81,7 +82,27 @@ function decodeEntity(name: string): string | null {
   return s === `&${name};` || s === "" ? null : s;
 }
 
+// WaveDrom (MIT, pure JS, loaded on first use) with all its skins (`config.skin`); JSON5 for WaveJSON.
+type WaveDromLoaded = { wd: typeof import("wavedrom"); skins: import("wavedrom").Skins; parse: (t: string) => unknown };
+let wavedrom: Promise<WaveDromLoaded> | null = null;
+function loadWavedrom(): Promise<WaveDromLoaded> {
+  if (!wavedrom) {
+    const p = Promise.all([
+      import("wavedrom"), import("json5"), import("wavedrom/skins/narrow.js"), import("wavedrom/skins/narrower.js"),
+      import("wavedrom/skins/narrowerer.js"), import("wavedrom/skins/lowkey.js"), import("wavedrom/skins/dark.js"),
+    ]).then(([wd, json5, ...more]) => ({ wd, parse: json5.default.parse, skins: skinTable(wd.waveSkin, ...more.map((m) => m.default)) }));
+    p.catch(() => { if (wavedrom === p) wavedrom = null; });
+    wavedrom = p;
+  }
+  return wavedrom;
+}
+
 async function render(kind: string, text: string): Promise<string> {
+  if (kind === "wavedrom") {
+    // S-FUN-47. Synchronous like nomnoml; sizes that would hang it are refused first (WAVEDROM_LIMITS).
+    const { wd, skins, parse } = await loadWavedrom();
+    return htmlEntitiesToXml(wavedromSvg(text, wd, skins, parse), decodeEntity);
+  }
   if (kind === "nomnoml") {
     // S-FUN-46 (MIT, pure JS, loaded on first use). `renderSvg` does not resolve `#import` (no file access);
     // `document` only gives a <canvas> for text measuring. Errors are ParseError with line/column text.

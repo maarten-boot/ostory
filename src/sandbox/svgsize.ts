@@ -69,22 +69,88 @@ export function pikchrResult(r: { svg: string; width: number }): string {
 /** S-FUN-46: nomnoml draws an empty diagram (no nodes) as a 0-wide SVG → an Error instead of an invisible picture.
  *  C8-02: the viewBox holds raw JS numbers (`4e+300` for huge sizes) → parsed as numbers, not digits. */
 export function nomnomlResult(svg: string): string {
+  return nonEmptyViewBox(svg, "nomnoml");
+}
+
+/** viewBox width/height of the root <svg> must be > 0 and finite (huge finite sizes: sizeSvg caps them). */
+function nonEmptyViewBox(svg: string, name: string): string {
   const vb = /^<svg\b[^>]*\sviewBox="\s*\S+\s+\S+\s+(\S+)\s+(\S+)\s*"/.exec(svg);
   const w = Number(vb?.[1]), h = Number(vb?.[2]);
-  if (w === Infinity || h === Infinity) throw new Error("nomnoml diagram too large"); // huge finite sizes: sizeSvg caps them
-  if (!(w > 0 && h > 0)) throw new Error("empty nomnoml diagram");
+  if (w === Infinity || h === Infinity) throw new Error(`${name} diagram too large`);
+  if (!(w > 0 && h > 0)) throw new Error(`empty ${name} diagram`);
   return svg;
 }
 
+const isPlainObject = (o: unknown): o is Record<string, unknown> => Object.prototype.toString.call(o) === "[object Object]";
+/** S-FUN-47: WaveJSON is read as data (JSON5), never run as JavaScript (wavedrom's own `evaSource` uses
+ *  `new Function`, F-17 review). The root must be an object with `signal` (timing), `assign` (logic) or `reg`
+ *  (register): same precedence and messages as wavedrom's check, but thrown as errors. */
+export function wavedromSource(parsed: unknown): Record<string, unknown> {
+  if (!isPlainObject(parsed)) throw new Error('WaveDrom: the root has to be an object: {signal: [...]}');
+  if (parsed.signal !== undefined) {
+    if (!Array.isArray(parsed.signal)) throw new Error('WaveDrom: "signal" has to be an array: signal: [...]');
+  } else if (parsed.assign !== undefined) {
+    if (!Array.isArray(parsed.assign)) throw new Error('WaveDrom: "assign" has to be an array: assign: [...]');
+  } else if (parsed.reg !== undefined) {
+    if (!Array.isArray(parsed.reg)) throw new Error('WaveDrom: "reg" has to be an array: reg: [...]');
+  } else throw new Error('WaveDrom: "signal: [...]", "assign: [...]" or "reg: [...]" is missing in the root object');
+  wavedromLimits(parsed);
+  return parsed;
+}
+
+/** S-FUN-47: rendering is synchronous and grows with these numbers (40 000 bricks ≈ 0.7 s, 4 MB SVG); huge values
+ *  hang the frame (one lane grows quadratically: 8 000 bricks 0.2 s, 24 000 bricks 3 s; `period: 1e5`, `phase: 1e9`, `reg bits: 1e6`, `config.lanes: 1e6`), which the timeout cannot stop
+ *  (like C6-09/C8-05) → refused before rendering. */
+export const WAVEDROM_LIMITS = { bricks: 50000, laneBricks: 8000, phase: 1000, regBits: 4096, regLanes: 256 };
+function wavedromLimits(src: Record<string, unknown>): void {
+  const L = WAVEDROM_LIMITS;
+  const num = (v: unknown) => (v === undefined || v === null || v === "" ? 0 : Number(v));
+  const tooBig = (what: string, limit: number) => new Error(`WaveDrom diagram too large: ${what} (limit ${limit})`);
+  const config = isPlainObject(src.config) ? src.config : {};
+  if (Array.isArray(src.signal)) {
+    const hscale = Math.min(100, Math.max(1, Math.round(num(config.hscale)) || 1)); // wavedrom caps hscale at 100
+    let bricks = 0;
+    const walk = (list: unknown[], depth: number) => {
+      if (depth > 100) throw tooBig("groups nested deeper than 100", 100);
+      for (const e of list) {
+        if (Array.isArray(e)) walk(e, depth + 1); // group: ["name", lane, ...]
+        else if (isPlainObject(e)) {
+          const wave = typeof e.wave === "string" ? e.wave.length : 0;
+          const period = Math.max(1, Math.abs(num(e.period)) || 1);
+          const phase = Math.abs(num(e.phase));
+          if (!(phase <= L.phase)) throw tooBig(`phase ${String(e.phase)}`, L.phase);
+          const lane = (wave + 1) * Math.ceil(period) * hscale;
+          if (!(lane <= L.laneBricks)) throw tooBig("wave length × period × hscale of one signal", L.laneBricks);
+          bricks += lane;
+          if (!(bricks <= L.bricks)) throw tooBig("wave length × period × hscale over all signals", L.bricks);
+        }
+      }
+    };
+    walk(src.signal, 0);
+  } else if (Array.isArray(src.reg)) {
+    const bits = src.reg.reduce((sum: number, f) => sum + (isPlainObject(f) ? Math.abs(num(f.bits)) : 0), 0);
+    if (!(bits <= L.regBits)) throw tooBig(`${bits} register bits`, L.regBits);
+    if (!(Math.abs(num(config.bits)) <= L.regBits)) throw tooBig(`config.bits ${String(config.bits)}`, L.regBits);
+    if (!(Math.abs(num(config.lanes)) <= L.regLanes)) throw tooBig(`config.lanes ${String(config.lanes)}`, L.regLanes);
+  }
+}
+
+/** S-FUN-47: an empty WaveDrom diagram (`signal: []`) is 0 high → an Error instead of an invisible picture. */
+export function wavedromResult(svg: string): string {
+  if (!svg.startsWith("<svg")) throw new Error("WaveDrom produced no picture");
+  return nonEmptyViewBox(svg, "WaveDrom");
+}
+
 /** C8-03: a character XML does not allow (control characters, lone surrogates) anywhere in the source would make the
- *  output invalid (nomnoml copies the source into <desc>) → clear error with code point and line instead. */
-export function checkXmlText(text: string): void {
+ *  output invalid (nomnoml copies the source into <desc>) → clear error with code point and line instead.
+ *  `withLine` false: checking renderer output (WaveDrom: JSON5 escapes like "\u0001" become real characters), no source line. */
+export function checkXmlText(text: string, withLine = true): void {
   let line = 1;
   for (let i = 0; i < text.length; i++) {
     const c = text.codePointAt(i)!;
     if (c > 0xffff) i++;
     if (c === 0xa) line++;
-    else if (!xmlChar(c)) throw new Error(`invalid character in diagram (U+${c.toString(16).toUpperCase().padStart(4, "0")}, line ${line})`);
+    else if (!xmlChar(c)) throw new Error(`invalid character in diagram (U+${c.toString(16).toUpperCase().padStart(4, "0")}${withLine ? `, line ${line}` : ""})`);
   }
 }
 

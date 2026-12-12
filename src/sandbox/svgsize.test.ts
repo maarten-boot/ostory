@@ -49,6 +49,13 @@ describe("diagramKind", () => {
     expect(diagramKind("picture/a.noml")).toBeNull();
     expect(diagramKind("picture/nomnoml")).toBeNull();
   });
+  it("T-PIC-18 (S-FUN-47): WaveDrom .wavedrom/.wavejson", () => {
+    expect(diagramKind("picture/a.wavedrom")).toBe("wavedrom");
+    expect(diagramKind("picture/a.WaveJSON")).toBe("wavedrom");
+    expect(diagramKind("picture/a.json")).toBeNull();
+    expect(diagramKind("picture/a.wave")).toBeNull();
+    expect(diagramKind("picture/wavedrom")).toBeNull();
+  });
 });
 
 // T-PIC-14 (S-FUN-45): Pikchr error text becomes an Error, SVG passes.
@@ -116,5 +123,64 @@ describe("checkXmlText", () => {
     expect(() => checkXmlText("[A]\n// x\u0001")).toThrow("invalid character in diagram (U+0001, line 2)");
     expect(() => checkXmlText("[A\ud800]")).toThrow("U+D800, line 1");
     expect(() => checkXmlText("\uffff")).toThrow("U+FFFF");
+  });
+});
+
+// T-PIC-18 (S-FUN-47): WaveJSON root check, size limits, empty diagram.
+import { WAVEDROM_LIMITS, wavedromResult, wavedromSource } from "./svgsize";
+describe("wavedromSource", () => {
+  it("accepts signal, assign and reg roots", () => {
+    const s = { signal: [{ name: "clk", wave: "p..." }] };
+    expect(wavedromSource(s)).toBe(s);
+    expect(() => wavedromSource({ assign: [["out", "a"]] })).not.toThrow();
+    expect(() => wavedromSource({ reg: [{ bits: 8, name: "x" }] })).not.toThrow();
+    expect(() => wavedromSource({ signal: [] })).not.toThrow(); // empty: wavedromResult reports it
+  });
+  it("rejects wrong roots with wavedrom's messages", () => {
+    expect(() => wavedromSource([1, 2])).toThrow("the root has to be an object");
+    expect(() => wavedromSource("x")).toThrow("the root has to be an object");
+    expect(() => wavedromSource(null)).toThrow("the root has to be an object");
+    expect(() => wavedromSource({ foo: 1 })).toThrow('"signal: [...]", "assign: [...]" or "reg: [...]" is missing');
+    expect(() => wavedromSource({ signal: "x" })).toThrow('"signal" has to be an array');
+    expect(() => wavedromSource({ assign: {} })).toThrow('"assign" has to be an array');
+    expect(() => wavedromSource({ reg: 8 })).toThrow('"reg" has to be an array');
+  });
+  it("refuses sizes that would hang the renderer", () => {
+    const L = WAVEDROM_LIMITS;
+    const wave = (n: number) => "1".repeat(n);
+    expect(() => wavedromSource({ signal: [{ wave: wave(L.laneBricks - 1) }] })).not.toThrow();
+    expect(() => wavedromSource({ signal: [{ wave: wave(L.laneBricks) }] })).toThrow("WaveDrom diagram too large: wave length × period × hscale of one signal");
+    expect(() => wavedromSource({ signal: [{ wave: "01", period: 1e5 }] })).toThrow("of one signal");
+    expect(() => wavedromSource({ signal: [{ wave: "01", period: "1e5" }] })).toThrow("of one signal");
+    expect(() => wavedromSource({ signal: [{ wave: wave(1000) }], config: { hscale: 1e9 } })).toThrow("of one signal"); // hscale capped at 100 → 100 100
+    expect(() => wavedromSource({ signal: [{ wave: wave(70) }], config: { hscale: 100 } })).not.toThrow();
+    const lanes = Array.from({ length: 8 }, () => ({ wave: wave(7000) }));
+    expect(() => wavedromSource({ signal: lanes })).toThrow("over all signals");
+    expect(() => wavedromSource({ signal: [["group", ["inner", ...lanes]]] })).toThrow("over all signals");
+    expect(() => wavedromSource({ signal: [{ wave: "01", phase: 1e9 }] })).toThrow("phase 1000000000");
+    expect(() => wavedromSource({ signal: [{ wave: "01", phase: -0.5 }] })).not.toThrow();
+    let deep: unknown[] = [{ wave: "1" }];
+    for (let i = 0; i < 101; i++) deep = ["g", deep];
+    expect(() => wavedromSource({ signal: deep })).toThrow("groups nested deeper than 100");
+    expect(() => wavedromSource({ reg: [{ bits: 1e6 }] })).toThrow("1000000 register bits");
+    expect(() => wavedromSource({ reg: [{ bits: 4000 }, { bits: 97 }] })).toThrow("4097 register bits");
+    expect(() => wavedromSource({ reg: [{ bits: 32 }], config: { lanes: 1e6 } })).toThrow("config.lanes");
+    expect(() => wavedromSource({ reg: [{ bits: 32 }], config: { bits: 1e9 } })).toThrow("config.bits");
+    expect(() => wavedromSource({ reg: [{ bits: "x" }] })).toThrow("NaN register bits");
+    expect(() => wavedromSource({ reg: [{ bits: 32 }], config: { lanes: 4 } })).not.toThrow();
+  });
+});
+describe("wavedromResult", () => {
+  it("throws on empty or non-SVG output", () => {
+    const vb = (v: string) => `<svg id="svgcontent_0" height="30" width="80" viewBox="${v}" overflow="hidden"></svg>`;
+    expect(wavedromResult(vb("0 0 80 30"))).toBe(vb("0 0 80 30"));
+    expect(() => wavedromResult(vb("0 0 40 0"))).toThrow("empty WaveDrom diagram");
+    expect(() => wavedromResult('<div class="WaveDrom"/>')).toThrow("WaveDrom produced no picture");
+    expect(() => wavedromResult(vb("0 0 Infinity 30"))).toThrow("WaveDrom diagram too large");
+  });
+});
+describe("checkXmlText withLine=false", () => {
+  it("omits the line", () => {
+    expect(() => checkXmlText("<text>a\u0001</text>", false)).toThrow(/^invalid character in diagram \(U\+0001\)$/);
   });
 });
