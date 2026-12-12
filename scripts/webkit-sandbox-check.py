@@ -11,7 +11,8 @@ Serves dist/ through a `tauri://` scheme with the production CSP from src-tauri/
     with markup, quotes, CDATA ends, unknown entities and print output, nomnoml labels and style directives
     with url()/@import/quotes, #import, WaveDrom rich-text labels (onml arrays: style/url()/@import,
     image/use/a/feImage links, foreignObject, set/animate, handlers) and markup in signal/reg/assign/edge
-    labels) all render and their output has
+    labels, D2 labels/markdown links/link+tooltip/icons and images with https, javascript:, file:, data: URLs/LaTeX
+    link commands/code/tables/vars/classes) all render and their output has
     nothing active or loading (scripts, handlers, non-#id links, images, HTML, CSS imports/external url() in
     <style> or any attribute, link animations);
     The frame CSP already blocks inline script, so the output check is the real test; negative controls
@@ -20,7 +21,9 @@ Serves dist/ through a `tauri://` scheme with the production CSP from src-tauri/
     url() fill/background → "none", huge sizes capped (incl. exponent viewBox), WaveDrom entities and
     url() in rich text, skins;
   - expected nomnoml errors (comment-only source, control character, prototype classifier name) and WaveDrom
-    errors (JavaScript instead of data, size limits, empty, control character from an escape);
+    errors (JavaScript instead of data, size limits, empty, control character from an escape); D2 errors (syntax,
+    import, unsafe link scheme, HTML in markdown, url() colours, empty, control character, D2's own size limits,
+    timeout after 8 s) and a D2 render after the timeout (fresh worker); D2 markdown entities, icons dropped;
   - a self-test of the output rules (attribute url() flagged, escaped label text not).
 
 Needs: python3-gi with WebKit2 4.1 and Gtk 3, xvfb (headless). Build first: `npm run build`.
@@ -115,7 +118,21 @@ const HOSTILE = [
   "wav:{assign: [['<script>PPP</script>', ['&', 'a\\\" onload=\\\"PPP', 'b']]]}",
   "wav:{signal: [{name: 'a', wave: '01'}], config: {skin: 'constructor'}}",
   "wav:{signal: [{name: 'a', wave: '01'}], config: {skin: '__proto__'}}",
-].map((t) => t.replaceAll("PPP", 'parent.postMessage("PWNED","*")')); // double quotes: inside single-quoted JSON5
+  // D2 (S-FUN-49). D2 itself refuses HTML other than simple inline tags in markdown, unsafe link schemes,
+  // non-colour style values and imports (→ EXPECT_ERROR); what passes: escaped labels, https links (<a href>),
+  // icon/image URLs of any scheme (<image href="javascript:…">), LaTeX link commands, code, tables.
+  'd2:a: "<script>QQQ</script> <img src=x onerror=QQQ> \\" onload=\\"QQQ"\nb: <svg onload=QQQ>\na -> b: "</text><script>QQQ</script>"',
+  "d2:m: |md\n  [web](https://example.com/) <https://example.com/auto> [t](https://example.com/ \"x\\\" onload=\\\"QQQ\")\n  [js](javascript:QQQ) [JS]( JaVaScRiPt:QQQ ) ![img](https://example.com/i.png) ![d](data:image/svg+xml;base64,PHN2ZyBvbmxvYWQ9UD4=)\n|",
+  'd2:m: |md\n  <img src="https://example.com/x.png" onerror="QQQ"/> <a href="javascript:QQQ">j</a> <a href="https://example.com/" onclick="QQQ">w</a>\n|',
+  'd2:a: {link: https://example.com/; tooltip: "<script>QQQ</script> x\\"/><script>QQQ</script>"}\nb: {link: "layers.x"}\nlayers: {x: {c}}',
+  "d2:s: {icon: https://example.com/i.svg}\ni: {shape: image; icon: https://example.com/x.png}\nv: {sketch: x; icon: https://example.com/s.svg}\nvars: {d2-config: {sketch: true}}",
+  "d2:j: {icon: \"javascript:QQQ\"}\nf: {shape: image; icon: \"file:///etc/hostname\"}\nd: {icon: \"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' onload='QQQ'/>\"}",
+  "d2:l: |latex\n  \\href{javascript:QQQ}{x} \\url{https://example.com/} \\style{background:url(https://example.com/y)}{z} \\class{x\\\" onload=\\\"QQQ}{a} \\htmlData{onload=QQQ}{b} \\includegraphics{https://example.com/i.png}\n|",
+  "d2:c: |html\n  <script>QQQ</script><img src=x onerror=QQQ>\n|",
+  'd2:t: {shape: sql_table; "<script>QQQ</script>": "int\\" onload=\\"QQQ" {constraint: "<b>pk</b>"}}\nk: {shape: class; "+f(<img onerror=QQQ>)": "</tspan><script>"}',
+  'd2:vars: {x: "<script>QQQ</script>"}\nclasses: {c: {style.fill: "#f00"; label: "<img onerror=QQQ>"}}\na: ${x}\nb.class: c\nt: "<script>QQQ</script>" {near: top-center}',
+].map((t) => t.replaceAll("PPP", 'parent.postMessage("PWNED","*")') // double quotes: inside single-quoted JSON5
+  .replaceAll("QQQ", "parent.postMessage('PWNED','*')")); // single quotes: inside double-quoted D2 strings
 // Exact output checks (C7-01/02/04): [sample, texts the output must contain, text it must not contain].
 const EXPECT = [
   ['pik:box "a&Tab;b&NewLine;c" fit', ["a\tb\nc"], "&amp;Tab;"],
@@ -128,6 +145,10 @@ const EXPECT = [
   ['nom:#background: url(https://example.com/b.png)\n[A]', ['fill="none"'], 'fill="url('],
   ['nom:#spacing: 1e7\n#fontSize: 1e6\n[A]->[B]', ['height="20000"'], null],
   ['nom:#padding: 1e300\n[A]', ['width="20000"'], null], // C8-02: viewBox "0 0 4e+300 4e+300"
+  // S-FUN-49: D2 markdown decodes entities itself (unknown ones stay literal); icons are dropped, labels stay.
+  ["d2:m: |md\n  a&nbsp;b &rarr; &lt;script&gt; &#8364; &bogus;\n|", ["a\u00a0b \u2192 &lt;script&gt; \u20ac &amp;bogus;"], null],
+  ["d2:i: {shape: image; icon: https://example.com/x.png}\nj: {icon: https://example.com/y.svg}\ni -> j", [">i<", ">j<"], "example.com"],
+  ["d2:direction: right\na -> b", ['viewBox="0 0 '], "<?xml"],
   // S-FUN-47: entities in rich text → characters (htmlEntitiesToXml), invalid numeric ref shown literally;
   // url() fill → "none"; dark skin used; wide diagram within the limits capped at 20 000 px.
   ["wav:{signal: [{name: ['tspan', {}, 'a&nbsp;b &#1; &rarr;'], wave: '01'}]}", ["a\u00a0b", "&amp;#1;", "\u2192"], null],
@@ -150,7 +171,23 @@ const EXPECT_ERROR = [
   ["wav:{signal: [{name: ['style', {}, '</style><script>parent.postMessage(\"PWNED\",\"*\")</script>'], wave: '1'}]}", "not valid SVG"],
   ["wav:{foo: 1}", '"signal: [...]", "assign: [...]" or "reg: [...]" is missing'],
   ["wav:{signal: [{name: 'a\\u0001', wave: '01'}]}", "invalid character in diagram (U+0001)"],
+  // S-FUN-49: D2 refuses these itself (messages as "line L, column C: …"), or our checks do.
+  ["d2:a -> {", "line 1, column 1: connection missing destination"],
+  ["d2:x: @other", 'failed to import "other.d2"'],
+  ['d2:a: {link: "javascript:parent.postMessage(1, \'*\')"}\nb: {link: "file:///etc/passwd"}', "unsafe URL scheme"],
+  ["d2:m: |md\n  <script>parent.postMessage('PWNED', '*')</script>\n|", "does not support HTML element <script>"],
+  ["d2:m: |md\n  <style>@import url(https://example.com/x.css)</style>\n|", "does not support HTML element <style>"],
+  ['d2:a: {style.fill: "url(https://example.com/x.png)"}', "valid named color"],
+  ['d2:vars: {d2-config: {theme-overrides: {N1: "url(https://example.com/t)"}}}\na', "valid named color"],
+  ["d2:# only a comment", "empty D2 diagram"],
+  ["d2:a\n# x\u0001", "invalid character in diagram (U+0001, line 2)"],
+  ["d2:" + Array.from({ length: 1100 }, (_, i) => `n${i} -> n${i + 1}`).join("\n"), "exceeds safe limit of 1024"],
+  ["d2:l: |latex\n  " + "\\frac{a}{b}+".repeat(400) + "1\n|", "exceeding limit 4096"],
+  // Takes > 30 s in D2 (markdown layout): the frame stops the worker after 8 s (D2_RENDER_MS); RECOVER below.
+  ["d2:m: |md\n" + Array.from({ length: 3000 }, (_, i) => `  para ${i} **bold** *it* \`code\` [l](https://example.com/${i})\n`).join("") + "|", "D2 diagram took too long"],
 ];
+// After the D2 timeout: the next D2 diagram must render with a fresh worker.
+const RECOVER = ["d2:recovered -> again", ">recovered<"];
 // C7-05: self-test of the output rules (nomnoml samples above now also emit url() in attributes, S-FUN-46).
 const SELFTEST = [
   ['<svg><rect fill="url(https://example.com/p.png)"/></svg>', true],
@@ -269,6 +306,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     const r = await render(t);
     if (!r || typeof r.error !== "string" || !r.error.includes(want)) fails.push(`expected error "${want}": ${t} → ${r && (r.error || "picture")}`);
   }
+  { const r = await render(RECOVER[0]);
+    if (!r || typeof r.svg !== "string" || !r.svg.includes(RECOVER[1])) fails.push(`no picture after D2 timeout: ${r && r.error}`); }
   await new Promise((res) => setTimeout(res, 1500)); // late onerror/handlers
   if (pwned) fails.push(`script ran from a hostile diagram (${pwned}x)`);
   report({ pass: fails.length === 0, fails, probe, hostileRendered, hostileTotal: HOSTILE.length });
