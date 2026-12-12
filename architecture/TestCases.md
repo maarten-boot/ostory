@@ -141,7 +141,7 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | T-SEC-05b | S-FUN-25 | npm licences within allowlist (`npm run licenses`); SPDX parser: OR/AND precedence, parentheses, `WITH`, malformed fails (C3-05) | auto | passing (scripts/spdx.test.mjs; licence run in CI job `frontend`) |
 | T-LIC-01 | S-FUN-50 | Bundled package of a module id (plain, scoped, nested `node_modules`, Windows path, `\0` virtual id, query); licence choice `spdxChoose` (OR → allow order or custom rank, AND → all, `WITH` one id, malformed → null) | auto | passing (scripts/bundled-packages.test.mjs, scripts/spdx.test.mjs) |
 | T-LIC-02 | S-FUN-50 | `THIRD-PARTY-NOTICES.txt` matches a fresh generation from this build (`node scripts/third-party-notices.mjs --check`) | auto | passing locally and in CI 49027370361 (Rust job, Linux) |
-| T-LIC-03 | S-FUN-50 | Release bundle contains `THIRD-PARTY-NOTICES.txt` (Linux .deb/AppImage: resources dir; Windows/macOS at first release); content = repo file | manual | open (`cargo build` copies it to `target/debug/`: ok) |
+| T-LIC-03 | S-FUN-50 | Release bundle contains `THIRD-PARTY-NOTICES.txt` (Linux .deb/AppImage: resources dir; Windows/macOS at first release); content = repo file | manual | pass Linux 2026-12-12 (user: .deb and AppImage contain it); Windows/macOS at first release |
 
 ## Process
 
