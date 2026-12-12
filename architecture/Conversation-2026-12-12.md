@@ -39,3 +39,4 @@ Continues Conversation-2026-12-11.md (entries 1–36).
 35. CI run 49003595467 (6ef306d): all jobs green; sandbox step PASS incl. D2 hostile/error/timeout/recover samples.
 36. **User**: pushed; T-PIC-21 ok; check the CI run. **Claude**: T-PIC-21 pass (Linux release); D2 (S-FUN-49) done. CI 49006978120 (5ba320f) watched (result in next entry).
 37. CI run 49006978120 (5ba320f): all jobs green, sandbox PASS.
+38. **User**: pushed; do the crosscheck. **Claude**: Crosscheck-2026-12-12-09.md: suites green (vitest 129, svelte-check 0/0, cargo 23, sandbox PASS 52/52, audits ok, licences 224, CI 49010189166 green; 0 releases/artifacts); no security hole; 2 verified bugs (C9-01 Makefile cargo targets need `dist/`, C9-02 D2 limit errors dispose the worker), 3 minor (C9-03 D2 init not under timer, C9-04 app timer counts queue time, C9-05 `show=both` hides source on render error), 4 doc/test (C9-06..09). Awaiting OK.
