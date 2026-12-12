@@ -76,7 +76,7 @@
   - Steps (same as Pikchr):
     1. [x] `npm pack` nomnoml 1.7.0 + graphre 0.1.3 (inspect only) — 2026-12-12: pure JS, MIT both, no eval/Function/Worker/fetch; text + attributes XML-escaped; `#import` only via `processImports`/`compileFile` (not called by `renderSvg`); style directives (`#fill`, `#stroke`, `#font`, `#.class: fill=…`) go into attributes → hostile `url(` samples in step 5. Details in DependencyReview "nomnoml candidates".
     2. [x] secure.software lookup → DependencyReview + check-log row — 2026-12-12: both pass (SAFE), 0 vulns/malware/tampering/secrets; nomnoml only TH16102 (bidi control chars) = `\u061c\u200e\u200f` escape in CodeMirror 5 regex of `codemirror/codemirror-compressed.js` (not bundled, no literal bidi chars) → no finding.
-    3. [ ] Install with user OK.
+    3. [x] Install with user OK — 2026-12-12: nomnoml 1.7.0 (lockfile +2: nomnoml, graphre 0.1.3; files = inspected tarballs, audit 0, licences 215 ok).
     4. [ ] diagram-frame.ts `render()` case `nomnoml` (`renderSvg(code, document)`), `diagramKind()` + tests; `ParseError` → plain-text error; output through `cleanSvg`/`sizeSvg`.
     5. [ ] WebKit check: normal + hostile nomnoml samples (labels with markup, `#fill: url(…)`, `#font` injection, `#import`, huge `#zoom`/`#spacing`).
     6. [ ] Spec S-FUN-46, TestCases, Changes; manual test in the release build.

@@ -128,6 +128,7 @@ Installed in cce7996 (lockfile = exactly the checked set, see check log). Resolv
 - secure.software (web lookup 2026-12-12): nomnoml 1.7.0 **pass** (SAFE, latest, scanned 9 days before), MIT, 0 vulnerabilities, 0 malware, no tampering, no secrets, no hardening issues, 1 dependency. One issue: TH16102 (hunting) "files containing bidirectional Unicode control characters". Checked locally: no literal bidi control character in any file of either tarball; the only match is the escape `\u061c\u200e\u200f` inside CodeMirror 5's `specialChars` regex in `codemirror/codemirror-compressed.js` (bundled editor of the nomnoml webapp, not imported by `dist/nomnoml.js`, not bundled by us) → explained, no finding. Behaviours (40, top ones all "Common": obfuscated-looking code, Base16, executes files on launch, long strings, keystroke monitoring) = webapp/CodeMirror files and CLI bin.
 - secure.software graphre 0.1.3 **pass** (SAFE, latest, scanned 11 days before), MIT, 0 issues, 0 dependencies; behaviours (7, all "Common") generic.
 - No new finding.
+- Installed 2026-12-12 with user OK (`--ignore-scripts`, exact): lockfile +2 packages (nomnoml 1.7.0, graphre 0.1.3, sha512 integrity), installed files identical to the inspected tarballs.
 
 ## Folder dialog dependencies — check 2026-12-10
 
@@ -196,3 +197,4 @@ Informational (pass, noted):
 | 2026-12-11 | install pikchr-js 0.1.4 (S-FUN-45, step 3) | `npm install` (ignore-scripts, save-exact); lockfile diff; `diff -r` vs fresh `npm pack`; npm audit; `npm run licenses` | +1 package = exactly the checked one | identical files; npm audit 0; licences ok (213) |
 | 2026-12-12 | nomnoml (pictures step 2d) | `npm pack` inspection of nomnoml 1.7.0 and graphre 0.1.3 (not executed); GitHub repo activity | nomnoml 1.7.0 + graphre 0.1.3 | inspection ok (MIT, pure JS, escaped output) |
 | 2026-12-12 | nomnoml step 2 | secure.software web lookup; local scan of both tarballs for bidi control characters | nomnoml 1.7.0, graphre 0.1.3 | both pass; nomnoml TH16102 = escaped bidi chars in unbundled CodeMirror 5 file → no finding |
+| 2026-12-12 | install nomnoml 1.7.0 (S-FUN-46, step 3) | `npm install` (ignore-scripts, save-exact); lockfile diff; `diff -r` vs inspected `npm pack`; npm audit; `npm run licenses` | +2 packages = exactly the checked ones | identical files; npm audit 0; licences ok (215) |

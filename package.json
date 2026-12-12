@@ -29,6 +29,7 @@
     "@tauri-apps/plugin-dialog": "2.9.0",
     "markdown-it": "15.0.3",
     "mermaid": "12.4.1",
+    "nomnoml": "1.7.0",
     "pikchr-js": "0.1.4"
   },
   "devDependencies": {
