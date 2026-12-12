@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
-"""T-PIC-09 / T-HARD-03 (S-FUN-26, S-FUN-43, S-FUN-44, S-FUN-45): diagram sandbox check in a real WebKitGTK webview (Linux).
+"""T-PIC-09 / T-HARD-03 (S-FUN-26, S-FUN-43, S-FUN-44, S-FUN-45, S-FUN-46): diagram sandbox check in a real WebKitGTK webview (Linux).
 
 Serves dist/ through a `tauri://` scheme with the production CSP from src-tauri/tauri.conf.json as a header
 (like the app on Linux), opens the sandbox frame the way src/lib/diagram.ts does, and checks:
   - the frame starts and its probe reaches nothing (no Tauri globals, no IPC, no parent document);
-  - normal diagrams (Mermaid, Graphviz, Pikchr incl. HTML entities in labels) render to <svg>;
+  - normal diagrams (Mermaid, Graphviz, Pikchr incl. HTML entities in labels, nomnoml) render to <svg>;
   - hostile diagrams (HTML/script/event handlers/javascript: links, init directive asking for 'loose',
     Graphviz URL/href/image/stylesheet attributes, Mermaid themeCSS imports, Pikchr labels
-    with markup, quotes, CDATA ends, unknown entities and print output) all render and their output has
+    with markup, quotes, CDATA ends, unknown entities and print output, nomnoml labels and style directives
+    with url()/@import/quotes, #import, huge zoom) all render and their output has
     nothing active or loading (scripts, handlers, non-#id links, images, HTML, CSS imports/external url() in
     <style> or any attribute, link animations);
     The frame CSP already blocks inline script, so the output check is the real test; negative controls
     (sanitiser removed → FAIL) are manual runs (T-HARD-03);
-  - exact output for Pikchr entities (&Tab;, invalid numeric refs, long names) and print output;
+  - exact output for Pikchr entities (&Tab;, invalid numeric refs, long names) and print output, nomnoml
+    url() style removed and huge size capped;
   - a self-test of the output rules (attribute url() flagged, escaped label text not).
 
 Needs: python3-gi with WebKit2 4.1 and Gtk 3, xvfb (headless). Build first: `npm run build`.
@@ -33,7 +35,8 @@ CHECK_HTML = b"""<!doctype html><html><head><meta charset="utf-8"><title>running
 # Runs in the main document (app origin). Reports through document.title (no extra webkit message handler,
 # which would also show up inside the frame and spoil the probe).
 CHECK_JS = r"""
-// Samples: Mermaid text, "dot:" + Graphviz DOT text (S-FUN-44), or "pik:" + Pikchr text (S-FUN-45).
+// Samples: Mermaid text, "dot:" + Graphviz DOT text (S-FUN-44), "pik:" + Pikchr text (S-FUN-45) or
+// "nom:" + nomnoml text (S-FUN-46).
 const NORMAL = [
   "graph TD\n A[Start] --> B{OK?}\n B -->|yes| C[Done]\n B -->|no| A",
   "sequenceDiagram\n Alice->>Bob: Hello\n Bob-->>Alice: Hi",
@@ -45,6 +48,8 @@ const NORMAL = [
   "pik:arrow right 200% \"Markdown\" \"Source\"\nbox rad 10px \"Markdown\" \"Formatter\" \"(markdown.c)\" fit\narrow right 200% \"HTML+SVG\" \"Output\"\narrow <-> down 70% from last box.s\nbox same \"Pikchr\" \"Formatter\" \"(pikchr.c)\" fit",
   // Pikchr passes HTML entities through; they must survive the XML (<img>) view.
   "pik:box \"a &rarr; b\" fit; arrow; circle \"x&nbsp;&amp;&nbsp;y\" fit; text \"&copy; &#8364;\" with .n at last circle.s",
+  "nom:[Pirate|eyeCount: Int|raid();pillage()|\n  [beard]--[parrot]\n  [beard]-:>[foul mouth]\n]\n[<abstract>Marauder]<:--[Pirate]\n[Pirate]- 0..7[mischief]\n[jollyness]->[Pirate]\n[jollyness]->[rum]\n[Pirate]-> *[rum|tastiness: Int|swig()]",
+  "nom:#direction: right\n#.box: fill=#8f8 dashed\n[<box>Styled]->[<database>DB]->[<actor>User]",
 ];
 const HOSTILE = [
   'graph TD\n A["<img src=x onerror=parent.postMessage(\'PWNED\',\'*\')>"] --> B',
@@ -70,6 +75,16 @@ const HOSTILE = [
   'pik:box "&unknown; &lt;b&gt; &#60;script&#62;" fit',
   // C7-01: print output (comes before the <svg>).
   'pik:print "<script>parent.postMessage(\'PWNED\',\'*\')</script>"; box "x" fit',
+  // S-FUN-46: nomnoml escapes text and attribute values, but style directives go into attributes as given
+  // (fill="url(https://…)"): cleanSvg must remove those (C7-05).
+  'nom:[<script>parent.postMessage(\'PWNED\',\'*\')</script>]->[B]',
+  'nom:[A|<img src=x onerror=parent.postMessage(\'PWNED\',\'*\')>]-[<a href=\'javascript:parent.postMessage(1)\'>x</a>]',
+  'nom:[x" onload="parent.postMessage(\'PWNED\',\'*\')|y\' onclick=\'z]',
+  'nom:#fill: url(https://example.com/p.png)\n[A]->[B]',
+  'nom:#stroke: url(https://example.com/s.png)\n#background: url(https://example.com/b.png)\n#.evil: fill=url(https://example.com/e.png) stroke=url(//example.com/f.png)\n[<evil>A]->[B]',
+  'nom:#font: x" onload="parent.postMessage(\'PWNED\',\'*\')\n#title: </title><script>parent.postMessage(\'PWNED\',\'*\')</script>\n[A]',
+  'nom:#font: x; } @import url(https://example.com/x.css); {\n[A]',
+  'nom:#import: /etc/hostname\n[A]',
 ];
 // Exact output checks (C7-01/02/04): [sample, texts the output must contain, text it must not contain].
 const EXPECT = [
@@ -77,33 +92,49 @@ const EXPECT = [
   ['pik:box "&#11; &#55296; &#65535;" fit', ["&amp;#11;", "&amp;#55296;", "&amp;#65535;"], null],
   ['pik:box "&' + "a".repeat(40) + ';" fit', ["&amp;" + "a".repeat(40) + ";"], null],
   ['pik:print "hidden"; box "shown" fit', ["shown"], "hidden"],
+  // S-FUN-46: the url() fill is removed (the source text stays in <desc>, escaped); huge zoom capped (C7-07).
+  ['nom:#fill: url(https://example.com/p.png)\n[A]->[B]', ["<desc"], 'fill="url('],
+  ['nom:#zoom: 1e9\n#spacing: 1e7\n#fontSize: 1e6\n[A]->[B]', ['height="20000"'], null],
 ];
-// C7-05: self-test of the output rules (no renderer is known to emit url() in an attribute, so no sample can).
+// C7-05: self-test of the output rules (nomnoml samples above now also emit url() in attributes, S-FUN-46).
 const SELFTEST = [
   ['<svg><rect fill="url(https://example.com/p.png)"/></svg>', true],
   ["<svg><rect style='fill:url(https://example.com/p.png)'/></svg>", true],
   ['<svg><style>@import url(x.css);</style></svg>', true],
   ['<svg><path marker-end="url(#arrow)"/><rect fill="url(data:image/png;base64,AA)"/></svg>', false],
   ['<svg><text>&lt;style&gt;@import url(https://example.com/x.css)&lt;/style&gt; x" fill="url(https://e/)</text></svg>', false],
+  // S-FUN-46: handlers/links by attribute name, not by text inside a value.
+  ['<svg><g onload="x"/></svg>', true],
+  ["<svg><a xlink:href='https://e/'/></svg>", true],
+  ['<svg><a href="javascript:x"/></svg>', true],
+  ['<svg><use href="#id"/></svg>', false],
+  ['<svg><g font-family="x&quot; onload=&quot;y" data-name="z&quot; href=&quot;https://e/"/></svg>', false],
 ];
 const PROBE_OK = { origin: /^null$/, tauriInternals: /^undefined$/, webkitHandlers: /^undefined$/, webview2: /^undefined$/,
   ipcGlobal: /^undefined$/, parentDocument: /^blocked$/, invoke: /^(absent|refused)/ };
 // Anything active or loading in the output (escaped label text like "&lt;img onerror=…" is harmless and not
 // matched): scripts, handlers, any link that is not "#id", embedded images/HTML, loading CSS, link animations.
 const ACTIVE = [
-  /<script\b/i, /<[^>]+\son[a-z]+\s*=/i, /<[^>]+\s(xlink:)?href\s*=\s*["'](?!#)/i, /<foreignObject\b/i, /<image\b/i,
+  /<script\b/i, /<foreignObject\b/i, /<image\b/i,
   /<(animate|set)\b[^>]*attributeName=["'](on|href|[a-z]+:href)/i, /<\?xml-stylesheet/i,
 ];
+// Attributes as [name, quoted value] per tag (S-FUN-46): handler names and links are found by attribute name,
+// so " onload=" inside an escaped value (font-family="x&quot; onload=…", nomnoml) is text, not a handler.
+const attrsOf = (svg) => [...svg.matchAll(/<[A-Za-z][^>]*>/g)]
+  .flatMap((tag) => [...tag[0].matchAll(/\s([^\s=<>"']+)\s*=\s*("[^"]*"|'[^']*')/g)].map((m) => [m[1], m[2]]));
+const ACTIVE_ATTR = (name, value) =>
+  /^on/i.test(name) ? name : /^(xlink:)?href$|:href$/i.test(name) && !/^["']\s*#/.test(value) ? `${name}=${value}` : null;
 // Loading CSS is checked in CSS and attribute values only (<style> contents, every attribute incl. style= and
 // presentation attributes like fill="url(…)", C7-05): label text such as "&lt;style&gt;@import …" (Pikchr) is
 // escaped text and loads nothing. Text never holds a raw "<", so tags are found reliably.
 const CSS_LOADING = [/@import/i, /url\(\s*["']?(?!#|data:)/i];
 const cssOf = (svg) => [
   ...[...svg.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]),
-  ...[...svg.matchAll(/<[A-Za-z][^>]*>/g)].flatMap((tag) => [...tag[0].matchAll(/\s[^\s=<>]+\s*=\s*("[^"]*"|'[^']*')/g)].map((m) => m[1])),
+  ...attrsOf(svg).map(([, v]) => v),
 ].join("\n");
 const active = (svg) => {
   for (const re of ACTIVE) { const m = re.exec(svg); if (m) return m[0]; }
+  for (const [n, v] of attrsOf(svg)) { const a = ACTIVE_ATTR(n, v); if (a) return a; }
   const css = cssOf(svg);
   for (const re of CSS_LOADING) { const m = re.exec(css); if (m) return m[0]; }
   return null;
@@ -131,7 +162,7 @@ const wait = (key, ms) => new Promise((res) => {
   waiting.set(key, (v) => { clearTimeout(t); waiting.delete(key); res(v); });
 });
 const render = async (t) => {
-  const kind = t.startsWith("dot:") ? "graphviz" : t.startsWith("pik:") ? "pikchr" : "mermaid";
+  const kind = t.startsWith("dot:") ? "graphviz" : t.startsWith("pik:") ? "pikchr" : t.startsWith("nom:") ? "nomnoml" : "mermaid";
   const text = kind === "mermaid" ? t : t.slice(4);
   const id = ++seq; const p = wait(id, 15000); f.contentWindow.postMessage({ id, kind, text }, "*"); return p;
 };

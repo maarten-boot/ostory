@@ -78,7 +78,7 @@
     2. [x] secure.software lookup → DependencyReview + check-log row — 2026-12-12: both pass (SAFE), 0 vulns/malware/tampering/secrets; nomnoml only TH16102 (bidi control chars) = `\u061c\u200e\u200f` escape in CodeMirror 5 regex of `codemirror/codemirror-compressed.js` (not bundled, no literal bidi chars) → no finding.
     3. [x] Install with user OK — 2026-12-12: nomnoml 1.7.0 (lockfile +2: nomnoml, graphre 0.1.3; files = inspected tarballs, audit 0, licences 215 ok).
     4. [x] diagram-frame.ts `render()` case `nomnoml` (`renderSvg(code, document)`), `diagramKind()` + tests; output through `cleanSvg`/`sizeSvg` — 2026-12-12: `.nomnoml`, lazy `import("nomnoml")`, `ParseError` message shown as is ("Parse error at line 1 column 2, expected \"]\" but got end of file"), empty diagram (0-wide) → `nomnomlResult()` error; Editor label "Rendering nomnoml diagram…"; T-PIC-16 auto; vitest 104/104. Not yet run in WebKit (step 5).
-    5. [ ] WebKit check: normal + hostile nomnoml samples (labels with markup, `#fill: url(…)`, `#font` injection, `#import`, huge `#zoom`/`#spacing`).
+    5. [x] WebKit check: normal + hostile nomnoml samples — 2026-12-12: 2 normal + 8 hostile nomnoml samples + 2 EXPECT (url() fill removed, huge zoom capped), PASS (28/28 hostile rendered, clean); negative control (no sanitiser) FAIL incl. nomnoml `url(`/`@import`; snapshot ok. Check fixed: handlers/links matched by attribute name (escaped ` onload=` inside a value was a false positive).
     6. [ ] Spec S-FUN-46, TestCases, Changes; manual test in the release build.
 - [ ] WaveDrom (after nomnoml) — same 6 steps; wavedrom 3.11.1 MIT, 5 deps (onml, json5, tspan, logidrom, bit-field).
 - [ ] D2 (after WaveDrom) — same 6 steps; @terrastruct/d2 0.3.0 MPL-2.0, WASM.
