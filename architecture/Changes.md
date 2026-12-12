@@ -28,6 +28,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - Pikchr diagrams (`.pikchr`, `.pic`): live preview and story embeds in the same sandbox; HTML entities in labels supported; Pikchr's own error message with caret.
 - nomnoml diagrams (`.nomnoml`): live preview and story embeds in the same sandbox; nomnoml's own parse error message.
 - WaveDrom diagrams (`.wavedrom`, `.wavejson`): timing, logic and register diagrams, live preview and story embeds in the same sandbox; WaveJSON read as JSON5 data (never run as JavaScript); all wavedrom skins; size limits against hangs.
+- D2 diagrams (`.d2`): live preview and story embeds in the same sandbox; root board, themes, sketch mode, dagre/ELK layout, markdown/LaTeX/code labels; D2's own error messages with line and column; renders in a Worker, stopped after 8 s and restarted (icons, images and links not shown).
 - Story embeds of text pictures (SVG, diagrams) take `show=code` (source as code, `#name` markers allowed) and `show=both` (picture + source): no copy of the source in `code/` needed.
 - `Makefile` with shortcuts (`make help`, `make run`, `make test`, `make release`, `make ci`).
 - `npm run check:sandbox`: diagram sandbox check in a real WebKitGTK webview incl. hostile diagrams (Linux; also in CI).
@@ -78,3 +79,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - Sandbox check: hostile nomnoml samples (style directives with external `url(`/`@import` — first renderer that puts them into attributes); event handlers and links found by attribute name, so ` onload=` inside an escaped value is not a false alarm.
 - wavedrom 3.11.1 + json5 2.2.3 added (8 packages, MIT/BSD/BlueOak; secure.software 7 pass, wavedrom warning SQ34302/TH17104 = false positive in unbundled files, F-17; sax BlueOak-1.0.0 not bundled, named override F-18). wavedrom's `eva`/`evaSource` (`new Function`) not used.
 - Sandbox check: WaveDrom samples (rich-text labels with handlers, scripts, `url(`/`@import`, external images/links, `feImage`, `foreignObject`, animations; JavaScript instead of data; size limits).
+- @d2lang/d2 0.3.0 added (MPL-2.0, 0 deps, secure.software pass; replaces deprecated @terrastruct/d2, same files); bundled elk-go EPL-2.0 OR GPL-3.0-or-later inside the WebAssembly (F-19, accepted). CSP `worker-src blob:` (app and frame) for D2's Worker; the worker inherits the frame policy (no network).
+- Sandbox check: D2 samples (markup labels, markdown/LaTeX links and images, `link:`/tooltips, icons with https/`javascript:`/`file:`/`data:` URLs, HTML code blocks; expected D2 refusals; 8 s timeout followed by a fresh worker).
