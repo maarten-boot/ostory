@@ -12,6 +12,7 @@ Desktop app (Tauri 2 + Svelte 5) that combines text, pictures, sheets and code i
 
 ## Develop
 
+- `make help` lists shortcuts: `make run` (tauri dev), `make test` (vitest + cargo test), `make release`, `make ci` (all CI checks on Linux).
 - `npm ci` (install scripts disabled via `.npmrc`), `npm test`, `npm run check`, `npm run licenses`.
 - The diagram renderer `public/sandbox/diagram.js` is generated (gitignored): `npm run dev` / `npm run build` build it first (`npm run build:sandbox`). Plain `vite` without it → "diagram renderer did not start".
 - `npm run check:sandbox` (Linux, after `npm run build`): diagram sandbox check in a real WebKitGTK webview (needs python3-gi, WebKit2 4.1, xvfb).

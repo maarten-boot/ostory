@@ -81,6 +81,13 @@
     5. [x] WebKit check: normal + hostile nomnoml samples — 2026-12-12: 2 normal + 8 hostile nomnoml samples + 2 EXPECT (url() fill removed, huge zoom capped), PASS (28/28 hostile rendered, clean); negative control (no sanitiser) FAIL incl. nomnoml `url(`/`@import`; snapshot ok. Check fixed: handlers/links matched by attribute name (escaped ` onload=` inside a value was a false positive).
     6. [x] Spec S-FUN-46, TestCases T-PIC-16/17, Changes — 2026-12-12; [x] manual test T-PIC-17 in the release build (user, pass 2026-12-12).
 - [ ] WaveDrom (after nomnoml) — same 6 steps; wavedrom 3.11.1 MIT, 5 deps (onml, json5, tspan, logidrom, bit-field).
+  - Steps (same as Pikchr):
+    1. [x] `npm pack` wavedrom 3.11.1 + onml 2.5.0, tspan 0.4.0, logidrom 1.3.0, bit-field 1.12.0, json5 2.2.3, sax 1.6.1, estraverse 5.3.0 (inspect only) — 2026-12-12: `eva`/`evaSource` run WaveJSON as JS (`new Function`) → not used; we parse with `JSON5.parse`, render with `renderAny` + `onml.stringify`. Rich-text onml arrays reach the SVG after wavedrom's blocklist `sanitize` → `<style>`/`url(`/external href hostile samples in step 5; named entities pass → `htmlEntitiesToXml`. sax BlueOak-1.0.0 (not bundled) → licence decision needed. wavedrom/onml/logidrom/bit-field released 8–13 days ago. Details in DependencyReview "WaveDrom candidates".
+    2. [ ] secure.software lookup → DependencyReview + check-log row.
+    3. [ ] Install with user OK.
+    4. [ ] diagram-frame.ts `render()` case `wavedrom`, `diagramKind()` + tests.
+    5. [ ] WebKit check: normal + hostile WaveDrom samples.
+    6. [ ] Spec, TestCases, Changes; manual test.
 - [ ] D2 (after WaveDrom) — same 6 steps; @terrastruct/d2 0.3.0 MPL-2.0, WASM.
 - [ ] draw.io (offline bundle) — reuse sandbox frame.
 - [ ] Spike: Graphviz and nomnoml layout in a Worker inside the frame (C6-09, C8-05; needs `worker-src blob:` in frame CSP), so a huge graph cannot block the window.
@@ -88,6 +95,7 @@
 - [ ] PlantUML (future option, user 2026-12-12; user has PlantUML experience): Java, so not in the frame; render via local Docker image (e.g. `plantuml/plantuml-server` or CLI `plantuml/plantuml -tsvg -pipe`), output SVG through `cleanSvg`/`sizeSvg`. Open: Docker optional dependency (detect, clear message when absent), image pinning by digest + S-SEC check of image, no network for the container (`--network none`), `!include`/`!includeurl` and file access disabled (`PLANTUML_SECURITY_PROFILE=SANDBOX`), timeout/memory limit.
 - [ ] Sheet viewer (then its embeds), code execution for `show=output`.
 - [ ] Architecture outline (components, data flow).
+- [x] Top-level Makefile (`make help`, `run`, `test`, `ci`, …; targets mirror CI) — 2026-12-12.
 
 ## Later / before first release
 

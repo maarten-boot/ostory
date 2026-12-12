@@ -130,6 +130,31 @@ Installed in cce7996 (lockfile = exactly the checked set, see check log). Resolv
 - No new finding.
 - Installed 2026-12-12 with user OK (`--ignore-scripts`, exact): lockfile +2 packages (nomnoml 1.7.0, graphre 0.1.3, sha512 integrity), installed files identical to the inspected tarballs.
 
+## WaveDrom candidates — inspection 2026-12-12
+
+`npm pack` into scratch, inspected only (no install scripts, code not run). Static `require` graph traced from `lib/render-any.js`.
+
+| Package | Version (published) | Licence | Runtime surface | In render path |
+|---|---|---|---|---|
+| wavedrom | 3.11.1 (2026-12-04) | MIT | `renderAny(index, source, skin)` → onml tree (JSON arrays); `onml.stringify` → SVG text. Package `exports` allows only `.` (index), `./package.json`, `./skins/*`, so import goes through `lib/index.js` | yes |
+| onml | 2.5.0 (2026-12-03) | MIT | `stringify.js`, `tt.js`: element/attribute names checked against XML Name subset, text + attribute values escaped (`< > "`; `&` kept when it starts an entity/char ref); `<style>`/`<script>` content verbatim (only `</` escaped). `parse.js` (needs sax) and `renderer.js` (`innerHTML`) not in render path | yes (stringify, tt) |
+| tspan | 0.4.0 (2020-04) | MIT | label markup `<b> <i> <sub> <sup> <o> <ins> <s> <tt>` → `<tspan>`; other text escaped | yes |
+| logidrom | 1.3.0 (2026-11-29) | MIT | `render-assign.js` (logic circuits, `assign:`); `r.js` (estraverse) not in render path | yes |
+| bit-field | 1.12.0 (2026-11-29) | MIT | `lib/render.js` (register diagrams, `reg:`) | yes |
+| json5 | 2.2.3 (2022-12) | MIT | used by wavedrom only in `bin/cli.js`; we would call `JSON5.parse` ourselves (2.2.2+ has the `__proto__` fix, CVE-2022-46175) | ours |
+| sax | 1.6.1 (2026-07) | **BlueOak-1.0.0** | dep of onml, only `parse.js` → not bundled | no |
+| estraverse | 5.3.0 (2021-10) | BSD-2-Clause | dep of logidrom, only `r.js` → not bundled | no |
+
+- Install scripts: none run at install (bit-field `prepare` and sax `postversion`/`postpublish` run only for git checkouts / publishing).
+- **Code execution**: `lib/eva-source.js` evaluates WaveJSON as JavaScript with `new Function(...)` (WaveJSON may be "a program such as an IIFE"); `eva()`, `processAll()`, `editorRefresh()` use it and touch the page DOM (`getElementById`, `insertAdjacentHTML`). → **We must not call these.** Parse with `JSON5.parse` (data only, no functions) and call `renderAny` + `onml.stringify`. The frame CSP has no `'unsafe-eval'`, so `new Function` would throw even if reached (second line of defence); the code is still bundled because the index imports it.
+- Render path (41 files): no DOM, no `window`/`document`, no network, no eval, no timers; only a `console.error` guard in logidrom `draw_boxes.js`.
+- **Rich text passes through**: WaveJSON labels may be onml arrays (`["tspan", {…}, …]`, any element). wavedrom's own `sanitize.js` (blocklist: `script`, `foreignObject`, `iframe`, `object`, `embed`, `handler`, `listener`, `set`, `animate*`, `discard`; `on*` attributes; `javascript:`/`vbscript:`/`data:` in `href`/`src`/…) runs on the tree. Not covered by it: `<style>` with `@import`/`url(`, `style=`/`fill=` with external `url(`, `<image>`/`<use>`/`<a>` with `https:` href, `<feImage>`. Our `cleanSvg` must handle these → hostile samples in step 5.
+- Named HTML entities pass through `onml.stringify` (e.g. `&nbsp;`) → same as Pikchr, need `htmlEntitiesToXml` before the XML view.
+- Default skin `skins/default.js`: `<style>` with fonts/colours, no `url(`/`@import`/links.
+- No literal bidi control characters in any tarball.
+- **Fresh releases**: wavedrom, onml, logidrom, bit-field published 2026-11-29..12-04 (8–13 days ago). Checked in step 2 (secure.software) with that in mind; option: pin the previous release if anything looks off.
+- **Licence**: sax is BlueOak-1.0.0, not in the allow list (`scripts/check-licenses.mjs`, `deny.toml`). It is installed but not bundled (same as F-12 argparse) → needs a decision (new finding, override like argparse, or allow BlueOak-1.0.0 — permissive, MIT-like).
+
 ## Folder dialog dependencies — check 2026-12-10
 
 npm: `@tauri-apps/plugin-dialog` 2.9.0 (only dependency `@tauri-apps/api` ^2.13.0, already installed) → 1 new package.

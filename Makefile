@@ -1,0 +1,59 @@
+# Ost-ory — shortcuts. Targets mirror the CI workflow (.github/workflows).
+# Needs: Node >= 22.12 (see .nvmrc), Rust >= 1.94; for check-sandbox: xvfb-run + python3-gi + WebKitGTK 4.1.
+
+CARGO_DIR := src-tauri
+
+.PHONY: help install run dev build release test test-js test-rust check lint fmt \
+        audit licenses check-sandbox ci clean
+
+help: ## List targets
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
+
+install: ## npm ci (exact lockfile)
+	npm ci
+
+run: ## Run the app in dev mode (tauri dev, hot reload)
+	npm run tauri dev
+
+dev: run ## Alias for run
+
+build: ## Frontend build only (sandbox frame + vite)
+	npm run build
+
+release: ## Release build of the app (tauri build)
+	npm run tauri build
+
+test: test-js test-rust ## All unit tests (vitest + cargo test)
+
+test-js: ## vitest
+	npm test
+
+test-rust: ## cargo test
+	cd $(CARGO_DIR) && cargo test --locked
+
+check: ## svelte-check (types)
+	npm run check
+
+lint: ## cargo fmt --check + clippy
+	cd $(CARGO_DIR) && cargo fmt --check
+	cd $(CARGO_DIR) && cargo clippy --locked --all-targets -- -D warnings
+
+fmt: ## cargo fmt (writes)
+	cd $(CARGO_DIR) && cargo fmt
+
+audit: ## npm audit + cargo audit + cargo deny
+	npm audit --audit-level=high
+	cd $(CARGO_DIR) && cargo audit
+	cd $(CARGO_DIR) && cargo deny check
+
+licenses: ## npm licence check (S-FUN-25)
+	npm run licenses
+
+check-sandbox: build ## WebKit sandbox check (Linux, headless via xvfb)
+	xvfb-run -a /usr/bin/python3 scripts/webkit-sandbox-check.py
+
+ci: test check build lint audit licenses check-sandbox ## Everything CI runs (Linux)
+
+clean: ## Remove build output (dist, cargo target)
+	rm -rf dist
+	cd $(CARGO_DIR) && cargo clean
