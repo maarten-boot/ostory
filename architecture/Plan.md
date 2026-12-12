@@ -92,7 +92,7 @@
 - [ ] **D2 (S-FUN-49, 2026-12-12)** — same 6 steps; @terrastruct/d2 0.3.0 MPL-2.0, WASM, runs in a Worker.
   - Steps (same as Pikchr):
     1. [x] `npm pack` @terrastruct/d2 0.3.0 (inspect only) — 2026-12-12: 0 deps, no install scripts, provenance attestation; D2 core 0.10.1 Go→WASM (brotli + base64 inline in `dist/browser/index.js`, 5.4 MB); always a module Worker from a Blob URL → frame CSP needs `worker-src blob:` (Blob worker inherits `connect-src 'none'`); no eval/fetch/XHR in worker JS, no net/http in WASM; imports only from caller's `fs` map; output has `<image>` (icons, `https://icons.d2lang.com`), `<foreignObject>` (markdown labels, image fit) → removed by `cleanSvg` (markdown labels vanish → decide in step 4); bundled elk-go = EPL-2.0 OR GPL-3.0-or-later → licence finding in step 2. Details in DependencyReview "D2 candidates".
-    2. [ ] secure.software lookup → DependencyReview + check-log row; EPL decision (elk-go in WASM).
+    2. [x] secure.software lookup → DependencyReview + check-log row — 2026-12-12: pass (SAFE), 0 issues, MPL-2.0; behaviours = inline base64 WASM, CLI bin; 18 removal incidents in old versions (latest 0.1.18), none for 0.3.0. [ ] F-19 decision: EPL-2.0 elk-go inside WASM (proposed accept like F-16).
     3. [ ] Install with user OK.
     4. [ ] Frame CSP `worker-src blob:`; diagram-frame.ts `render()` case `d2`, `diagramKind()` (`.d2`) + tests; timeout + `dispose()`; markdown label decision; output through `htmlEntitiesToXml`?/`cleanSvg`/`sizeSvg`.
     5. [ ] WebKit check: normal + hostile D2 samples (icons/links/markdown/style/imports/fetch).
