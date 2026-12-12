@@ -103,6 +103,10 @@ jobs:
       - name: cargo test
         working-directory: src-tauri
         run: cargo test --locked
+      # S-FUN-50: regenerated from this build's bundles + cargo tree for all release targets; must match the committed file.
+      - name: THIRD-PARTY-NOTICES up to date
+        if: runner.os == 'Linux'
+        run: node scripts/third-party-notices.mjs --check
 
   rust-audit:
     name: cargo audit + cargo deny (S-SEC-06)

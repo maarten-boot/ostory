@@ -2,10 +2,12 @@
 // Not a module and no lazy chunks: the opaque-origin frame cannot load modules without CORS headers.
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
+import { bundledPackages } from "./scripts/bundled-packages.mjs";
 
 export default defineConfig({
   publicDir: false,
   plugins: [
+    bundledPackages("sandbox"), // S-FUN-50: bundled npm list for THIRD-PARTY-NOTICES
     {
       // F-14 guard: fail the build if any elkjs file ends up in the bundle (e.g. a new import path in Mermaid).
       name: "ostory-no-elkjs",

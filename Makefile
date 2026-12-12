@@ -4,7 +4,7 @@
 CARGO_DIR := src-tauri
 
 .PHONY: help install run dev build release test test-js test-rust check lint fmt \
-        audit licenses check-sandbox ci clean
+        audit licenses notices notices-check check-sandbox ci clean
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -53,10 +53,16 @@ audit: ## npm audit + cargo audit + cargo deny
 licenses: ## npm licence check (S-FUN-25)
 	npm run licenses
 
+notices: build ## Regenerate THIRD-PARTY-NOTICES.txt (S-FUN-50; needs cargo)
+	node scripts/third-party-notices.mjs
+
+notices-check: build ## Fail if THIRD-PARTY-NOTICES.txt is out of date
+	node scripts/third-party-notices.mjs --check
+
 check-sandbox: build ## WebKit sandbox check (Linux, headless via xvfb)
 	xvfb-run -a /usr/bin/python3 scripts/webkit-sandbox-check.py
 
-ci: build test check lint audit licenses check-sandbox ## Everything CI runs (Linux)
+ci: build test check lint audit licenses notices-check check-sandbox ## Everything CI runs (Linux)
 
 clean: ## Remove build output (dist, cargo target)
 	rm -rf dist
