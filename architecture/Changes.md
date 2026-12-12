@@ -26,6 +26,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - Graphviz diagrams (`.dot`, `.gv`): live preview and story embeds in the same sandbox; renderer output cleaned (no scripts, handlers, links) for all diagram kinds.
 - Diagram preview shows "Rendering Mermaid/Graphviz diagram…" while drawing.
 - Pikchr diagrams (`.pikchr`, `.pic`): live preview and story embeds in the same sandbox; HTML entities in labels supported; Pikchr's own error message with caret.
+- nomnoml diagrams (`.nomnoml`): live preview and story embeds in the same sandbox; nomnoml's own parse error message.
 - `npm run check:sandbox`: diagram sandbox check in a real WebKitGTK webview incl. hostile diagrams (Linux; also in CI).
 - Mermaid 12.4.1 dependency (115 npm packages checked; F-01, F-15 override-ok; elkjs not shipped, F-14).
 - Each tab remembers its open item; kept per project across restarts (`projectState` in settings.json), last active tab restored.
@@ -68,3 +69,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - pikchr-js 0.1.4 added (0BSD, 0 deps, secure.software pass; bundled Pikchr = current upstream trunk).
 - Diagram output cleaning also removes attributes that load something (`fill="url(https://…)"`, `style` with `@import`); sandbox check checks every attribute again, self-tests its rules, exits with a clear message on WebKitGTK < 2.40 (C7-05, C7-06).
 - Sandbox check: hostile Pikchr samples; CSS load rules applied to CSS only; full result read from the page (long fail lists were cut off and shown as "timeout").
+- nomnoml 1.7.0 + graphre 0.1.3 added (MIT, pure JS, secure.software pass; TH16102 explained: escaped bidi characters in an unbundled CodeMirror file).
+- Sandbox check: hostile nomnoml samples (style directives with external `url(`/`@import` — first renderer that puts them into attributes); event handlers and links found by attribute name, so ` onload=` inside an escaped value is not a false alarm.

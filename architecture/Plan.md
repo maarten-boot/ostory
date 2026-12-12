@@ -79,7 +79,7 @@
     3. [x] Install with user OK — 2026-12-12: nomnoml 1.7.0 (lockfile +2: nomnoml, graphre 0.1.3; files = inspected tarballs, audit 0, licences 215 ok).
     4. [x] diagram-frame.ts `render()` case `nomnoml` (`renderSvg(code, document)`), `diagramKind()` + tests; output through `cleanSvg`/`sizeSvg` — 2026-12-12: `.nomnoml`, lazy `import("nomnoml")`, `ParseError` message shown as is ("Parse error at line 1 column 2, expected \"]\" but got end of file"), empty diagram (0-wide) → `nomnomlResult()` error; Editor label "Rendering nomnoml diagram…"; T-PIC-16 auto; vitest 104/104. Not yet run in WebKit (step 5).
     5. [x] WebKit check: normal + hostile nomnoml samples — 2026-12-12: 2 normal + 8 hostile nomnoml samples + 2 EXPECT (url() fill removed, huge zoom capped), PASS (28/28 hostile rendered, clean); negative control (no sanitiser) FAIL incl. nomnoml `url(`/`@import`; snapshot ok. Check fixed: handlers/links matched by attribute name (escaped ` onload=` inside a value was a false positive).
-    6. [ ] Spec S-FUN-46, TestCases, Changes; manual test in the release build.
+    6. [x] Spec S-FUN-46, TestCases T-PIC-16/17, Changes — 2026-12-12; [ ] manual test T-PIC-17 in the release build (user).
 - [ ] WaveDrom (after nomnoml) — same 6 steps; wavedrom 3.11.1 MIT, 5 deps (onml, json5, tspan, logidrom, bit-field).
 - [ ] D2 (after WaveDrom) — same 6 steps; @terrastruct/d2 0.3.0 MPL-2.0, WASM.
 - [ ] draw.io (offline bundle) — reuse sandbox frame.
