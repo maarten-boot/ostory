@@ -125,6 +125,9 @@ Installed in cce7996 (lockfile = exactly the checked set, see check log). Resolv
 - No eval/`new Function`/Worker/dynamic import/fetch/XHR/`innerHTML`/storage in either.
 - User-controlled style values reach SVG attributes unchanged except escaping: `#fill`, `#stroke`, `#font`, `#background`, custom styles `#.name: fill=… stroke=…` → `fill="url(https://…)"` possible; `cleanSvg` already removes attributes with external `url(` (C7-05). Covered by hostile samples in step 5.
 - Root `<svg>` has `xmlns:xlink`/`xmlns:ev` namespaces but no links or event attributes are emitted.
+- secure.software (web lookup 2026-12-12): nomnoml 1.7.0 **pass** (SAFE, latest, scanned 9 days before), MIT, 0 vulnerabilities, 0 malware, no tampering, no secrets, no hardening issues, 1 dependency. One issue: TH16102 (hunting) "files containing bidirectional Unicode control characters". Checked locally: no literal bidi control character in any file of either tarball; the only match is the escape `\u061c\u200e\u200f` inside CodeMirror 5's `specialChars` regex in `codemirror/codemirror-compressed.js` (bundled editor of the nomnoml webapp, not imported by `dist/nomnoml.js`, not bundled by us) → explained, no finding. Behaviours (40, top ones all "Common": obfuscated-looking code, Base16, executes files on launch, long strings, keystroke monitoring) = webapp/CodeMirror files and CLI bin.
+- secure.software graphre 0.1.3 **pass** (SAFE, latest, scanned 11 days before), MIT, 0 issues, 0 dependencies; behaviours (7, all "Common") generic.
+- No new finding.
 
 ## Folder dialog dependencies — check 2026-12-10
 
@@ -191,4 +194,5 @@ Informational (pass, noted):
 | 2026-12-11 | install @hpcc-js/wasm-graphviz 1.32.1 (S-FUN-44) | `npm install` (ignore-scripts); lockfile diff; npm audit; `npm run licenses` | +1 package (no deps) | lockfile = only the checked package; npm audit 0; licences ok (212) |
 | 2026-12-11 | Pikchr (pictures step 2c) | `npm pack` inspection of pikchr-js 0.1.4 and pikchr-wasm 2.0.1 (not executed); wasm-objdump of inline WASM; pikchr.org timeline; secure.software web lookup | pikchr-js 0.1.4, 0 deps | pass, 0 issues except TH30106 (low popularity, info); 0BSD; bundled Pikchr = current trunk a7f1c35bc0; no finding |
 | 2026-12-11 | install pikchr-js 0.1.4 (S-FUN-45, step 3) | `npm install` (ignore-scripts, save-exact); lockfile diff; `diff -r` vs fresh `npm pack`; npm audit; `npm run licenses` | +1 package = exactly the checked one | identical files; npm audit 0; licences ok (213) |
-| 2026-12-12 | nomnoml (pictures step 2d) | `npm pack` inspection of nomnoml 1.7.0 and graphre 0.1.3 (not executed); GitHub repo activity | nomnoml 1.7.0 + graphre 0.1.3 | inspection ok (MIT, pure JS, escaped output); secure.software pending (step 2) |
+| 2026-12-12 | nomnoml (pictures step 2d) | `npm pack` inspection of nomnoml 1.7.0 and graphre 0.1.3 (not executed); GitHub repo activity | nomnoml 1.7.0 + graphre 0.1.3 | inspection ok (MIT, pure JS, escaped output) |
+| 2026-12-12 | nomnoml step 2 | secure.software web lookup; local scan of both tarballs for bidi control characters | nomnoml 1.7.0, graphre 0.1.3 | both pass; nomnoml TH16102 = escaped bidi chars in unbundled CodeMirror 5 file → no finding |

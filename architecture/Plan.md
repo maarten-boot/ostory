@@ -75,7 +75,7 @@
 - [ ] **nomnoml (S-FUN-46, started 2026-12-12)** — pictures step 2d, reuse sandbox frame (kind `nomnoml`, extension `.nomnoml`). Order agreed 2026-12-12: nomnoml → WaveDrom → D2, then THIRD-PARTY-NOTICES, then architecture outline.
   - Steps (same as Pikchr):
     1. [x] `npm pack` nomnoml 1.7.0 + graphre 0.1.3 (inspect only) — 2026-12-12: pure JS, MIT both, no eval/Function/Worker/fetch; text + attributes XML-escaped; `#import` only via `processImports`/`compileFile` (not called by `renderSvg`); style directives (`#fill`, `#stroke`, `#font`, `#.class: fill=…`) go into attributes → hostile `url(` samples in step 5. Details in DependencyReview "nomnoml candidates".
-    2. [ ] secure.software lookup (nomnoml 1.7.0, graphre 0.1.3) → DependencyReview + check-log row.
+    2. [x] secure.software lookup → DependencyReview + check-log row — 2026-12-12: both pass (SAFE), 0 vulns/malware/tampering/secrets; nomnoml only TH16102 (bidi control chars) = `\u061c\u200e\u200f` escape in CodeMirror 5 regex of `codemirror/codemirror-compressed.js` (not bundled, no literal bidi chars) → no finding.
     3. [ ] Install with user OK.
     4. [ ] diagram-frame.ts `render()` case `nomnoml` (`renderSvg(code, document)`), `diagramKind()` + tests; `ParseError` → plain-text error; output through `cleanSvg`/`sizeSvg`.
     5. [ ] WebKit check: normal + hostile nomnoml samples (labels with markup, `#fill: url(…)`, `#font` injection, `#import`, huge `#zoom`/`#spacing`).
@@ -84,7 +84,8 @@
 - [ ] D2 (after WaveDrom) — same 6 steps; @terrastruct/d2 0.3.0 MPL-2.0, WASM.
 - [ ] draw.io (offline bundle) — reuse sandbox frame.
 - [ ] Spike: Graphviz layout in a Worker inside the frame (C6-09; needs `worker-src blob:` in frame CSP), so a huge graph cannot block the window.
-- [ ] Other textual picture languages (candidates, each needs S-SEC check; Pikchr done, S-FUN-45; nomnoml/WaveDrom/D2 above): svgbob (ASCII art → SVG, Rust, backend), Vega-Lite (charts, with sheets). Not suitable: PlantUML/ditaa (Java), Kroki (server), TikZ/gnuplot (external programs).
+- [ ] Other textual picture languages (candidates, each needs S-SEC check; Pikchr done, S-FUN-45; nomnoml/WaveDrom/D2 above): svgbob (ASCII art → SVG, Rust, backend), Vega-Lite (charts, with sheets). Not suitable: ditaa (Java), Kroki (server), TikZ/gnuplot (external programs).
+- [ ] PlantUML (future option, user 2026-12-12; user has PlantUML experience): Java, so not in the frame; render via local Docker image (e.g. `plantuml/plantuml-server` or CLI `plantuml/plantuml -tsvg -pipe`), output SVG through `cleanSvg`/`sizeSvg`. Open: Docker optional dependency (detect, clear message when absent), image pinning by digest + S-SEC check of image, no network for the container (`--network none`), `!include`/`!includeurl` and file access disabled (`PLANTUML_SECURITY_PROFILE=SANDBOX`), timeout/memory limit.
 - [ ] Sheet viewer (then its embeds), code execution for `show=output`.
 - [ ] Architecture outline (components, data flow).
 
