@@ -2,6 +2,7 @@
 
 Desktop app (Tauri 2 + Svelte 5) that combines text, pictures, sheets and code into a story.
 
+- License: MIT (`LICENSE`); third-party licences in `THIRD-PARTY-NOTICES.txt`.
 - Docs: `architecture/` (Spec, Plan, TestCases, Changes, DependencyReview, Crosschecks, Conversation logs).
 
 ## Requirements
