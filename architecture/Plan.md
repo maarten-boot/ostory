@@ -51,7 +51,7 @@
 - [ ] Manual UI rest: skip-hidden Alt+Arrow, hidden persists, broken settings.json quarantine, invalid theme warning, T-UI-17; Windows/macOS.
 - [ ] Manual tests T-PRJ-06..08.
 
-- [ ] Windows/macOS release: mailto link opens the mail client (T-LNK-05, C12-13); right-click menu blocked; check F5/Ctrl+R do not reload (WebView2 may) — block only if they do. Windows: user, after the first alpha release; macOS: waits (user has no Mac), 2026-12-13.
+- [ ] Windows/macOS release: delete to the Recycle Bin in the app (T-DEL-04 Windows part; CI already trashes a verbatim path); mailto link opens the mail client (T-LNK-05, C12-13); right-click menu blocked; check F5/Ctrl+R do not reload (WebView2 may) — block only if they do. Windows: user, after the first alpha release; macOS: waits (user has no Mac), 2026-12-13.
 - [ ] File watcher for automatic tree refresh (optional).
 - [x] **Open links from preview in system browser (S-FUN-54, 2026-12-13, user: next)** — Rust-only: own command `open_link(url)` validates (http/https/mailto only, no control chars/whitespace, length cap), then `open::that_detached`; no npm package, no new webview permission.
   1. [x] Candidates (2026-12-13): tauri-plugin-opener 2.7.3 (+40 crates, zbus) not chosen; open 5.4.5 (+3 crates: open, is-wsl, is-docker; MIT) chosen; source read (Windows via PowerShell env var, no `cmd` without `insecure` feature). DependencyReview "Link opener candidates".
