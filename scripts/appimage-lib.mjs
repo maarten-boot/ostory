@@ -175,6 +175,12 @@ export const noEpoch = (v) => v.replace(/^\d+:/, "");
 export function dscFiles(dscName, text) {
   const sec = text.match(/^Checksums-Sha256:\n((?:[ \t].*\n?)+)/m) ?? text.match(/^Files:\n((?:[ \t].*\n?)+)/m);
   if (!sec) throw new Error(`${dscName}: no file list`);
-  return [dscName, ...sec[1].trim().split("\n").map((l) => l.trim().split(/\s+/).pop())];
+  const names = [dscName, ...sec[1].trim().split("\n").map((l) => l.trim().split(/\s+/).pop())];
+  // C12-06: names come from a downloaded file; a leading "-" would be a tar option, "/" or ".." leaves the cache
+  const bad = names.filter((n) => !DSC_NAME.test(n));
+  if (bad.length) throw new Error(`${dscName}: unexpected file name(s) in the .dsc: ${bad.join(", ")}`);
+  return names;
 }
+/** Debian source file names: package, version and extension characters only. */
+export const DSC_NAME = /^[A-Za-z0-9][A-Za-z0-9+._~-]*$/;
 

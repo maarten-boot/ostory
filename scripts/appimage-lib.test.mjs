@@ -102,6 +102,10 @@ describe("T-LIC-09 AppImage source package helpers (S-FUN-53, C11-16)", () => {
     const dsc = "Format: 3.0 (quilt)\nSource: x\nChecksums-Sha256:\n aaa 10 x_1.orig.tar.xz\n bbb 2 x_1-1.debian.tar.xz\nFiles:\n c 10 x_1.orig.tar.xz\n";
     expect(dscFiles("x_1-1.dsc", dsc)).toEqual(["x_1-1.dsc", "x_1.orig.tar.xz", "x_1-1.debian.tar.xz"]);
     expect(() => dscFiles("y.dsc", "Source: y\n")).toThrow(/no file list/);
+    for (const evil of ["--to-command=sh", "../../etc/passwd", "a/b.tar.xz", ".hidden"]) {
+      expect(() => dscFiles("x_1-1.dsc", `Files:\n c 10 ${evil}\n`), evil).toThrow(/unexpected file name/);
+    }
+    expect(dscFiles("glib2.0_2.80.0-6ubuntu3.dsc", "Files:\n c 1 glib2.0_2.80.0.orig.tar.xz\n")).toHaveLength(2);
   });
 });
 

@@ -14,7 +14,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { userInfo } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { debSrcSources, dscFiles, noEpoch, noticeSources } from "./appimage-lib.mjs";
+import { debSrcSources, DSC_NAME, dscFiles, noEpoch, noticeSources } from "./appimage-lib.mjs";
 import { currentAppImage, Fail, sourcesName } from "./appimage-notices.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -51,24 +51,40 @@ function main() {
   rmSync(join(STATE, "sources.list.d"), { recursive: true, force: true });
   mkdirSync(join(STATE, "sources.list.d"));
   for (const [n, t] of src) writeFileSync(join(STATE, "sources.list.d", n), t);
+  let updateFailed = false;
   try { apt("apt-get", ["update", "-qq"], { stdio: ["ignore", "ignore", "pipe"] }); }
-  catch (e) { console.warn(`appimage-sources: apt-get update reported problems (repositories without sources are expected):\n${(e.stderr ?? "").toString().trim().split("\n").slice(0, 10).join("\n")}`); }
+  catch (e) { updateFailed = true; console.warn(`appimage-sources: apt-get update reported problems (repositories without sources are expected):\n${(e.stderr ?? "").toString().trim().split("\n").slice(0, 10).join("\n")}`); }
 
   // download each source package of exactly this version (kept for later runs)
   const missing = [], files = [];
+  let lastError = "";
+  const download = (s, ver) => {
+    try { apt("apt-get", ["source", "--download-only", "-qq", `${s}=${ver}`], { cwd: dl, stdio: ["ignore", "ignore", "pipe"] }); return true; }
+    catch (e) { lastError = (e.stderr ?? "").toString().trim().split("\n").slice(-3).join("\n"); return false; }
+  };
   for (const { src: s, ver } of wanted) {
     const dsc = `${s}_${noEpoch(ver)}.dsc`;
-    if (!existsSync(join(dl, dsc))) {
-      try { apt("apt-get", ["source", "--download-only", "-qq", `${s}=${ver}`], { cwd: dl, stdio: ["ignore", "ignore", "pipe"] }); }
-      catch { missing.push(`${s}=${ver}`); continue; }
-    }
+    if (!DSC_NAME.test(dsc)) die(`unexpected source package name or version: ${s} ${ver}`);
+    if (!existsSync(join(dl, dsc)) && !download(s, ver)) { missing.push(`${s}=${ver}`); continue; }
     if (!existsSync(join(dl, dsc))) { missing.push(`${s}=${ver}`); continue; }
-    const list = dscFiles(dsc, readFileSync(join(dl, dsc), "utf8"));
+    let list = dscFiles(dsc, readFileSync(join(dl, dsc), "utf8"));
+    // C12-05: an interrupted earlier download leaves the .dsc without its tarballs: fetch once more
+    if (list.some((f) => !existsSync(join(dl, f)))) {
+      lastError = "";
+      download(s, ver);
+      list = dscFiles(dsc, readFileSync(join(dl, dsc), "utf8"));
+    }
     const absent = list.filter((f) => !existsSync(join(dl, f)));
-    if (absent.length) die(`${dsc}: files missing after download: ${absent.join(", ")}`);
+    if (absent.length) die(`${dsc}: files missing after download: ${absent.join(", ")}${lastError ? `\napt-get: ${lastError}` : ""}\n(the version must be in this machine's apt sources: run on the machine that built the AppImage)`);
     files.push(...list);
   }
-  if (missing.length) die(`source packages not downloadable (version superseded in the archive? update the build machine and rebuild):\n  ${missing.join("\n  ")}`);
+  if (missing.length) {
+    // C12-09: name the likely cause
+    const why = updateFailed
+      ? "apt-get update failed (no network or repository problem?) — see the warning above"
+      : "version superseded in the archive? update the build machine and rebuild";
+    die(`source packages not downloadable (${why}):\n  ${missing.join("\n  ")}`);
+  }
 
   // tar: <name>.sources/ with the files, SHA256SUMS, README.txt; deterministic order and owner
   const unique = [...new Set(files)].sort();
@@ -86,10 +102,16 @@ function main() {
   const out = join(dirname(appimage), sourcesName(appimage));
   const tmp = `${out}.tmp`;
   const common = ["--owner=0", "--group=0", "--numeric-owner", "--mtime=@0", "--sort=name", "--transform", `s,^,${top}/,`];
-  execFileSync("tar", ["-cf", tmp, ...common, "-C", meta, "README.txt", "SHA256SUMS", "-C", dl, ...unique], { stdio: ["ignore", "ignore", "inherit"] });
-  const size = statSync(tmp).size;
-  if (size > GITHUB_LIMIT) { rmSync(tmp); die(`sources tar is ${(size / 1024 ** 3).toFixed(2)} GiB, over the 2 GiB GitHub release asset limit`); }
-  renameSync(tmp, out);
+  // C12-06: "--" so no file name can be read as an option; C12-07: no .tmp left behind on failure
+  let size;
+  try {
+    execFileSync("tar", ["-cf", tmp, ...common, "-C", meta, "README.txt", "SHA256SUMS", "-C", dl, "--", ...unique], { stdio: ["ignore", "ignore", "inherit"] });
+    size = statSync(tmp).size;
+    if (size > GITHUB_LIMIT) die(`sources tar is ${(size / 1024 ** 3).toFixed(2)} GiB, over the 2 GiB GitHub release asset limit`);
+    renameSync(tmp, out);
+  } finally {
+    rmSync(tmp, { force: true });
+  }
   rmSync(meta, { recursive: true, force: true });
   console.log(`appimage-sources: ${wanted.length} source packages, ${unique.length} files, ${(size / 1024 ** 2).toFixed(0)} MiB → ${relative(ROOT, out) || out}`);
 }

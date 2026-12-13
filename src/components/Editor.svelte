@@ -268,7 +268,7 @@
       <!-- markdown-it with html:false: raw HTML escaped (T-TXT-02) -->
       <!-- click handler only handles links (S-FUN-54); keyboard activation of links also fires click -->
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-      <div class="preview" onclick={previewClick} onauxclick={previewClick}>
+      <div class="preview" onclick={previewClick} onauxclick={previewClick} ondragstart={(e) => { if (linkOf(e.target)) e.preventDefault(); }}>
         {#if linkNote}<div class="link-note" role="status">⚠ {linkNote}</div>{/if}
         <article aria-label="Preview">{@html preview}</article>
       </div>

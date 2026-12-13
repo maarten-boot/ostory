@@ -172,7 +172,7 @@ fn project_save_tabs(
 /// application. Async + blocking pool: the opener waits briefly to see whether the launcher failed.
 #[tauri::command]
 async fn open_link(url: String) -> Result<(), String> {
-    link::check(&url)?;
+    let url = link::check(&url)?;
     tauri::async_runtime::spawn_blocking(move || open::that_detached(&url))
         .await
         .map_err(|e| e.to_string())?
@@ -184,6 +184,18 @@ pub fn run() {
     tauri::Builder::default()
         // S-FUN-34: native folder picker; only `dialog:allow-open` granted (capabilities/default.json).
         .plugin(tauri_plugin_dialog::init())
+        // C12-03: the window never navigates away from the app (links go through `open_link`).
+        .plugin(
+            tauri::plugin::Builder::<tauri::Wry>::new("nav-guard")
+                .on_navigation(|_, url| {
+                    let ok = link::app_navigation_allowed(url, cfg!(debug_assertions));
+                    if !ok {
+                        eprintln!("ost-ory: navigation refused: {url}");
+                    }
+                    ok
+                })
+                .build(),
+        )
         .manage(Current::default())
         .invoke_handler(tauri::generate_handler![
             load_settings,

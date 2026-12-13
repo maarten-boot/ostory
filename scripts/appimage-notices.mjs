@@ -69,15 +69,20 @@ function main() {
     const appdir = join(work, "squashfs-root");
     const meta = appimageMetainfo(readFileSync(METAINFO, "utf8"));
     const hasNotices = existsSync(join(appdir, NOTICE_REL)) && readFileSync(join(appdir, NOTICE_REL), "utf8").includes(MARK);
+    const rootLink = lstatSync(join(appdir, meta.desktop), { throwIfNoEntry: false });
     const hasMeta = existsSync(join(appdir, meta.file)) && readFileSync(join(appdir, meta.file), "utf8") === meta.xml
-      && existsSync(join(appdir, "usr/share/applications", meta.desktop));
-    let text = hasNotices ? readFileSync(join(appdir, NOTICE_REL), "utf8") : null;
-    if (hasNotices && hasMeta) {
+      && existsSync(join(appdir, "usr/share/applications", meta.desktop))
+      && !!rootLink?.isSymbolicLink(); // C12-08: root link to the renamed desktop file too
+    // C12-08: notices from a run before pruning (C11-07) list the unpruned contents → prune and rewrite them
+    const pruned = !existsSync(join(appdir, TYPELIBS));
+    const notesOk = hasNotices && pruned;
+    let text = notesOk ? readFileSync(join(appdir, NOTICE_REL), "utf8") : null;
+    if (notesOk && hasMeta) {
       writeFileSync(noticesCopy(appimage), text); // C11-05: restore the copy for the release page
       return console.log("appimage-notices: AppImage already has its notices and AppStream metadata");
     }
     const done = [];
-    if (!hasNotices) {
+    if (!notesOk) {
       done.push(prune(appdir));
       text = notices(appdir, appimage);
       done.push(NOTICE_REL);
@@ -119,10 +124,11 @@ function dpkgIndex() {
   return indexDpkgLists(readdirSync(info).filter((f) => f.endsWith(".list")).map((f) => [pkgOfList(f), readFileSync(join(info, f), "utf8")]));
 }
 
-/** Owners of the bundled files: unambiguous matches first, then ties broken by them (C11-04). */
-function owners(files, idx) {
+/** Owners of the bundled files: unambiguous matches first, then ties broken by them (C11-04).
+ *  `sureFrom` limits which files may make a package "sure" (C12-10: prune excludes schema files). */
+function owners(files, idx, sureFrom = () => true) {
   const first = files.map((rel) => [rel, ownersOf(rel, idx)]);
-  const sure = new Set(first.filter(([, o]) => o.length === 1).map(([, o]) => o[0]));
+  const sure = new Set(first.filter(([rel, o]) => o.length === 1 && sureFrom(rel)).map(([, o]) => o[0]));
   return new Map(first.map(([rel, o]) => [rel, o.length > 1 ? ownersOf(rel, idx, sure) : o]));
 }
 
@@ -136,7 +142,7 @@ function prune(appdir) {
 
   const idx = dpkgIndex();
   const files = walkFiles(appdir).filter((rel) => !isOwnOrGenerated(rel));
-  const own = owners(files, idx);
+  const own = owners(files, idx, (rel) => !rel.startsWith(`${SCHEMAS}/`));
   const roots = new Set();
   for (const [rel, o] of own) if (!rel.startsWith(`${SCHEMAS}/`)) o.forEach((p) => roots.add(p));
   const deps = new Map(), provides = new Map();

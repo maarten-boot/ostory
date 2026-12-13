@@ -33,7 +33,7 @@ describe("T-APP-01 AppStream metadata (S-FUN-52)", () => {
     expect(entries[0].v).toBe(conf.version);
     expect(pkg.version).toBe(conf.version);
     const cargo = readFileSync(resolve(root, "src-tauri/Cargo.toml"), "utf8");
-    expect(cargo.match(/^\[package\][^[]*?^version\s*=\s*"([^"]+)"/m)?.[1]).toBe(conf.version);
+    expect(packageVersion(cargo)).toBe(conf.version);
   });
 
   it("licence matches the project", () => {
@@ -48,3 +48,22 @@ describe("T-APP-01 AppStream metadata (S-FUN-52)", () => {
     expect(existsSync(resolve(root, "src-tauri", SRC))).toBe(true);
   });
 });
+
+/** `version` of the `[package]` table, read line by line (C12-11: arrays like `authors = [..]` may come first). */
+function packageVersion(toml) {
+  let inPackage = false;
+  for (const line of toml.split("\n")) {
+    const t = line.trim();
+    if (/^\[[^\]]*\]\s*(#.*)?$/.test(t)) inPackage = t.startsWith("[package]");
+    else if (inPackage) { const m = /^version\s*=\s*"([^"]+)"/.exec(t); if (m) return m[1]; }
+  }
+  return null;
+}
+
+describe("packageVersion (C12-11)", () => {
+  it("reads [package] version after arrays, not from other tables", () => {
+    expect(packageVersion('[package]\nname = "x"\nauthors = ["a [b]"]\nversion = "1.2.3"\n[dependencies]\nversion = "9"\n')).toBe("1.2.3");
+    expect(packageVersion('[lib]\nversion = "9"\n[package]\nname = "x"\n')).toBeNull();
+  });
+});
+

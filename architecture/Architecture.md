@@ -15,11 +15,13 @@ flowchart LR
     FS[("Project folder<br/>ostory.toml, story/ text/ picture/ sheet/ code/")]
     CFG[("settings.json<br/>app config dir")]
     DLG["Native folder dialog"]
+    BR["System browser /<br/>mail client"]
   end
   subgraph Rust["Rust core (src-tauri)"]
     CMD["Commands (lib.rs)"]
     PRJ["project.rs<br/>manifest, tree, items,<br/>path confinement, atomic writes"]
     SET["settings.rs<br/>read / write / quarantine"]
+    LNK["link.rs<br/>link check, navigation guard"]
   end
   subgraph WebView["Main webview (origin tauri://localhost)"]
     APP["App.svelte<br/>tabs, tree, project menu, theme"]
@@ -32,6 +34,7 @@ flowchart LR
   APP & ED & LIB -- "invoke (IPC)" --> CMD
   CMD --> PRJ --> FS
   CMD --> SET --> CFG
+  CMD -- "open_link" --> LNK -- "open crate" --> BR
   APP -- "dialog plugin" --> DLG
   LIB -- "postMessage {id, kind, text}" --> R
   R -- "{id, svg} | {id, error}" --> LIB
@@ -42,13 +45,14 @@ flowchart LR
 | Part | Files | Role |
 |---|---|---|
 | Shell | `src-tauri/tauri.conf.json`, `capabilities/default.json` | Window, CSP, bundle config; capabilities only `core:default` + `dialog:allow-open` [S-FUN-26, S-FUN-34] |
-| Commands | `src-tauri/src/lib.rs` | IPC surface: `load_settings`, `save_settings`, `settings_path`, `debug_build`, `project_create/open/close`, `project_tree`, `project_read_text`, `project_read_bytes`, `project_write_text`, `project_save_tabs`, `open_link` (`link.rs`: http/https/mailto check, then the `open` crate) [S-FUN-54]. Holds the open project root (one per window). File work runs off the main thread (`spawn_blocking`) |
+| Commands | `src-tauri/src/lib.rs` | IPC surface: `load_settings`, `save_settings`, `settings_path`, `debug_build`, `project_create/open/close`, `project_tree`, `project_read_text`, `project_read_bytes`, `project_write_text`, `project_save_tabs`, `open_link` [S-FUN-54]. Registers the `nav-guard` plugin (window stays on the app origin). Holds the open project root (one per window). File work runs off the main thread (`spawn_blocking`) |
 | Project store | `src-tauri/src/project.rs` | Manifest parse/write (`toml_edit`, comments kept) [S-FUN-30]; per-tab tree with `_order` and `*.names.toml` [S-FUN-33]; text items ≤ 5 MiB with content rev, bytes ≤ 20 MiB [S-FUN-38, S-FUN-42]; `safe_join` path confinement [S-FUN-31]; atomic writes, UTF-8/LF [S-FUN-32] |
+| Links | `src-tauri/src/link.rs`; crate `open` 5.4.5 | `check`: only http/https (with host) and mailto (allowed fields only), RFC 3986 characters, ≤ 2048, valid `%` escapes without control characters; scheme lowercased; then `open::that_detached` → system default app. `app_navigation_allowed` for the navigation guard [S-FUN-54] |
 | Settings store | `src-tauri/src/settings.rs` | Raw JSON object in the app config dir; broken file quarantined [S-UI-10]. Validation in the frontend |
 | Bootstrap | `src/main.ts` | Loads settings, applies the theme before first paint [S-UI-14], installs the context-menu guard [S-UI-15], mounts the app |
 | App shell | `src/App.svelte`, `components/Tree.svelte`, `components/ImageView.svelte` | Tabs Story/Text/Picture/Sheet/Code (order, hidden) [S-FUN-02, S-UI-06..09]; project open/new/recent [S-FUN-34]; per-tab tree; contrast control [S-UI-03..13]; per-project state (active tab, open item per tab) [S-UI-16] |
-| Editor | `src/components/Editor.svelte` | CodeMirror 6; autosave 1.5 s after the last edit with rev check (conflict → no overwrite) [S-FUN-38, S-FUN-39]; preview: Markdown, SVG, diagrams [S-FUN-40..49] |
-| Frontend logic | `src/lib/*.ts` | `markdown.ts` (markdown-it, raw HTML off, `@embed` parsing/rendering, markers) [S-FUN-35, S-FUN-41, S-FUN-48]; `diagram.ts` (frame host: start, queue, timeouts, restart, cache) ; `project.ts`, `settings.ts` (IPC wrappers); `tabs.ts`, `session.ts`, `theme.ts`, `picture.ts`, `contextmenu.ts` (pure logic, unit-tested) |
+| Editor | `src/components/Editor.svelte` | CodeMirror 6; autosave 1.5 s after the last edit with rev check (conflict → no overwrite) [S-FUN-38, S-FUN-39]; preview: Markdown, SVG, diagrams [S-FUN-40..49]; link click/middle click → `openLink`, note when refused; link drag blocked [S-FUN-54] |
+| Frontend logic | `src/lib/*.ts` | `markdown.ts` (markdown-it, raw HTML off, `@embed` parsing/rendering, markers) [S-FUN-35, S-FUN-41, S-FUN-48]; `diagram.ts` (frame host: start, queue, timeouts, restart, cache) ; `project.ts`, `settings.ts`, `link.ts` (IPC wrappers; `linkOf`/`openLink` [S-FUN-54]); `tabs.ts`, `session.ts`, `theme.ts`, `picture.ts`, `contextmenu.ts` (pure logic, unit-tested) |
 | Diagram sandbox | `public/sandbox/diagram.html` + generated `diagram.js` from `src/sandbox/*.ts` (`vite.sandbox.config.ts`) | Renderers; output checked and cleaned (`cleanSvg`, `sizeSvg`, size limits per language); own CSP, no network, no IPC [S-FUN-26, S-FUN-43..49] |
 | Build / release scripts | `scripts/*.mjs`, `Makefile`, `.github/workflows/ci.yml` | Licence checks, THIRD-PARTY-NOTICES, AppImage notices/AppStream/source package, CI [S-FUN-25, S-FUN-50..53, S-CI-*] |
 
@@ -111,7 +115,18 @@ flowchart TB
 Embed reads are debounced and cancelled when the document changes; values of the previous run stay until replaced
 (no flicker). Pictures are always shown through `<img>` (data:/blob: URLs), so scripts inside SVG never run.
 
-### 4.4 Diagram rendering (sandbox)
+### 4.4 Link in the preview
+
+1. Click (mouse or Enter) or middle click on an `<a>` in the preview (embedded stories included): the default action
+   is prevented; the window never navigates.
+2. `openLink(href)` → `open_link(url)` → `link::check` (rules in §2 Links) → `open::that_detached` on a blocking thread:
+   Linux `xdg-open`/`gio`/…, macOS `/usr/bin/open`, Windows PowerShell (`Invoke-Item` for an existing path, else
+   `Start-Process`; target passed in an environment variable).
+3. Refused or failed → "Link not opened: <reason>" above the preview for 6 s.
+4. Any other navigation of the main window (e.g. a dropped URL) is refused by the `nav-guard` plugin
+   (`on_navigation`: only `tauri://localhost`, `http(s)://tauri.localhost`, dev `http://localhost:1420`, `about:blank`).
+
+### 4.5 Diagram rendering (sandbox)
 
 1. `renderDiagram(kind, text)`: cache hit (by kind + text, bounded by count and size) → done.
 2. Else start the frame once (`sandbox="allow-scripts"`, never `allow-same-origin`; opaque origin; frame CSP
@@ -131,7 +146,7 @@ Embed reads are debounced and cancelled when the document changes; values of the
 | Rust → webview | Only data (JSON, bytes); no HTML built in Rust |
 | Untrusted text → preview | markdown-it with raw HTML disabled; embed paths validated; pictures via `<img>` only [S-FUN-26] |
 | Diagram source → renderer | Sandboxed frame without same-origin, IPC or network; output cleaned and size-limited; restart on hang [S-FUN-26, S-FUN-43..49] |
-| Webview → OS | Minimal capabilities (no fs/shell/http/opener plugins in JS, only the folder dialog); links only via `open_link`, checked in Rust [S-FUN-54]; the webview's own context menu (Reload, Inspect) blocked in release builds [S-FUN-26, S-UI-15] |
+| Webview → OS | Minimal capabilities (no fs/shell/http/opener plugins in JS, only the folder dialog); links only via `open_link`, checked in Rust (http/https/mailto, allowed mailto fields, RFC 3986 characters, length) and the window kept on the app origin by the navigation guard [S-FUN-54]; the webview's own context menu (Reload, Inspect) blocked in release builds [S-FUN-26, S-UI-15] |
 | Dependencies → app | Allow-listed licences, audits, Dependabot with S-SEC review, pinned CI actions [S-SEC-*, S-CI-*] |
 
 ## 6. Build and release
@@ -149,10 +164,15 @@ flowchart LR
 
 - Both vite builds record the npm packages they bundle; `scripts/third-party-notices.mjs` turns those and the shipped
   crates into `THIRD-PARTY-NOTICES.txt` (committed, checked in CI) [S-FUN-50].
-- `make release` (Linux build machine): `tauri build`, then `appimage-notices.mjs` (prune, system-library notices,
-  AppStream, repack) and `appimage-sources.mjs` (Debian source packages) [S-FUN-51..53].
-- CI (`.github/workflows/ci.yml`): frontend (vitest, svelte-check, build), Rust tests on Linux/Windows/macOS with the
-  notices check on Linux, cargo audit + deny [S-CI-06].
+- `make release` (Linux build machine): removes old AppImages, notices copies, source tars and Tauri's AppImage staging
+  dirs; `tauri build`; then `appimage-notices.mjs` (prune, system-library notices, AppStream, repack; writes
+  `<AppImage>.THIRD-PARTY-NOTICES-APPIMAGE.txt` next to it) and `appimage-sources.mjs` (Debian source packages of the
+  build machine's versions → `<AppImage>.sources.tar`, download cache `src-tauri/target/appimage-sources/`)
+  [S-FUN-51..53]. Upload by hand to the same GitHub release: .deb, .rpm, AppImage, notices copy, sources tar
+  (Plan "Release procedure").
+- CI (`.github/workflows/ci.yml`): frontend job on ubuntu-26.04 (vitest, svelte-check, build, npm audit, npm licence check,
+  WebKitGTK diagram sandbox check); Rust tests on ubuntu-26.04, windows-2025, macos-26 (fmt, clippy, test; notices
+  check on Linux); cargo audit + deny [S-CI-06].
 
 ## 7. Planned parts (not built)
 

@@ -46,10 +46,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - App icon from the user's logo (`src-tauri/icons/icon.svg`), replacing the placeholder.
 
 - Preview links (http, https, mailto) open in the system browser / mail client; other links show a short note (S-FUN-54; crate `open` 5.4.5).
+- Navigation guard: the app window only ever shows the app (dropped links/URLs are refused); preview links cannot be dragged (C12-03).
 ### Changed
 - Minimum Rust version 1.80 → 1.94 (`rust-version`; required by tauri-plugin-dialog 2.9.0).
 
 ### Fixed
+- mailto links with fields other than to/cc/bcc/subject/body/in-reply-to (e.g. `attach=`) are refused; link schemes are lowercased before opening (C12-01/02).
+- AppImage source package: interrupted downloads are fetched again, `.dsc` file names checked, no `.tmp` left on failure, clearer errors; notices script re-prunes AppImages from older runs (C12-05..10).
 - `make test`/`make lint`/`make ci` work on a clean tree (frontend built first); D2 is not reloaded after its own limit errors; several slow diagrams in one story no longer time out while waiting for each other; `show=both` keeps the source visible when the picture fails (C9-01, C9-02, C9-04, C9-05).
 - Diagrams: a fill or stroke with an external `url(…)` is drawn as `none` instead of inheriting a dark/black paint; nomnoml: huge diagrams no longer reported as empty, control characters reported with code point and line, odd classifier names give a clear error (C8-01..04).
 - Pikchr: `print` no longer breaks the picture; `&#11;`-style references, very long entity names and `&Tab;`/`&NewLine;` handled; huge diagrams shown at most 20 000 px (C7-01..04, C7-07).

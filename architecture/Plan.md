@@ -51,14 +51,15 @@
 - [ ] Manual UI rest: skip-hidden Alt+Arrow, hidden persists, broken settings.json quarantine, invalid theme warning, T-UI-17; Windows/macOS.
 - [ ] Manual tests T-PRJ-06..08.
 
-- [ ] Windows/macOS release: right-click menu blocked; check F5/Ctrl+R do not reload (WebView2 may) — block only if they do. Windows: user, after the first alpha release; macOS: waits (user has no Mac), 2026-12-13.
+- [ ] Windows/macOS release: mailto link opens the mail client (T-LNK-05, C12-13); right-click menu blocked; check F5/Ctrl+R do not reload (WebView2 may) — block only if they do. Windows: user, after the first alpha release; macOS: waits (user has no Mac), 2026-12-13.
 - [ ] File watcher for automatic tree refresh (optional).
-- [ ] **Open links from preview in system browser (S-FUN-54, 2026-12-13, user: next)** — Rust-only: own command `open_link(url)` validates (http/https/mailto only, no control chars/whitespace, length cap), then `open::that_detached`; no npm package, no new webview permission.
+- [x] **Open links from preview in system browser (S-FUN-54, 2026-12-13, user: next)** — Rust-only: own command `open_link(url)` validates (http/https/mailto only, no control chars/whitespace, length cap), then `open::that_detached`; no npm package, no new webview permission.
   1. [x] Candidates (2026-12-13): tauri-plugin-opener 2.7.3 (+40 crates, zbus) not chosen; open 5.4.5 (+3 crates: open, is-wsl, is-docker; MIT) chosen; source read (Windows via PowerShell env var, no `cmd` without `insecure` feature). DependencyReview "Link opener candidates".
   2. [x] Check (2026-12-13): crates not on secure.software → cargo audit + cargo deny on scratch copy: 0 vulns, deny ok, no finding.
   3. [x] Added `open = "=5.4.5"` (user OK 2026-12-13): Cargo.lock +3 = the checked crates (format kept at v3); cargo audit/deny ok; THIRD-PARTY-NOTICES 209 crates.
   4. [x] 2026-12-13: `src-tauri/src/link.rs` (`check`) + async `open_link` (`spawn_blocking`, `that_detached`); `src/lib/link.ts` (`openLink`, `linkOf`); Editor preview click + middle click, note "Link not opened: …" 6 s; Spec S-FUN-54 (S-FUN-40), T-LNK-01/02 auto, T-LNK-03 manual, Changes, Architecture.
-  5. [ ] T-LNK-03 manual test in release build (user).
+  5. [x] T-LNK-03 manual test: pass (user, 2026-12-13).
+  6. [x] Crosscheck-2026-12-13-02 fixes C12-01..03, 05..13 (2026-12-13; C12-04 accepted): mailto fields, scheme lowercase, navigation guard + link drag block; sources script retry/names/`--`/tmp/update message; notices re-prune + root link; prune ties; test regex; Architecture/Spec. [ ] T-LNK-05 manual (user).
 - [ ] Code-split CodeMirror (bundle 690 kB; warning limit raised to 1 MB) — low priority for a desktop app.
 
 - [x] Pictures step 2a Mermaid spike (S-FUN-43): sandbox design works; T-PIC-07 pass on Linux release 2026-12-11.
@@ -109,6 +110,9 @@
 - [ ] Other textual picture languages (candidates, each needs S-SEC check; Pikchr done, S-FUN-45; nomnoml/WaveDrom/D2 above): svgbob (ASCII art → SVG, Rust, backend), Vega-Lite (charts, with sheets). Not suitable: ditaa (Java), Kroki (server), TikZ/gnuplot (external programs).
 - [ ] PlantUML (future option, user 2026-12-12; user has PlantUML experience): Java, so not in the frame; render via local Docker image (e.g. `plantuml/plantuml-server` or CLI `plantuml/plantuml -tsvg -pipe`), output SVG through `cleanSvg`/`sizeSvg`. Open: Docker optional dependency (detect, clear message when absent), image pinning by digest + S-SEC check of image, no network for the container (`--network none`), `!include`/`!includeurl` and file access disabled (`PLANTUML_SECURITY_PROFILE=SANDBOX`), timeout/memory limit.
 - [ ] Sheet viewer (then its embeds), code execution for `show=output`.
+- [ ] **Version control inside the app (S-FUN-17/18, like Zim's version-control plugin; user asked 2026-12-13 — in Spec since 2026-12-09, Plan item was missing)**: git via git2/libgit2 (Spec tech table; S-SEC check of crates, libgit2 C code + licence GPL-2.0 with linking exception); repo per project; autocommit every `[vcs] autocommit_min` minutes and on close; history per item, diff, restore/rollback; remotes (GitHub etc.) pull/push for group work (S-FUN-18; credentials: SSH agent / credential helper, never stored by the app). Open: git2 vs calling the `git` CLI; merge-conflict UI.
+- [ ] **Export story as PDF (S-FUN-14 weave, user 2026-12-13)**: Typst as embedded Rust library (Spec tech table) — S-SEC check; markdown → Typst, embeds per `show=` (S-FUN-13), diagrams as SVG from the sandbox, code output from cache (S-FUN-21). Alternative to check: webview print-to-PDF (platform-dependent).
+- [ ] **Export / backup as archive + import (user 2026-12-13)**: whole project as `.zip` or `.tar.gz` (only project files: no `.git` unless chosen, no symlinks, path confinement S-FUN-31); import = unpack into a new empty folder with checks (zip-slip `..`/absolute paths, symlinks, size/entry limits, zip bombs), then open as project. Needs Spec item + crate choice (zip, tar, flate2) + S-SEC check.
 - [x] Architecture outline (components, data flow) — 2026-12-13: `architecture/Architecture.md` (overview, components, data at rest, flows: start/open, edit/save, story preview with embeds, diagram sandbox; trust boundaries; build/release; planned parts).
 - [x] Top-level Makefile (`make help`, `run`, `test`, `ci`, …; targets mirror CI) — 2026-12-12.
 
