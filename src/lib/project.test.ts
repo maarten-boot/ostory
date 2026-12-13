@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addRecent, recentList, parentPath, visibleRows, newProjectFolder, dialogStart, archiveTarget, exportName, exportDefaultPath, isArchive, type TreeNode } from "./project";
+import { addRecent, recentList, parentPath, visibleRows, newProjectFolder, dialogStart, archiveTarget, exportTarget, exportName, exportDefaultPath, isArchive, type TreeNode } from "./project";
 
 /** Folder-only item when `children` given, else a file item. */
 const n = (path: string, children?: TreeNode[]): TreeNode =>
@@ -30,7 +30,7 @@ describe("project helpers (S-FUN-33/34)", () => {
   });
 });
 
-import { ancestorPaths, parentNodePath, siblingFolder, subFolder } from "./project";
+import { ancestorPaths, parentNodePath, siblingFolder, siblingNodes, subFolder } from "./project";
 describe("T-TREE-01 Zim-style item tree (S-FUN-56)", () => {
   const tree = [
     both("story/Book.md", "story/Book", [
@@ -58,6 +58,12 @@ describe("T-TREE-01 Zim-style item tree (S-FUN-56)", () => {
     expect(subFolder(tree[1])).toBe("story/solo");
     expect(subFolder(n("code/a.b.py"))).toBe("code/a.b");
     expect(subFolder(n("code/Makefile"))).toHaveProperty("error");
+    // C13-22: fig.svg + fig.mmd + fig/ — the folder belongs to neither file
+    const lvl = [n("story/fig.mmd"), n("story/fig.svg"), n("story/fig", [n("story/fig/x.md")])];
+    expect(subFolder(lvl[1], lvl)).toHaveProperty("error");
+    expect((subFolder(lvl[1], lvl) as { error: string }).error).toContain("ambiguous");
+    expect(siblingNodes(tree, tree[0].children[1].path)).toBe(tree[0].children);
+    expect(siblingNodes(tree, "story/nothing")).toEqual([]);
     expect(subFolder(n("code/.env"))).toHaveProperty("error");
   });
 });
@@ -71,6 +77,11 @@ describe("T-DEL-01 delete helpers (S-FUN-57)", () => {
     expect(deleteQuestion(book)).toBe("Move “Book.md” to the trash? Its 3 sub-items go with it.");
     expect(deleteQuestion(n("story/Book/Ch1/p1.md"))).toBe("Move “p1.md” to the trash?");
     expect(deleteQuestion(both("story/x.md", "story/x", [n("story/x/y.md")]))).toContain("Its 1 sub-item goes with it.");
+    // C13-15: what is really on disk, hidden files included
+    expect(deleteQuestion(book, { parts: [], files: 5, folders: 1, capped: false }))
+      .toBe("Move “Book.md” to the trash? Its 3 sub-items go with it. In all 5 files and 1 folder in its folder, hidden ones included.");
+    expect(deleteQuestion(n("story/a.md"), { parts: [], files: 1, folders: 0, capped: true })).toContain("at least 1 file and 0 folders");
+    expect(deleteQuestion(n("story/a.md"), { parts: [], files: 0, folders: 0, capped: false })).toBe("Move “a.md” to the trash?");
   });
   it("knows what goes with an item", () => {
     expect(isAtOrBelow(book, "story/Book.md")).toBe(true);
@@ -129,6 +140,9 @@ describe("T-ARC-01 archive helpers (S-FUN-55)", () => {
     expect(archiveTarget("/a/b.zip")).toBe("/a/b.zip");
     expect(archiveTarget("/a/b.TAR.GZ")).toBe("/a/b.TAR.GZ");
     expect(archiveTarget("C:\\x\\b.tgz")).toBe("C:\\x\\b.tgz");
+    // C13-05: an added extension was never confirmed in the dialog
+    expect(exportTarget("/a/backup")).toEqual({ path: "/a/backup.zip", overwrite: false });
+    expect(exportTarget("/a/b.tgz")).toEqual({ path: "/a/b.tgz", overwrite: true });
     expect(archiveTarget("/a/b")).toBe("/a/b.zip");
     expect(archiveTarget("/a/b.tar")).toBe("/a/b.tar.zip");
   });

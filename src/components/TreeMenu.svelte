@@ -13,6 +13,7 @@
   let index = $state(0);
   const opener = document.activeElement as HTMLElement | null;
   let pos = $state({ left: 0, top: 0 });
+  let placed = $state(false); // hidden until positioned (C13-23)
 
   function close() { onclose(); opener?.focus?.(); }
   function run(i: number) {
@@ -42,6 +43,7 @@
     // keep the menu inside the window
     const r = menu.getBoundingClientRect();
     pos = { left: Math.max(0, Math.min(x, innerWidth - r.width - 4)), top: Math.max(0, Math.min(y, innerHeight - r.height - 4)) };
+    placed = true;
     void focusItem(items.findIndex((i) => !i.disabled));
     const outside = (e: PointerEvent) => { if (!menu.contains(e.target as Node)) close(); };
     addEventListener("pointerdown", outside, true);
@@ -50,7 +52,7 @@
   });
 </script>
 
-<div bind:this={menu} class="menu" role="menu" aria-label={label} tabindex="-1" style:left="{pos.left}px" style:top="{pos.top}px"
+<div bind:this={menu} class="menu" role="menu" aria-label={label} tabindex="-1" style:left="{pos.left}px" style:top="{pos.top}px" style:visibility={placed ? "visible" : "hidden"}
   onkeydown={onKey} oncontextmenu={(e) => e.preventDefault()}>
   {#each items as it, i}
     <div role="menuitem" tabindex="-1" aria-disabled={it.disabled ? "true" : undefined}

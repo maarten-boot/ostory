@@ -3,7 +3,7 @@
 //! project path (S-FUN-31), only regular files and folders are written (never links), files are
 //! created with `create_new` (nothing is overwritten), and limits count the bytes actually written.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
@@ -16,8 +16,68 @@ pub const MAX_ENTRIES: usize = 100_000;
 pub const MAX_FILE: u64 = 512 * 1024 * 1024;
 pub const MAX_TOTAL: u64 = 4 * 1024 * 1024 * 1024;
 
-/// Folder names never exported (version history, S-FUN-17 later).
+/// Folder names never exported (version history, S-FUN-17 later); on import skipped at any depth
+/// (C13-09: a planted `.git/config` could run commands once the app runs git).
 const SKIP_DIRS: [&str; 1] = [".git"];
+
+/// C13-03: system metadata other tools add (macOS Finder zips, Windows Explorer): never unpacked.
+fn system_junk(rel: &str) -> bool {
+    let first = rel.split('/').next().unwrap_or("");
+    let last = rel.rsplit('/').next().unwrap_or("");
+    first == "__MACOSX"
+        || last.starts_with("._")
+        || matches!(last, ".DS_Store" | "Thumbs.db" | "desktop.ini")
+}
+
+/// C13-01: removes a temporary file or folder when dropped, also on early return or panic.
+struct TempPath {
+    path: PathBuf,
+    dir: bool,
+}
+impl Drop for TempPath {
+    fn drop(&mut self) {
+        let _ = if self.dir {
+            fs::remove_dir_all(&self.path)
+        } else {
+            fs::remove_file(&self.path)
+        };
+    }
+}
+
+/// Unique hidden name for a temporary file or folder in a user folder (C13-06).
+fn temp_name(what: &str) -> String {
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    format!(".ostory-{what}-{}-{stamp}", std::process::id())
+}
+
+/// C13-10: open a file found by the walk, refusing what is no longer a regular file (a link or FIFO
+/// swapped in after the walk): no link following, no blocking on a FIFO, type checked on the handle.
+fn open_regular(path: &Path, rel: &str) -> Result<File, String> {
+    let mut o = OpenOptions::new();
+    o.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        o.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
+        o.custom_flags(FILE_FLAG_OPEN_REPARSE_POINT);
+    }
+    let f = o.open(path).map_err(|e| format!("{rel}: {e}"))?;
+    let m = f.metadata().map_err(|e| format!("{rel}: {e}"))?;
+    if !m.is_file() || m.file_type().is_symlink() {
+        return Err(format!(
+            "{rel}: changed during export (no longer a regular file)"
+        ));
+    }
+    Ok(f)
+}
 const MANIFEST: &str = "ostory.toml";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -66,11 +126,13 @@ pub struct Report {
 
 fn windows_device(seg: &str) -> bool {
     let base = seg.split('.').next().unwrap_or("").to_ascii_lowercase();
-    matches!(base.as_str(), "con" | "prn" | "aux" | "nul")
-        || ((base.starts_with("com") || base.starts_with("lpt"))
-            && base.len() == 4
-            && base.as_bytes()[3].is_ascii_digit()
-            && base.as_bytes()[3] != b'0')
+    matches!(
+        base.as_str(),
+        "con" | "prn" | "aux" | "nul" | "conin$" | "conout$"
+    ) || ((base.starts_with("com") || base.starts_with("lpt"))
+        && base.len() == 4
+        && base.as_bytes()[3].is_ascii_digit()
+        && base.as_bytes()[3] != b'0')
 }
 
 /// One archive entry name → project-relative path, or why it is refused. Stricter than
@@ -176,17 +238,25 @@ enum Item {
 }
 
 /// Walk the project: folders and regular files, sorted; `.git` and links/special files skipped.
+/// C13-02: names an import would refuse (on any platform) are kept but reported; `keys` holds the
+/// case-folded names seen.
 fn collect(
-    root: &Path,
     dir: &Path,
     rel: &str,
     out: &mut Vec<Item>,
     warn: &mut Vec<String>,
+    keys: &mut HashSet<String>,
 ) -> Result<(), String> {
-    let mut names: Vec<_> = fs::read_dir(dir)
-        .map_err(|e| format!("{}: {e}", dir.display()))?
-        .filter_map(|e| e.ok())
-        .collect();
+    let mut names = Vec::new();
+    for e in fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))? {
+        match e {
+            Ok(e) => names.push(e),
+            Err(e) => warn.push(format!(
+                "skipped unreadable entry in {}: {e}",
+                dir.display()
+            )),
+        }
+    }
     names.sort_by_key(|e| e.file_name());
     for e in names {
         let Some(name) = e.file_name().to_str().map(str::to_string) else {
@@ -202,28 +272,39 @@ fn collect(
             format!("{rel}/{name}")
         };
         let meta = fs::symlink_metadata(e.path()).map_err(|e2| format!("{r}: {e2}"))?;
+        let portable = |warn: &mut Vec<String>, keys: &mut HashSet<String>| {
+            if let Err(why) = check_entry_name(&r) {
+                warn.push(format!("will not import: {why}"));
+            } else if !keys.insert(Unpacker::key(&r)) {
+                warn.push(format!(
+                    "will not import: {r:?} differs from another name only in case"
+                ));
+            }
+        };
         if meta.file_type().is_symlink() {
             warn.push(format!("skipped link: {r}"));
         } else if meta.is_dir() {
             if rel.is_empty() && SKIP_DIRS.contains(&name.as_str()) {
                 continue;
             }
+            portable(warn, keys);
             out.push(Item::Dir(r.clone(), meta.modified().unwrap_or(UNIX_EPOCH)));
-            collect(root, &e.path(), &r, out, warn)?;
+            collect(&e.path(), &r, out, warn, keys)?;
         } else if meta.is_file() {
+            portable(warn, keys);
             let mtime = meta.modified().unwrap_or(UNIX_EPOCH);
             out.push(Item::File(r, e.path(), meta.len(), mtime));
         } else {
             warn.push(format!("skipped special file: {r}"));
         }
     }
-    let _ = root;
     Ok(())
 }
 
 /// Export the project at `root` to `target` (format from its name). Written to a temporary file
-/// next to the target, then renamed.
-pub fn export(root: &Path, target: &Path) -> Result<Report, String> {
+/// next to the target, then renamed. An existing target is replaced only with `overwrite` (the user
+/// confirmed that very name in the save dialog, C13-05).
+pub fn export(root: &Path, target: &Path, overwrite: bool) -> Result<Report, String> {
     let format = format_of(target)?;
     let root = root
         .canonicalize()
@@ -244,36 +325,60 @@ pub fn export(root: &Path, target: &Path) -> Result<Report, String> {
         .and_then(|n| n.to_str())
         .map(safe_folder_name)
         .unwrap_or_else(|| "story".into());
+    let file_name = target.file_name().ok_or("export target has no file name")?;
+    let dest = parent.join(file_name);
+    if !overwrite && fs::symlink_metadata(&dest).is_ok() {
+        return Err(format!(
+            "{} already exists; choose another name",
+            dest.display()
+        ));
+    }
     let mut report = Report::default();
     let mut items = Vec::new();
-    collect(&root, &root, "", &mut items, &mut report.warnings)?;
+    collect(
+        &root,
+        "",
+        &mut items,
+        &mut report.warnings,
+        &mut HashSet::new(),
+    )?;
+    let top_time = fs::metadata(&root)
+        .and_then(|m| m.modified())
+        .unwrap_or(UNIX_EPOCH);
 
-    let file_name = target.file_name().ok_or("export target has no file name")?;
-    let tmp = parent.join(format!(".{}.ostory-tmp", file_name.to_string_lossy()));
-    let result = (|| -> Result<(), String> {
-        let f = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&tmp)
-            .map_err(|e| format!("{}: {e}", tmp.display()))?;
-        match format {
-            Format::Zip => write_zip(f, &top, &items, &mut report)?,
-            Format::TarGz => write_targz(f, &top, &items, &mut report)?,
-        }
-        fs::rename(&tmp, parent.join(file_name)).map_err(|e| format!("rename: {e}"))
-    })();
-    if result.is_err() {
-        let _ = fs::remove_file(&tmp);
+    let tmp = TempPath {
+        path: parent.join(format!("{}.tmp", temp_name("export"))),
+        dir: false,
+    };
+    let f = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&tmp.path)
+        .map_err(|e| format!("{}: {e}", tmp.path.display()))?;
+    match format {
+        Format::Zip => write_zip(f, &top, top_time, &items, &mut report)?,
+        Format::TarGz => write_targz(f, &top, top_time, &items, &mut report)?,
     }
-    result.map(|()| report)
+    fs::rename(&tmp.path, &dest).map_err(|e| format!("rename: {e}"))?;
+    Ok(report)
 }
 
-fn write_zip(f: File, top: &str, items: &[Item], report: &mut Report) -> Result<(), String> {
+fn write_zip(
+    f: File,
+    top: &str,
+    top_time: SystemTime,
+    items: &[Item],
+    report: &mut Report,
+) -> Result<(), String> {
     use zip::write::SimpleFileOptions;
     let err = |e: zip::result::ZipError| e.to_string();
     let mut z = zip::ZipWriter::new(f);
     let dir_opts = SimpleFileOptions::default().unix_permissions(0o755);
-    z.add_directory(format!("{top}/"), dir_opts).map_err(err)?;
+    let top_opts = match zip_time(top_time) {
+        Some(t) => dir_opts.last_modified_time(t),
+        None => dir_opts,
+    };
+    z.add_directory(format!("{top}/"), top_opts).map_err(err)?;
     for item in items {
         match item {
             Item::Dir(r, mtime) => {
@@ -293,11 +398,8 @@ fn write_zip(f: File, top: &str, items: &[Item], report: &mut Report) -> Result<
                     o = o.last_modified_time(t);
                 }
                 z.start_file(format!("{top}/{r}"), o).map_err(err)?;
-                let n = io::copy(
-                    &mut File::open(path).map_err(|e| format!("{r}: {e}"))?,
-                    &mut z,
-                )
-                .map_err(|e| format!("{r}: {e}"))?;
+                let n = io::copy(&mut open_regular(path, r)?, &mut z)
+                    .map_err(|e| format!("{r}: {e}"))?;
                 report.files += 1;
                 report.bytes += n;
             }
@@ -307,7 +409,13 @@ fn write_zip(f: File, top: &str, items: &[Item], report: &mut Report) -> Result<
     f.sync_all().map_err(|e| e.to_string())
 }
 
-fn write_targz(f: File, top: &str, items: &[Item], report: &mut Report) -> Result<(), String> {
+fn write_targz(
+    f: File,
+    top: &str,
+    top_time: SystemTime,
+    items: &[Item],
+    report: &mut Report,
+) -> Result<(), String> {
     let gz = flate2::write::GzEncoder::new(f, flate2::Compression::default());
     let mut t = tar::Builder::new(gz);
     t.mode(tar::HeaderMode::Deterministic);
@@ -322,11 +430,11 @@ fn write_targz(f: File, top: &str, items: &[Item], report: &mut Report) -> Resul
         h
     };
     let e = |e: io::Error| e.to_string();
-    let now = SystemTime::now()
+    let top_secs = top_time
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
-    let mut h = header(tar::EntryType::Directory, 0, 0o755, now);
+    let mut h = header(tar::EntryType::Directory, 0, 0o755, top_secs);
     t.append_data(&mut h, format!("{top}/"), io::empty())
         .map_err(e)?;
     for item in items {
@@ -342,7 +450,7 @@ fn write_targz(f: File, top: &str, items: &[Item], report: &mut Report) -> Resul
                 report.folders += 1;
             }
             Item::File(r, path, _, mtime) => {
-                let f = File::open(path).map_err(|e2| format!("{r}: {e2}"))?;
+                let f = open_regular(path, r)?;
                 // size from the open file, so a file changing between walk and write stays consistent
                 let len = f.metadata().map_err(|e2| format!("{r}: {e2}"))?.len();
                 let secs = mtime
@@ -370,8 +478,10 @@ struct Unpacker {
     entries: usize,
     total: u64,
     seen: HashSet<String>,
-    dirs: HashSet<String>,
+    /// case-folded key → spelling first seen (C13-07)
+    dirs: HashMap<String, String>,
     files: HashSet<String>,
+    junk: usize,
     report: Report,
 }
 
@@ -382,8 +492,9 @@ impl Unpacker {
             entries: 0,
             total: 0,
             seen: HashSet::new(),
-            dirs: HashSet::new(),
+            dirs: HashMap::new(),
             files: HashSet::new(),
+            junk: 0,
             report: Report::default(),
         }
     }
@@ -401,7 +512,44 @@ impl Unpacker {
         rel.to_lowercase()
     }
 
+    /// C13-03/C13-09: system metadata and `.git` are skipped before any name check.
+    fn ignored(&mut self, rel: &str) -> bool {
+        if system_junk(rel) {
+            self.junk += 1;
+            return true;
+        }
+        if rel.split('/').any(|s| SKIP_DIRS.contains(&s)) {
+            if !self
+                .report
+                .warnings
+                .iter()
+                .any(|w| w.starts_with("skipped .git"))
+            {
+                self.report
+                    .warnings
+                    .push("skipped .git (version history is never imported)".into());
+            }
+            return true;
+        }
+        false
+    }
+
+    /// C13-08: bytes of a skipped entry still pass through the decompressor: they count too.
+    fn skipped_bytes(&mut self, n: u64) -> Result<(), String> {
+        self.total = self.total.saturating_add(n);
+        if self.total > MAX_TOTAL {
+            return Err(format!(
+                "archive unpacks to more than {} GiB",
+                MAX_TOTAL >> 30
+            ));
+        }
+        Ok(())
+    }
+
     fn dir(&mut self, rel: &str) -> Result<(), String> {
+        if self.ignored(rel) {
+            return Ok(());
+        }
         let rel = check_entry_name(rel)?;
         self.make_dirs(&rel)
     }
@@ -417,9 +565,18 @@ impl Unpacker {
             if self.files.contains(&k) {
                 return Err(format!("archive entry {acc:?} is both a file and a folder"));
             }
-            if self.dirs.insert(k) {
-                fs::create_dir(self.base.join(&acc)).map_err(|e| format!("{acc}: {e}"))?;
-                self.report.folders += 1;
+            match self.dirs.get(&k) {
+                Some(first) if *first != acc => {
+                    return Err(format!(
+                        "archive entries {first:?} and {acc:?}: names that differ only in case"
+                    ))
+                }
+                Some(_) => {}
+                None => {
+                    fs::create_dir(self.base.join(&acc)).map_err(|e| format!("{acc}: {e}"))?;
+                    self.dirs.insert(k, acc.clone());
+                    self.report.folders += 1;
+                }
             }
         }
         Ok(())
@@ -431,9 +588,12 @@ impl Unpacker {
         data: &mut dyn Read,
         mtime: Option<SystemTime>,
     ) -> Result<(), String> {
+        if self.ignored(rel) {
+            return Ok(());
+        }
         let rel = check_entry_name(rel)?;
         let k = Self::key(&rel);
-        if !self.seen.insert(k.clone()) || self.dirs.contains(&k) {
+        if !self.seen.insert(k.clone()) || self.dirs.contains_key(&k) {
             return Err(format!("archive entry {rel:?} appears twice (names differing only in case count as the same)"));
         }
         if let Some((parent, _)) = rel.rsplit_once('/') {
@@ -446,18 +606,17 @@ impl Unpacker {
             .create_new(true)
             .open(&path)
             .map_err(|e| format!("{rel}: {e}"))?;
-        let n =
-            io::copy(&mut data.take(MAX_FILE + 1), &mut f).map_err(|e| format!("{rel}: {e}"))?;
-        if n > MAX_FILE {
-            return Err(format!("{rel}: file larger than {} MiB", MAX_FILE >> 20));
+        // C13-08: never write past the remaining total budget either
+        let cap = MAX_FILE.min(MAX_TOTAL.saturating_sub(self.total));
+        let n = io::copy(&mut data.take(cap + 1), &mut f).map_err(|e| format!("{rel}: {e}"))?;
+        if n > cap {
+            return Err(if cap == MAX_FILE {
+                format!("{rel}: file larger than {} MiB", MAX_FILE >> 20)
+            } else {
+                format!("archive unpacks to more than {} GiB", MAX_TOTAL >> 30)
+            });
         }
         self.total += n;
-        if self.total > MAX_TOTAL {
-            return Err(format!(
-                "archive unpacks to more than {} GiB",
-                MAX_TOTAL >> 30
-            ));
-        }
         if let Some(t) = mtime {
             let _ = f.set_modified(t);
         }
@@ -467,7 +626,9 @@ impl Unpacker {
     }
 
     fn skip(&mut self, rel: &str, what: &str) {
-        self.report.warnings.push(format!("skipped {what}: {rel}"));
+        if !self.ignored(rel) {
+            self.report.warnings.push(format!("skipped {what}: {rel}"));
+        }
     }
 }
 
@@ -540,19 +701,25 @@ fn unpack_targz(archive: &Path, u: &mut Unpacker) -> Result<(), String> {
             }
             return Err(format!("archive entry {name:?}: empty path"));
         }
+        // C13-01: base-256 times can be huge; out of range = no time (never a panic)
         let mtime = e
             .header()
             .mtime()
             .ok()
-            .map(|s| UNIX_EPOCH + Duration::from_secs(s));
+            .and_then(|s| UNIX_EPOCH.checked_add(Duration::from_secs(s)));
         match kind {
             tar::EntryType::Directory => u.dir(&rel)?,
             tar::EntryType::Regular | tar::EntryType::Continuous => u.file(&rel, &mut e, mtime)?,
-            tar::EntryType::Symlink | tar::EntryType::Link => u.skip(&rel, "link"),
-            tar::EntryType::Char | tar::EntryType::Block | tar::EntryType::Fifo => {
-                u.skip(&rel, "special file")
+            other => {
+                u.skipped_bytes(e.size())?;
+                match other {
+                    tar::EntryType::Symlink | tar::EntryType::Link => u.skip(&rel, "link"),
+                    tar::EntryType::Char | tar::EntryType::Block | tar::EntryType::Fifo => {
+                        u.skip(&rel, "special file")
+                    }
+                    other => u.skip(&rel, &format!("entry of type {other:?}")),
+                }
             }
-            other => u.skip(&rel, &format!("entry of type {other:?}")),
         }
     }
     Ok(())
@@ -570,26 +737,34 @@ pub fn import(archive: &Path, parent: &Path) -> Result<(PathBuf, Report), String
     if !parent.is_dir() {
         return Err("target is not a folder".into());
     }
-    let stamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    let tmp = parent.join(format!(".ostory-import-{}-{stamp}", std::process::id()));
-    fs::create_dir(&tmp).map_err(|e| format!("{}: {e}", tmp.display()))?;
-    let result = (|| -> Result<(PathBuf, Report), String> {
+    let tmp_path = parent.join(temp_name("import"));
+    fs::create_dir(&tmp_path).map_err(|e| format!("{}: {e}", tmp_path.display()))?;
+    // removed on every way out, also a panic (C13-01)
+    let guard = TempPath {
+        path: tmp_path,
+        dir: true,
+    };
+    let tmp = &guard.path;
+    {
         let mut u = Unpacker::new(tmp.clone());
         match format {
             Format::Zip => unpack_zip(archive, &mut u)?,
             Format::TarGz => unpack_targz(archive, &mut u)?,
         }
+        if u.junk > 0 {
+            u.report.warnings.push(format!(
+                "skipped {} system metadata entries (__MACOSX, ._*, .DS_Store, Thumbs.db, desktop.ini)",
+                u.junk
+            ));
+        }
         // project root: ostory.toml at the top, or one top folder holding it
         let (src, name) = if tmp.join(MANIFEST).is_file() {
             (tmp.clone(), archive_stem(archive))
         } else {
-            let tops: Vec<_> = fs::read_dir(&tmp)
+            let tops = fs::read_dir(tmp)
                 .map_err(|e| e.to_string())?
-                .filter_map(|e| e.ok())
-                .collect();
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|e| e.to_string())?;
             match tops.as_slice() {
                 [one] if one.path().join(MANIFEST).is_file() => {
                     (one.path(), one.file_name().to_string_lossy().into_owned())
@@ -607,9 +782,7 @@ pub fn import(archive: &Path, parent: &Path) -> Result<(PathBuf, Report), String
         }
         fs::rename(&src, &target).map_err(|e| format!("{}: {e}", target.display()))?;
         Ok((target, u.report))
-    })();
-    let _ = fs::remove_dir_all(&tmp);
-    result
+    }
 }
 
 #[cfg(test)]
@@ -738,7 +911,7 @@ mod tests {
         fs::create_dir(&out).unwrap();
         for name in ["b.zip", "b.tar.gz"] {
             let target = out.join(name);
-            let r = export(&p, &target).unwrap();
+            let r = export(&p, &target, false).unwrap();
             assert_eq!(r.files, 4, "{name}");
             #[cfg(unix)]
             assert!(
@@ -780,10 +953,20 @@ mod tests {
             assert_eq!(fs::read_dir(&dest).unwrap().count(), 1);
         }
         assert_eq!(fs::read_dir(&out).unwrap().count(), 2); // no temp files
-        assert!(export(&p, &p.join("x.zip"))
+        assert!(export(&p, &p.join("x.zip"), true)
             .unwrap_err()
             .contains("inside the project"));
-        assert!(export(&p, &out.join("x.rar")).is_err());
+        assert!(export(&p, &out.join("x.rar"), true).is_err());
+        // C13-05: an existing archive is replaced only when the user confirmed that name
+        let before = fs::metadata(out.join("b.zip")).unwrap().len();
+        fs::write(p.join("story/more.md"), "more text").unwrap();
+        assert!(export(&p, &out.join("b.zip"), false)
+            .unwrap_err()
+            .contains("already exists"));
+        assert_eq!(fs::metadata(out.join("b.zip")).unwrap().len(), before);
+        export(&p, &out.join("b.zip"), true).unwrap();
+        assert_ne!(fs::metadata(out.join("b.zip")).unwrap().len(), before);
+        assert_eq!(fs::read_dir(&out).unwrap().count(), 2); // no temp files
         let _ = fs::remove_dir_all(&base);
     }
 
@@ -1051,6 +1234,171 @@ mod tests {
             .collect();
         let e = try_import(&base, "many.zip", &zip_with(&refs)).unwrap_err();
         assert!(e.contains("more than 100000 entries"), "{e}");
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    // ---- crosscheck-03 fixes ----
+
+    /// Patch every local and central header of a zip: (flags OR, method).
+    fn patch_zip(mut b: Vec<u8>, flags: u16, method: Option<u16>) -> Vec<u8> {
+        let mut i = 0;
+        while i + 12 <= b.len() {
+            let (fl, me) = match &b[i..i + 4] {
+                b"PK\x03\x04" => (i + 6, i + 8),
+                b"PK\x01\x02" => (i + 8, i + 10),
+                _ => {
+                    i += 1;
+                    continue;
+                }
+            };
+            let f = u16::from_le_bytes([b[fl], b[fl + 1]]) | flags;
+            b[fl..fl + 2].copy_from_slice(&f.to_le_bytes());
+            if let Some(m) = method {
+                b[me..me + 2].copy_from_slice(&m.to_le_bytes());
+            }
+            i += 4;
+        }
+        b
+    }
+
+    #[test]
+    fn import_c13_cases() {
+        let base = tmpdir("c13");
+        // C13-03: macOS Finder zip with __MACOSX and .DS_Store
+        let mac = zip_with(&[
+            ("p/ostory.toml", M, None),
+            ("p/.DS_Store", b"x", None),
+            ("__MACOSX/p/._ostory.toml", b"x", None),
+            ("Thumbs.db", b"x", None),
+        ]);
+        let (root, rep) = try_import(&base, "mac.zip", &mac).unwrap();
+        assert_eq!(tree(&root), ["ostory.toml"]);
+        assert!(
+            rep.warnings.iter().any(|w| w.contains("3 system metadata")),
+            "{:?}",
+            rep.warnings
+        );
+        // C13-09: .git never imported
+        let git = zip_with(&[
+            ("p/ostory.toml", M, None),
+            ("p/.git/config", b"[core]\nfsmonitor = evil\n", None),
+            ("p/story/.git/HEAD", b"x", None),
+        ]);
+        let (root, rep) = try_import(&base, "git.zip", &git).unwrap();
+        assert_eq!(tree(&root), ["ostory.toml"]);
+        assert!(rep.warnings.iter().any(|w| w.contains(".git")));
+        // C13-07: folders that differ only in case
+        let case = zip_with(&[
+            ("p/ostory.toml", M, None),
+            ("p/a/", b"", None),
+            ("p/A/b.md", b"x", None),
+        ]);
+        let e = try_import(&base, "dcase.zip", &case).unwrap_err();
+        assert!(e.contains("differ only in case"), "{e}");
+        // encrypted / unsupported compression refused
+        let plain = zip_with(&[("p/ostory.toml", M, None)]);
+        let e = try_import(&base, "enc.zip", &patch_zip(plain.clone(), 1, None)).unwrap_err();
+        assert!(e.contains("encrypt") || e.contains("assword"), "{e}");
+        let e = try_import(&base, "bz.zip", &patch_zip(plain, 0, Some(12))).unwrap_err();
+        assert!(e.to_lowercase().contains("compression"), "{e}");
+        // tar: device name refused; long (GNU) names intact
+        let dev = tgz_with(&[
+            ("p/ostory.toml", M, tar::EntryType::Regular, None),
+            ("p/con.md", b"x", tar::EntryType::Regular, None),
+        ]);
+        assert!(try_import(&base, "dev.tgz", &dev)
+            .unwrap_err()
+            .contains("device"));
+        let long = format!("p/story/{}.md", "l".repeat(150));
+        let tgz = {
+            let mut t = tar::Builder::new(flate2::write::GzEncoder::new(
+                Vec::new(),
+                flate2::Compression::fast(),
+            ));
+            for (n, d) in [("p/ostory.toml", M), (long.as_str(), b"long".as_slice())] {
+                let mut h = tar::Header::new_gnu();
+                h.set_size(d.len() as u64);
+                h.set_mode(0o644);
+                t.append_data(&mut h, n, d).unwrap();
+            }
+            t.into_inner().unwrap().finish().unwrap()
+        };
+        let (root, _) = try_import(&base, "long.tgz", &tgz).unwrap();
+        assert_eq!(fs::read(root.join(&long[2..])).unwrap(), b"long");
+        // C13-01: a base-256 mtime beyond SystemTime: no panic, file kept, no time taken
+        let mut b = tgz_with(&[("p/ostory.toml", M, tar::EntryType::Regular, None)]);
+        b = {
+            let raw = {
+                let mut d = flate2::read::GzDecoder::new(&b[..]);
+                let mut v = Vec::new();
+                d.read_to_end(&mut v).unwrap();
+                v
+            };
+            let mut raw = raw;
+            let mut h = tar::Header::new_old();
+            h.as_mut_bytes().copy_from_slice(&raw[..512]);
+            h.as_old_mut().mtime = [
+                0x80, 0, 0, 0, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+            ];
+            h.set_cksum();
+            raw[..512].copy_from_slice(h.as_bytes());
+            let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+            gz.write_all(&raw).unwrap();
+            gz.finish().unwrap()
+        };
+        let (root, _) = try_import(&base, "mtime.tgz", &b).unwrap();
+        assert_eq!(fs::read(root.join("ostory.toml")).unwrap(), M);
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn total_limit_counts_skipped_and_caps_writes() {
+        let base = tmpdir("cap");
+        let mut u = Unpacker::new(base.clone());
+        u.total = MAX_TOTAL - 10;
+        assert!(u.skipped_bytes(10).is_ok());
+        assert!(u.skipped_bytes(1).unwrap_err().contains("GiB"));
+        let mut u = Unpacker::new(base.clone());
+        u.total = MAX_TOTAL - 3;
+        let e = u.file("a.md", &mut &b"12345"[..], None).unwrap_err();
+        assert!(e.contains("GiB"), "{e}");
+        assert!(u.file("b.md", &mut &b"123"[..], None).is_ok());
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn export_warns_about_names_import_refuses() {
+        let base = tmpdir("unport");
+        let p = sample_project(&base);
+        fs::write(p.join("story/aux.md"), "x").unwrap();
+        #[cfg(target_os = "linux")]
+        {
+            fs::write(p.join("story/a:b.md"), "x").unwrap();
+            fs::write(p.join("story/Ab.md"), "x").unwrap();
+            fs::write(p.join("story/aB.md"), "x").unwrap();
+        }
+        let out = base.join("o.zip");
+        let r = export(&p, &out, false).unwrap();
+        let w = r.warnings.join("\n");
+        assert!(w.contains("will not import") && w.contains("aux.md"), "{w}");
+        #[cfg(target_os = "linux")]
+        assert!(w.contains("a:b.md") && w.contains("only in case"), "{w}");
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn open_regular_refuses_links_and_fifos() {
+        let base = tmpdir("openreg");
+        fs::write(base.join("f"), "x").unwrap();
+        std::os::unix::fs::symlink(base.join("f"), base.join("l")).unwrap();
+        let fifo = std::ffi::CString::new(base.join("p").to_str().unwrap()).unwrap();
+        assert_eq!(unsafe { libc::mkfifo(fifo.as_ptr(), 0o600) }, 0);
+        assert!(open_regular(&base.join("f"), "f").is_ok());
+        assert!(open_regular(&base.join("l"), "l").is_err());
+        assert!(open_regular(&base.join("p"), "p")
+            .unwrap_err()
+            .contains("changed"));
         let _ = fs::remove_dir_all(&base);
     }
 }

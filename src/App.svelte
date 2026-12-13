@@ -6,7 +6,7 @@
   import { onMount, tick } from "svelte";
   import { ALL_TABS, UNHIDEABLE, moveTab, normalize, setHidden, shiftTab, visibleTabs, type TabConfig, type TabName, type RawTabConfig } from "./lib/tabs";
   import { saveSettings, settingsPath, type Settings } from "./lib/settings";
-  import { addRecent, recentList, closeProject, createProject, newItemPath, newProjectFolder, dialogStart, openProject, pickFolder, projectTree, siblingFolder, subFolder, deleteQuestion, isAtOrBelow, deleteItem, parentNodePath, pickExportTarget, pickArchive, exportProject, importProject, exportDefaultPath, saveProjectTabs, writeText, type ProjectInfo, type TreeNode } from "./lib/project";
+  import { addRecent, recentList, closeProject, createProject, newItemPath, newProjectFolder, dialogStart, openProject, pickFolder, projectTree, siblingFolder, siblingNodes, subFolder, deleteQuestion, deletePreview, isAtOrBelow, deleteItem, parentNodePath, type DeletePreview, pickExportTarget, pickArchive, exportProject, importProject, exportDefaultPath, saveProjectTabs, writeText, type ProjectInfo, type TreeNode } from "./lib/project";
   import Tree from "./components/Tree.svelte";
   import TreeMenu, { type MenuItem } from "./components/TreeMenu.svelte";
   import { KIND_DIR, readProjectState, writeProjectState } from "./lib/session";
@@ -97,8 +97,13 @@
     warn(`Unsaved changes in ${selected}: resolve the problem shown above the editor first.`);
     return false;
   }
-  async function selectItem(p: string | null) { if (p !== selected && (await editorFlushed())) { selected = p; await saveSession(); } }
-  async function selectTab(t: TabName) { if (t !== active && (await editorFlushed())) { setActive(t); await saveSession(); } }
+  /** True when `p` is selected afterwards (false: the open editor could not be saved). */
+  async function selectItem(p: string | null): Promise<boolean> {
+    if (p === selected) return true;
+    if (!(await editorFlushed())) return false;
+    selected = p; await saveSession(); return true;
+  }
+  async function selectTab(t: TabName) { if (t !== active && (await editorFlushed())) { resetTreeUi(); setActive(t); await saveSession(); } }
 
   async function saveSession() {
     if (!project) return;
@@ -119,6 +124,7 @@
   }
 
   async function useProject(info: ProjectInfo) {
+    resetTreeUi();
     project = info;
     selected = null; lastByTab = {};
     setPanel(null);
@@ -158,7 +164,7 @@
     let folder: string;
     if (newMode === "below") {
       if (!sel) { warn("select an item first: the new item goes below it"); return; }
-      const f = subFolder(sel);
+      const f = subFolder(sel, siblingNodes(treeNodes, sel.path));
       if (typeof f !== "string") { warn(f.error); return; }
       folder = f;
     } else folder = newMode === "top" ? KIND_DIR[active] : siblingFolder(sel, KIND_DIR[active]);
@@ -171,42 +177,67 @@
     } catch (e) { warn(`create item failed: ${e}`); }
   }
   // S-FUN-57: delete (to the OS trash) with confirmation; context menu on tree rows and the empty tree area.
-  let pendingDelete: TreeNode | null = $state(null);
+  // C13-14: the question belongs to one project and tab; C13-15: it names what is on disk and the
+  // delete goes ahead only if the item's parts are unchanged.
+  type PendingDelete = { node: TreeNode; pv: DeletePreview; root: string; tab: TabName };
+  let pendingDelete: PendingDelete | null = $state(null);
   let deleteButton: HTMLButtonElement | undefined = $state();
+  let deleteBar: HTMLButtonElement | undefined = $state();
+  function resetTreeUi() { pendingDelete = null; showNew = false; menu = null; }
+  /** C13-20: focus back on the selected tree row, else on the Delete… button. */
+  function focusTree() {
+    void tick().then(() => {
+      const row = document.querySelector<HTMLElement>('.tree [role="treeitem"][aria-selected="true"]');
+      (row ?? deleteBar)?.focus();
+    });
+  }
   async function askDelete(n: TreeNode | null | undefined) {
-    if (!n) { warn("select an item to delete"); return; }
+    if (!n || !project) { warn("select an item to delete"); return; }
     if (!(await editorFlushed())) return;
-    showNew = false; pendingDelete = n;
+    const root = project.root, tab = active;
+    let pv: DeletePreview;
+    try { pv = await deletePreview(n.path); } catch (e) { warn(`delete: ${e}`); treeTick++; return; }
+    if (project?.root !== root || active !== tab) return;
+    showNew = false; pendingDelete = { node: n, pv, root, tab };
     void tick().then(() => deleteButton?.focus());
   }
+  function cancelDelete() { pendingDelete = null; focusTree(); }
   async function confirmDelete() {
-    const n = pendingDelete;
+    const pd = pendingDelete;
     pendingDelete = null;
-    if (!n) return;
+    if (!pd || project?.root !== pd.root || active !== pd.tab) return;
+    const n = pd.node;
     // close the editor on an item that goes (saved above); then nothing can write it back
     const affected = isAtOrBelow(n, selected);
     if (affected) { if (!(await editorFlushed())) return; selected = null; }
     try {
-      await deleteItem(n.path);
+      await deleteItem(n.path, pd.pv.parts);
       if (isAtOrBelow(n, lastByTab[active])) delete lastByTab[active];
-      const parent = parentNodePath(treeNodes, n.path);
-      treeTick++;
-      if (affected) { selected = parent; await saveSession(); }
+      if (affected) selected = parentNodePath(treeNodes, n.path);
+      await saveSession(); // C13-21: also when the open item stayed
     } catch (e) {
       warn(`delete failed: ${e}`);
       if (affected) selected = n.path;
+    } finally {
+      treeTick++; // C13-16: also after a partial failure
+      focusTree();
     }
   }
   let menu: { items: MenuItem[]; x: number; y: number } | null = $state(null);
-  function itemMenu(n: TreeNode, x: number, y: number) {
+  /** C13-19: select the row first; no menu if that failed (its actions work on the selection). */
+  async function itemMenu(n: TreeNode, x: number, y: number) {
+    if (menu) return; // C13-23: one menu at a time (Windows may send a second contextmenu)
+    if (!(await selectItem(n.path))) return;
+    const sub = subFolder(n, siblingNodes(treeNodes, n.path));
+    const why = typeof sub === "string" ? "" : sub.error.startsWith("ambiguous") ? " (ambiguous name)" : " (no extension)";
     menu = { x, y, items: [
       { label: "New item here…", run: () => openNew("here", false) },
-      { label: "New sub-item…", run: () => openNew("below", false), disabled: typeof subFolder(n) !== "string" },
+      { label: `New sub-item…${why}`, run: () => openNew("below", false), disabled: !!why },
       { label: `Delete “${n.name}”…`, run: () => void askDelete(n) },
     ] };
   }
   function emptyMenu(e: MouseEvent) {
-    if (!project || (e.target as HTMLElement).closest('[role="treeitem"], .menu, form, button, input')) return;
+    if (!project || (e.target as HTMLElement).closest('[role="treeitem"], .menu, .confirm, form, button, input')) return;
     e.preventDefault();
     menu = { x: e.clientX, y: e.clientY, items: [{ label: "New item at top level…", run: () => openNew("top", false) }] };
   }
@@ -220,14 +251,14 @@
   let notice = $state("");
   async function exportArchive() {
     if (!project || busy || !(await editorFlushed())) return;
-    let target: string | null;
+    let target: { path: string; overwrite: boolean } | null;
     try { target = await pickExportTarget(exportDefaultPath(project.root)); }
     catch (e) { warn(`save dialog failed: ${e}`); return; }
     if (!target) return;
     busy = "Exporting…"; notice = "";
     try {
-      const r = await exportProject(target);
-      notice = `Exported ${r.files} files (${formatBytes(r.bytes)}) to ${target}`;
+      const r = await exportProject(target.path, target.overwrite);
+      notice = `Exported ${r.files} files (${formatBytes(r.bytes)}) to ${target.path}`;
       warn(...r.warnings.map((w) => `export: ${w}`));
     } catch (e) { warn(`export failed: ${e}`); }
     finally { busy = ""; }
@@ -243,12 +274,14 @@
     if (!parent) return;
     busy = "Importing…"; notice = "";
     try {
-      const r = await importProject(archive, parent);
+      let r: Awaited<ReturnType<typeof importProject>>;
+      try { r = await importProject(archive, parent); } catch (e) { warn(`import failed: ${e}`); return; }
       warn(...r.report.warnings.map((w) => `import: ${w}`));
-      await useProject(await openProject(r.root));
       notice = `Imported ${r.report.files} files into ${r.root}`;
-    } catch (e) { warn(`import failed: ${e}`); }
-    finally { busy = ""; }
+      // C13-04: the import worked even if opening the result does not
+      try { await useProject(await openProject(r.root)); }
+      catch (e) { warn(`Imported into ${r.root}, but it could not be opened: ${e}`); }
+    } finally { busy = ""; }
   }
   function formatBytes(n: number): string {
     return n < 1024 ? `${n} B` : n < 1024 ** 2 ? `${(n / 1024).toFixed(1)} KiB` : `${(n / 1024 ** 2).toFixed(1)} MiB`;
@@ -257,6 +290,7 @@
   async function close() {
     if (!(await editorFlushed())) return;
     await closeProject();
+    resetTreeUi();
     project = null; projTabs = null; selected = null; lastByTab = {}; treeNodes = [];
     const { lastProject: _drop, ...rest } = settings;
     settings = rest;
@@ -408,15 +442,17 @@
             title="New item at the level of the selected item">New item…</button>
           <button aria-expanded={showNew && newMode === "below"} aria-controls="new-item" onclick={() => openNew("below")}
             aria-disabled={!selected} title="New item below the selected item (sub-item)">New sub-item…</button>
-          <button onclick={() => askDelete(treeNodesFind(selected ?? ""))} aria-disabled={!selected}
+          <button bind:this={deleteBar} onclick={() => askDelete(treeNodesFind(selected ?? ""))} aria-disabled={!selected}
             title="Move the selected item (and its sub-items) to the trash">Delete…</button>
           <button onclick={() => treeTick++} title="Reload tree from disk">Refresh</button>
         </div>
         {#if pendingDelete}
-          <div class="confirm" role="alertdialog" aria-labelledby="del-q">
-            <span id="del-q">{deleteQuestion(pendingDelete)}</span>
+          <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+          <div class="confirm" role="alertdialog" tabindex="-1" aria-label="Delete item" aria-describedby="del-q"
+            onkeydown={(e) => { if (e.key === "Escape") { e.preventDefault(); cancelDelete(); } }}>
+            <span id="del-q">{deleteQuestion(pendingDelete.node, pendingDelete.pv)}</span>
             <button bind:this={deleteButton} onclick={confirmDelete}>Move to trash</button>
-            <button onclick={() => (pendingDelete = null)}>Cancel</button>
+            <button onclick={cancelDelete}>Cancel</button>
           </div>
         {/if}
         {#if showNew}

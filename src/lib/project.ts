@@ -109,12 +109,25 @@ export function parentNodePath(nodes: TreeNode[], path: string): string | null {
 export function siblingFolder(sel: TreeNode | null, tabDir: string): string {
   return sel ? sel.path.slice(0, sel.path.lastIndexOf("/")) : tabDir;
 }
-/** "New sub-item…": the item's folder; for a file without one, `<name without extension>` beside it. */
-export function subFolder(sel: TreeNode): string | { error: string } {
+/** The nodes at the level of `path` (its siblings, itself included); [] if not found. */
+export function siblingNodes(nodes: TreeNode[], path: string): TreeNode[] {
+  if (nodes.some((n) => n.path === path)) return nodes;
+  for (const n of nodes) {
+    if (n.folder && path.startsWith(n.folder + "/")) return siblingNodes(n.children, path);
+  }
+  return [];
+}
+/** "New sub-item…": the item's folder; for a file without one, `<name without extension>` beside it.
+ *  C13-22: refused when that folder already is a separate item (several files share its name). */
+export function subFolder(sel: TreeNode, siblings: TreeNode[] = []): string | { error: string } {
   if (sel.folder) return sel.folder;
   const m = /^(.*\/)?([^/]+)\.[^./]+$/.exec(sel.path);
   if (!m || m[2].startsWith(".")) return { error: `"${sel.name}" has no extension, so it cannot have sub-items (its folder would have the same name)` };
-  return (m[1] ?? "") + m[2];
+  const folder = (m[1] ?? "") + m[2];
+  if (siblings.some((x) => x !== sel && x.folder === folder)) {
+    return { error: `ambiguous: several files are named "${m[2]}.*", so the folder "${m[2]}" belongs to none of them — rename one first` };
+  }
+  return folder;
 }
 
 /** Folder of a new project: `<parent>/<name as folder name>` (S-FUN-34). Unsafe characters → "-"; empty → "new-story". */
@@ -153,6 +166,12 @@ export interface ArchiveReport { files: number; folders: number; bytes: number; 
 const ARCHIVE_EXT = /\.(zip|tar\.gz|tgz)$/i;
 
 /** Save-dialog result → archive path: a name without a known archive extension gets `.zip`. */
+/** Export target from the save dialog; `overwrite` only when the user confirmed exactly that name
+ *  (C13-05: an added `.zip` was never confirmed). */
+export function exportTarget(picked: string): { path: string; overwrite: boolean } {
+  const path = archiveTarget(picked);
+  return { path, overwrite: path === picked };
+}
 export function archiveTarget(path: string): string {
   return ARCHIVE_EXT.test(path) ? path : `${path}.zip`;
 }
@@ -175,11 +194,11 @@ const ARCHIVE_FILTERS = [
 ];
 
 /** Native save dialog for the export archive; null if cancelled or outside Tauri. */
-export async function pickExportTarget(defaultPath: string): Promise<string | null> {
+export async function pickExportTarget(defaultPath: string): Promise<{ path: string; overwrite: boolean } | null> {
   if (!isTauri()) return null;
   const { save } = await import("@tauri-apps/plugin-dialog");
   const r = await save({ title: "Export project as archive", defaultPath, filters: ARCHIVE_FILTERS });
-  return typeof r === "string" ? archiveTarget(r) : null;
+  return typeof r === "string" ? exportTarget(r) : null;
 }
 /** Native open dialog for an archive to import; null if cancelled or outside Tauri. */
 export async function pickArchive(): Promise<string | null> {
@@ -189,8 +208,8 @@ export async function pickArchive(): Promise<string | null> {
     filters: [{ name: "Project archive", extensions: ["zip", "tar.gz", "tgz"] }, ...ARCHIVE_FILTERS] });
   return typeof r === "string" ? r : null;
 }
-export async function exportProject(target: string): Promise<ArchiveReport> {
-  needTauri(); return invoke<ArchiveReport>("project_export", { target });
+export async function exportProject(target: string, overwrite: boolean): Promise<ArchiveReport> {
+  needTauri(); return invoke<ArchiveReport>("project_export", { target, overwrite });
 }
 export async function importProject(archive: string, parent: string): Promise<{ root: string; report: ArchiveReport }> {
   needTauri(); return invoke<{ root: string; report: ArchiveReport }>("project_import", { archive, parent });
@@ -202,16 +221,28 @@ export async function importProject(archive: string, parent: string): Promise<{ 
 export function countSubItems(n: TreeNode): number {
   return n.children.reduce((k, c) => k + 1 + countSubItems(c), 0);
 }
-/** Confirmation text for deleting `n`. */
-export function deleteQuestion(n: TreeNode): string {
+/** What a delete takes with it, from the backend (C13-15): parts, and everything below the folder. */
+export interface DeletePreview { parts: string[]; files: number; folders: number; capped: boolean }
+const plural = (k: number, w: string) => `${k} ${w}${k === 1 ? "" : "s"}`;
+/** Confirmation text for deleting `n`; with `pv` also the files and folders on disk (hidden ones too). */
+export function deleteQuestion(n: TreeNode, pv?: DeletePreview): string {
   const k = countSubItems(n);
-  return `Move “${n.name}” to the trash?` + (k ? ` Its ${k} sub-item${k === 1 ? "" : "s"} go${k === 1 ? "es" : ""} with it.` : "");
+  let q = `Move “${n.name}” to the trash?`;
+  if (k) q += ` Its ${plural(k, "sub-item")} go${k === 1 ? "es" : ""} with it.`;
+  if (pv && pv.files + pv.folders > 0) {
+    q += ` In all ${pv.capped ? "at least " : ""}${plural(pv.files, "file")} and ${plural(pv.folders, "folder")} in its folder, hidden ones included.`;
+  }
+  return q;
 }
 /** True when `path` is `n` itself or lies below it (its folder). */
 export function isAtOrBelow(n: TreeNode, path: string | null | undefined): boolean {
   return !!path && (path === n.path || (!!n.folder && path.startsWith(n.folder + "/")));
 }
-/** Move item `path` (file and folder of sub-items) to the OS trash; returns the paths moved. */
-export async function deleteItem(path: string): Promise<string[]> {
-  needTauri(); return invoke<string[]>("project_delete", { path });
+export async function deletePreview(path: string): Promise<DeletePreview> {
+  needTauri(); return invoke<DeletePreview>("project_delete_preview", { path });
+}
+/** Move item `path` (file and folder of sub-items) to the OS trash, if its parts are still `parts`;
+ *  returns the paths moved. */
+export async function deleteItem(path: string, parts: string[]): Promise<string[]> {
+  needTauri(); return invoke<string[]>("project_delete", { path, parts });
 }

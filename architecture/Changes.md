@@ -46,6 +46,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - App icon from the user's logo (`src-tauri/icons/icon.svg`), replacing the placeholder.
 
 - Preview links (http, https, mailto) open in the system browser / mail client; other links show a short note (S-FUN-54; crate `open` 5.4.5).
+- Crosscheck 03 fixes: archive import never leaves a temp folder (also on damaged archives), ignores macOS/Windows metadata and `.git`, clearer case-clash errors; export warns about names that would not import, no silent overwrite, no stale temp file; delete asks with real file counts, checks nothing changed, works with Windows paths; tree collapse, focus and menu fixes; item paths never go through links (C13-01..23).
 - Delete items to the desktop trash (with sub-items, after confirmation) and a context menu on the tree (New item here, New sub-item, Delete; empty area: New item at top level) (S-FUN-57).
 - Zim-style item tree in all tabs: `X.md` + folder `X/` are one item with sub-items; "New item…" (same level) and "New sub-item…" (below the selected item) (S-FUN-56).
 - Project Export… (.zip / .tar.gz) and Import… (into a new folder, then opened) with checked unpacking and limits (S-FUN-55; crates zip 9.9.0, tar 0.4.46, flate2 1.1.11).

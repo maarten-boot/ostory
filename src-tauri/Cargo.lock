@@ -2224,6 +2224,7 @@ version = "0.1.0"
 dependencies = [
  "flate2",
  "gio",
+ "libc",
  "objc2-foundation",
  "open",
  "serde",

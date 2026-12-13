@@ -23,9 +23,35 @@ fn imp(path: &Path) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+/// C13-13: `canonicalize` on Windows gives verbatim paths (`\\?\C:\…`, `\\?\UNC\srv\share\…`);
+/// the shell's file operations do not take them. Turn them back into plain paths; others unchanged.
+#[cfg(any(windows, test))]
+pub fn plain_path(p: &str) -> String {
+    if let Some(rest) = p.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{rest}")
+    } else if let Some(rest) = p.strip_prefix(r"\\?\") {
+        let b = rest.as_bytes();
+        if b.len() >= 2 && b[0].is_ascii_alphabetic() && b[1] == b':' {
+            rest.to_string()
+        } else {
+            p.to_string()
+        }
+    } else {
+        p.to_string()
+    }
+}
+
 #[cfg(windows)]
 fn imp(path: &Path) -> Result<(), String> {
     use std::os::windows::ffi::OsStrExt;
+    let plain;
+    let path = match path.to_str() {
+        Some(s) => {
+            plain = std::path::PathBuf::from(plain_path(s));
+            plain.as_path()
+        }
+        None => path,
+    };
     use windows_sys::Win32::UI::Shell::{
         SHFileOperationW, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT,
         FOF_WANTNUKEWARNING, FO_DELETE, SHFILEOPSTRUCTW,
@@ -83,6 +109,15 @@ mod tests {
     /// Opt-in (`cargo test -- --ignored trash::`): it really fills the user's trash. CI runs it on
     /// all three OS (T-DEL-02).
     #[test]
+    fn verbatim_paths_made_plain() {
+        assert_eq!(plain_path(r"\\?\C:\Users\a\x.md"), r"C:\Users\a\x.md");
+        assert_eq!(plain_path(r"\\?\UNC\srv\share\x.md"), r"\\srv\share\x.md");
+        assert_eq!(plain_path(r"\\?\Volume{1}\x"), r"\\?\Volume{1}\x");
+        assert_eq!(plain_path(r"C:\a"), r"C:\a");
+        assert_eq!(plain_path("/home/a/x.md"), "/home/a/x.md");
+    }
+
+    #[test]
     #[ignore]
     fn moves_file_and_folder_to_trash() {
         let home = std::env::var_os("HOME")
@@ -99,6 +134,10 @@ mod tests {
                 assert!(!base.join("file.md").exists());
                 to_trash(&base.join("folder")).unwrap();
                 assert!(!base.join("folder").exists());
+                // C13-13: the app passes canonical paths (verbatim on Windows)
+                fs::write(base.join("canon.md"), "c").unwrap();
+                to_trash(&base.join("canon.md").canonicalize().unwrap()).unwrap();
+                assert!(!base.join("canon.md").exists());
             }
             // headless Linux without a session may lack the trash backend; say so, do not fail
             Err(e) if cfg!(target_os = "linux") && e.contains("not supported") => {

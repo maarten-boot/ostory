@@ -402,6 +402,27 @@ pub fn rev_of(content: &str) -> String {
     format!("{:016x}-{}", h.finish(), content.len())
 }
 
+/// Full path of item `rel` (C13-17): item rules, inside the project, and no link in any existing
+/// segment below the project folder — so it stays inside its tab folder.
+fn item_path(root: &Path, rel: &str) -> Result<PathBuf, String> {
+    check_item_rel(rel)?;
+    let full = safe_join(root, rel)?;
+    let mut probe = root
+        .canonicalize()
+        .map_err(|e| format!("project root: {e}"))?;
+    for seg in rel.split('/') {
+        probe.push(seg);
+        match fs::symlink_metadata(&probe) {
+            Ok(m) if m.file_type().is_symlink() => {
+                return Err(format!("{rel}: path goes through a link; not an item"))
+            }
+            Ok(_) => {}
+            Err(_) => break, // not there yet (new item)
+        }
+    }
+    Ok(full)
+}
+
 /// Item must sit inside one of the tab folders, not be the folder itself, and not be a reserved file.
 fn check_item_rel(rel: &str) -> Result<(), String> {
     check_rel(rel)?;
@@ -424,8 +445,7 @@ pub const MAX_BYTES: u64 = 20 * 1024 * 1024;
 
 /// Raw bytes of an item (raster pictures); same path rules as text items.
 pub fn read_bytes(root: &Path, rel: &str) -> Result<Vec<u8>, String> {
-    check_item_rel(rel)?;
-    let p = safe_join(root, rel)?;
+    let p = item_path(root, rel)?;
     let meta = fs::metadata(&p).map_err(|e| match e.kind() {
         std::io::ErrorKind::NotFound => format!("{rel}: not found"),
         _ => format!("{rel}: {e}"),
@@ -443,8 +463,7 @@ pub fn read_bytes(root: &Path, rel: &str) -> Result<Vec<u8>, String> {
 }
 
 pub fn read_text(root: &Path, rel: &str) -> Result<TextItem, String> {
-    check_item_rel(rel)?;
-    let p = safe_join(root, rel)?;
+    let p = item_path(root, rel)?;
     let meta = fs::metadata(&p).map_err(|e| match e.kind() {
         // Fixed text: the editor recognises it to recreate a file deleted outside (C3-04).
         std::io::ErrorKind::NotFound => format!("{rel}: not found"),
@@ -478,11 +497,10 @@ pub fn write_text(
     content: &str,
     expected_rev: Option<&str>,
 ) -> Result<String, String> {
-    check_item_rel(rel)?;
     if content.len() as u64 > MAX_TEXT {
         return Err(format!("{rel}: content larger than {MAX_TEXT} bytes"));
     }
-    let p = safe_join(root, rel)?;
+    let p = item_path(root, rel)?;
     let on_disk = match fs::read(&p) {
         Ok(b) => Some(String::from_utf8_lossy(&b).into_owned()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
@@ -522,6 +540,11 @@ pub fn tree(root: &Path, kind: &str) -> Result<(Vec<Node>, Vec<String>), String>
     let d = kind_dir(kind)?;
     let base = safe_join(root, d)?;
     let mut w = Vec::new();
+    // C13-17: items never go through a link, the tab folder included
+    if fs::symlink_metadata(&base).is_ok_and(|m| m.file_type().is_symlink()) {
+        w.push(format!("{d}: is a link; not shown"));
+        return Ok((vec![], w));
+    }
     if !base.is_dir() {
         return Ok((vec![], w));
     }
@@ -582,22 +605,7 @@ fn walk(
             return vec![];
         }
     };
-    let mut items: Vec<(String, bool)> = Vec::new();
-    for e in entries.flatten() {
-        let Ok(name) = e.file_name().into_string() else {
-            w.push(format!("{rel}: file name is not UTF-8; ignored"));
-            continue;
-        };
-        if name.starts_with('.') || name == ORDER_FILE || name.ends_with(NAMES_SUFFIX) {
-            continue;
-        }
-        let Ok(ft) = e.file_type() else { continue };
-        if ft.is_symlink() {
-            w.push(format!("{rel}/{name}: symlink ignored"));
-            continue;
-        }
-        items.push((name, ft.is_dir()));
-    }
+    let items = list_items(entries, rel, w);
     let groups = pair_items(rel, items, w);
     let order = read_order(dir, rel, w);
     for o in &order {
@@ -649,48 +657,132 @@ fn walk(
     out
 }
 
-/// The parts of item `rel` (S-FUN-56/57): its file and/or its folder, project-relative, as the tree
-/// pairs them. `rel` is the node path: the file if the item has one, else its folder.
+/// The parts of item `rel` (S-FUN-56/57): its file and/or its folder, project-relative, paired
+/// exactly as the tree pairs them (C13-18). `rel` is the node path: the file if the item has one,
+/// else its folder.
 pub fn item_parts(root: &Path, rel: &str) -> Result<Vec<String>, String> {
-    check_item_rel(rel)?;
-    let p = safe_join(root, rel)?;
+    let p = item_path(root, rel)?;
     let meta = fs::symlink_metadata(&p).map_err(|e| format!("{rel}: {e}"))?;
     if meta.file_type().is_symlink() {
         return Err(format!("{rel}: is a link; not an item"));
     }
-    if meta.is_dir() {
-        return Ok(vec![rel.to_string()]);
-    }
-    let mut parts = vec![rel.to_string()];
-    let (parent_rel, name) = rel.rsplit_once('/').unwrap_or(("", rel));
-    if let Some(stem) = item_stem(name) {
-        let dir = p.with_file_name(stem);
-        let is_dir = fs::symlink_metadata(&dir)
-            .map(|m| m.is_dir())
-            .unwrap_or(false);
-        // paired only when this is the one file named <stem>.* (same rule as the tree)
-        let same_stem = fs::read_dir(p.parent().ok_or("no parent")?)
-            .map_err(|e| e.to_string())?
-            .filter_map(|e| e.ok())
-            .filter(|e| e.file_type().map(|t| t.is_file()).unwrap_or(false))
-            .filter(|e| e.file_name().to_str().and_then(item_stem) == Some(stem))
-            .count();
-        if is_dir && same_stem == 1 {
-            parts.push(format!("{parent_rel}/{stem}"));
+    let (parent_rel, name) = rel.rsplit_once('/').ok_or("not an item path")?;
+    let dir = p.parent().ok_or("no parent")?;
+    let entries = fs::read_dir(dir).map_err(|e| format!("{parent_rel}: {e}"))?;
+    let groups = pair_items(
+        parent_rel,
+        list_items(entries, parent_rel, &mut Vec::new()),
+        &mut Vec::new(),
+    );
+    let g = groups
+        .iter()
+        .find(|g| g.file.as_deref() == Some(name) || g.folder.as_deref() == Some(name))
+        .ok_or_else(|| format!("{rel}: not an item in the tree"))?;
+    Ok(g.file
+        .iter()
+        .chain(g.folder.iter())
+        .map(|n| format!("{parent_rel}/{n}"))
+        .collect())
+}
+
+/// What a delete of item `rel` takes with it (C13-15): its parts and everything below its folder,
+/// hidden files included, counted without following links (up to `MAX_COUNT`).
+#[derive(Debug, Serialize, PartialEq)]
+pub struct DeletePreview {
+    pub parts: Vec<String>,
+    pub files: usize,
+    pub folders: usize,
+    pub capped: bool,
+}
+
+const MAX_COUNT: usize = 100_000;
+
+pub fn delete_preview(root: &Path, rel: &str) -> Result<DeletePreview, String> {
+    let parts = item_parts(root, rel)?;
+    let mut pv = DeletePreview {
+        parts: parts.clone(),
+        files: 0,
+        folders: 0,
+        capped: false,
+    };
+    fn count(d: &Path, pv: &mut DeletePreview) {
+        let Ok(rd) = fs::read_dir(d) else { return };
+        for e in rd.flatten() {
+            if pv.files + pv.folders >= MAX_COUNT {
+                pv.capped = true;
+                return;
+            }
+            match e.file_type() {
+                Ok(t) if t.is_dir() => {
+                    pv.folders += 1;
+                    count(&e.path(), pv);
+                }
+                _ => pv.files += 1,
+            }
         }
+    }
+    for part in &parts {
+        let p = item_path(root, part)?;
+        if fs::symlink_metadata(&p)
+            .map(|m| m.is_dir())
+            .unwrap_or(false)
+        {
+            count(&p, &mut pv);
+        }
+    }
+    Ok(pv)
+}
+
+/// Delete item `rel` (S-FUN-57): its file and its folder of sub-items go to the desktop's trash.
+/// `expected`: the parts the user was asked about (C13-15); if the item changed since, nothing moves.
+/// Returns the project-relative paths moved; on a failure the error names what already moved (C13-16).
+pub fn delete_item(root: &Path, rel: &str, expected: &[String]) -> Result<Vec<String>, String> {
+    let parts = item_parts(root, rel)?;
+    if parts != expected {
+        return Err(format!(
+            "{rel} changed since the question ({} now); nothing moved",
+            parts.join(" + ")
+        ));
+    }
+    let paths = parts
+        .iter()
+        .map(|p| item_path(root, p))
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut moved = Vec::new();
+    // folder first: if the file then fails, the item is still shown (as its file) and can be retried
+    for (part, path) in parts.iter().zip(&paths).rev() {
+        if let Err(e) = crate::trash::to_trash(path) {
+            return Err(if moved.is_empty() {
+                e
+            } else {
+                format!("{e}; already moved to the trash: {}", moved.join(", "))
+            });
+        }
+        moved.push(part.clone());
     }
     Ok(parts)
 }
 
-/// Delete item `rel` (S-FUN-57): its file and its folder of sub-items go to the desktop's trash.
-/// Returns the project-relative paths moved.
-pub fn delete_item(root: &Path, rel: &str) -> Result<Vec<String>, String> {
-    let parts = item_parts(root, rel)?;
-    // folder first: if the file then fails, the item is still shown (as its file) and can be retried
-    for part in parts.iter().rev() {
-        crate::trash::to_trash(&safe_join(root, part)?)?;
+/// The entries of one folder the tree shows: (name, is folder). Shared by the tree and delete
+/// (C13-18), so both pair the same way.
+fn list_items(entries: fs::ReadDir, rel: &str, w: &mut Vec<String>) -> Vec<(String, bool)> {
+    let mut items = Vec::new();
+    for e in entries.flatten() {
+        let Ok(name) = e.file_name().into_string() else {
+            w.push(format!("{rel}: file name is not UTF-8; ignored"));
+            continue;
+        };
+        if name.starts_with('.') || name == ORDER_FILE || name.ends_with(NAMES_SUFFIX) {
+            continue;
+        }
+        let Ok(ft) = e.file_type() else { continue };
+        if ft.is_symlink() {
+            w.push(format!("{rel}/{name}: symlink ignored"));
+            continue;
+        }
+        items.push((name, ft.is_dir()));
     }
-    Ok(parts)
+    items
 }
 
 /// One tree item: a file, a folder, or both (S-FUN-56).
@@ -1036,7 +1128,92 @@ mod tests {
             assert!(item_parts(&root, "story/ln.md")
                 .unwrap_err()
                 .contains("link"));
+            // C13-17: a link in a parent segment, or as the tab folder
+            std::os::unix::fs::symlink("..", s.join("up")).unwrap();
+            for p in ["story/up/ostory.toml", "story/up/story/leaf.md"] {
+                assert!(item_parts(&root, p).unwrap_err().contains("link"), "{p}");
+                assert!(read_text(&root, p).unwrap_err().contains("link"), "{p}");
+                assert!(
+                    write_text(&root, p, "x", None)
+                        .unwrap_err()
+                        .contains("link"),
+                    "{p}"
+                );
+            }
+            fs::create_dir_all(root.join("real")).unwrap();
+            std::os::unix::fs::symlink(root.join("real"), root.join("text")).unwrap();
+            let (nodes, w) = tree(&root, "Text").unwrap();
+            assert!(
+                nodes.is_empty() && w.iter().any(|x| x.contains("link")),
+                "{w:?}"
+            );
+            assert!(write_text(&root, "text/a.md", "x", None)
+                .unwrap_err()
+                .contains("link"));
         }
+    }
+
+    /// C13-18: delete pairs exactly as the tree does (non-regular files count; `.names.toml` hidden).
+    #[cfg(unix)]
+    #[test]
+    fn item_parts_match_tree_with_special_and_hidden_files() {
+        let root = tmpdir("parts2");
+        let s = root.join("story");
+        fs::create_dir_all(s.join("X")).unwrap();
+        fs::create_dir_all(s.join("Foo.names")).unwrap();
+        fs::write(s.join("X.md"), "").unwrap();
+        let fifo = std::ffi::CString::new(s.join("X.sock").to_str().unwrap()).unwrap();
+        assert_eq!(unsafe { libc::mkfifo(fifo.as_ptr(), 0o600) }, 0);
+        fs::write(s.join("Foo.names.md"), "").unwrap();
+        fs::write(s.join("Foo.names.toml"), "").unwrap();
+        let (nodes, _) = tree(&root, "Story").unwrap();
+        for n in &nodes {
+            let mut got = item_parts(&root, &n.path).unwrap();
+            got.sort();
+            let mut want: Vec<String> = n.folder.iter().cloned().collect();
+            if n.file {
+                want.push(n.path.clone());
+            }
+            want.sort();
+            want.dedup();
+            assert_eq!(got, want, "{}", n.path);
+        }
+        assert_eq!(item_parts(&root, "story/X.md").unwrap(), ["story/X.md"]); // X.sock: ambiguous
+        assert_eq!(
+            item_parts(&root, "story/Foo.names.md").unwrap(),
+            ["story/Foo.names.md", "story/Foo.names"]
+        );
+    }
+
+    #[test]
+    fn delete_preview_counts_everything_and_delete_checks_parts() {
+        let root = tmpdir("preview");
+        let s = root.join("story");
+        fs::create_dir_all(s.join("Book/.git/objects")).unwrap();
+        fs::write(s.join("Book.md"), "").unwrap();
+        fs::write(s.join("Book/_order"), "").unwrap();
+        fs::write(s.join("Book/.git/HEAD"), "").unwrap();
+        fs::write(s.join("Leaf.md"), "").unwrap();
+        let pv = delete_preview(&root, "story/Book.md").unwrap();
+        assert_eq!(
+            pv,
+            DeletePreview {
+                parts: vec!["story/Book.md".into(), "story/Book".into()],
+                files: 2,
+                folders: 2,
+                capped: false
+            }
+        );
+        let pv = delete_preview(&root, "story/Leaf.md").unwrap();
+        assert_eq!((pv.files, pv.folders), (0, 0));
+        // a folder appears after the question: nothing moves (checked before any trash call)
+        fs::create_dir(s.join("Leaf")).unwrap();
+        let e = delete_item(&root, "story/Leaf.md", &pv.parts).unwrap_err();
+        assert!(
+            e.contains("changed since") && e.contains("nothing moved"),
+            "{e}"
+        );
+        assert!(s.join("Leaf.md").exists() && s.join("Leaf").exists());
     }
 
     #[test]

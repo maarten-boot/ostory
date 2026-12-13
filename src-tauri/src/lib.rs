@@ -170,11 +170,26 @@ fn project_save_tabs(
     )
 }
 
-/// S-FUN-57: move item `path` (its file and folder of sub-items) to the trash; returns what moved.
+/// S-FUN-57 / C13-15: what deleting item `path` would take with it.
 #[tauri::command]
-async fn project_delete(cur: State<'_, Current>, path: String) -> Result<Vec<String>, String> {
+async fn project_delete_preview(
+    cur: State<'_, Current>,
+    path: String,
+) -> Result<project::DeletePreview, String> {
     let root = root_of(&cur)?;
-    blocking(move || project::delete_item(&root, &path)).await
+    blocking(move || project::delete_preview(&root, &path)).await
+}
+
+/// S-FUN-57: move item `path` (its file and folder of sub-items) to the trash, if its parts are still
+/// `parts` (the ones the user confirmed); returns what moved.
+#[tauri::command]
+async fn project_delete(
+    cur: State<'_, Current>,
+    path: String,
+    parts: Vec<String>,
+) -> Result<Vec<String>, String> {
+    let root = root_of(&cur)?;
+    blocking(move || project::delete_item(&root, &path, &parts)).await
 }
 
 // ---------- archive export / import (S-FUN-55) ----------
@@ -185,10 +200,11 @@ async fn project_export(
     app: AppHandle,
     cur: State<'_, Current>,
     target: String,
+    overwrite: bool,
 ) -> Result<archive::Report, String> {
     let root = root_of(&cur)?;
     let target = user_dir(&app, &target)?;
-    blocking(move || archive::export(&root, &target)).await
+    blocking(move || archive::export(&root, &target, overwrite)).await
 }
 
 #[derive(Serialize)]
@@ -259,6 +275,7 @@ pub fn run() {
             open_link,
             project_export,
             project_import,
+            project_delete_preview,
             project_delete
         ])
         .run(tauri::generate_context!())
