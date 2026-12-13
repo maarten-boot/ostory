@@ -45,6 +45,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - `LICENSE` file (MIT, was only declared in package.json / Cargo.toml).
 - App icon from the user's logo (`src-tauri/icons/icon.svg`), replacing the placeholder.
 
+- Preview links (http, https, mailto) open in the system browser / mail client; other links show a short note (S-FUN-54; crate `open` 5.4.5).
 ### Changed
 - Minimum Rust version 1.80 → 1.94 (`rust-version`; required by tauri-plugin-dialog 2.9.0).
 

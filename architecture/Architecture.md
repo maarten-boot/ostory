@@ -42,7 +42,7 @@ flowchart LR
 | Part | Files | Role |
 |---|---|---|
 | Shell | `src-tauri/tauri.conf.json`, `capabilities/default.json` | Window, CSP, bundle config; capabilities only `core:default` + `dialog:allow-open` [S-FUN-26, S-FUN-34] |
-| Commands | `src-tauri/src/lib.rs` | IPC surface: `load_settings`, `save_settings`, `settings_path`, `debug_build`, `project_create/open/close`, `project_tree`, `project_read_text`, `project_read_bytes`, `project_write_text`, `project_save_tabs`. Holds the open project root (one per window). File work runs off the main thread (`spawn_blocking`) |
+| Commands | `src-tauri/src/lib.rs` | IPC surface: `load_settings`, `save_settings`, `settings_path`, `debug_build`, `project_create/open/close`, `project_tree`, `project_read_text`, `project_read_bytes`, `project_write_text`, `project_save_tabs`, `open_link` (`link.rs`: http/https/mailto check, then the `open` crate) [S-FUN-54]. Holds the open project root (one per window). File work runs off the main thread (`spawn_blocking`) |
 | Project store | `src-tauri/src/project.rs` | Manifest parse/write (`toml_edit`, comments kept) [S-FUN-30]; per-tab tree with `_order` and `*.names.toml` [S-FUN-33]; text items ≤ 5 MiB with content rev, bytes ≤ 20 MiB [S-FUN-38, S-FUN-42]; `safe_join` path confinement [S-FUN-31]; atomic writes, UTF-8/LF [S-FUN-32] |
 | Settings store | `src-tauri/src/settings.rs` | Raw JSON object in the app config dir; broken file quarantined [S-UI-10]. Validation in the frontend |
 | Bootstrap | `src/main.ts` | Loads settings, applies the theme before first paint [S-UI-14], installs the context-menu guard [S-UI-15], mounts the app |
@@ -131,7 +131,7 @@ Embed reads are debounced and cancelled when the document changes; values of the
 | Rust → webview | Only data (JSON, bytes); no HTML built in Rust |
 | Untrusted text → preview | markdown-it with raw HTML disabled; embed paths validated; pictures via `<img>` only [S-FUN-26] |
 | Diagram source → renderer | Sandboxed frame without same-origin, IPC or network; output cleaned and size-limited; restart on hang [S-FUN-26, S-FUN-43..49] |
-| Webview → OS | Minimal capabilities (no fs/shell/http plugins in JS, only the folder dialog); the webview's own context menu (Reload, Inspect) blocked in release builds [S-FUN-26, S-UI-15] |
+| Webview → OS | Minimal capabilities (no fs/shell/http/opener plugins in JS, only the folder dialog); links only via `open_link`, checked in Rust [S-FUN-54]; the webview's own context menu (Reload, Inspect) blocked in release builds [S-FUN-26, S-UI-15] |
 | Dependencies → app | Allow-listed licences, audits, Dependabot with S-SEC review, pinned CI actions [S-SEC-*, S-CI-*] |
 
 ## 6. Build and release

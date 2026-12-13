@@ -1,3 +1,4 @@
+mod link;
 mod project;
 mod settings;
 
@@ -167,6 +168,17 @@ fn project_save_tabs(
     )
 }
 
+/// S-FUN-54: open a preview link (http/https/mailto only, `link::check`) with the system's default
+/// application. Async + blocking pool: the opener waits briefly to see whether the launcher failed.
+#[tauri::command]
+async fn open_link(url: String) -> Result<(), String> {
+    link::check(&url)?;
+    tauri::async_runtime::spawn_blocking(move || open::that_detached(&url))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| format!("could not open link: {e}"))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -185,7 +197,8 @@ pub fn run() {
             project_save_tabs,
             project_read_text,
             project_read_bytes,
-            project_write_text
+            project_write_text,
+            open_link
         ])
         .run(tauri::generate_context!())
         .expect("error while running Ost-ory");

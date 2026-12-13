@@ -53,7 +53,12 @@
 
 - [ ] Windows/macOS release: right-click menu blocked; check F5/Ctrl+R do not reload (WebView2 may) — block only if they do. Windows: user, after the first alpha release; macOS: waits (user has no Mac), 2026-12-13.
 - [ ] File watcher for automatic tree refresh (optional).
-- [ ] Open links from preview in system browser (needs opener plugin → S-SEC).
+- [ ] **Open links from preview in system browser (S-FUN-54, 2026-12-13, user: next)** — Rust-only: own command `open_link(url)` validates (http/https/mailto only, no control chars/whitespace, length cap), then `open::that_detached`; no npm package, no new webview permission.
+  1. [x] Candidates (2026-12-13): tauri-plugin-opener 2.7.3 (+40 crates, zbus) not chosen; open 5.4.5 (+3 crates: open, is-wsl, is-docker; MIT) chosen; source read (Windows via PowerShell env var, no `cmd` without `insecure` feature). DependencyReview "Link opener candidates".
+  2. [x] Check (2026-12-13): crates not on secure.software → cargo audit + cargo deny on scratch copy: 0 vulns, deny ok, no finding.
+  3. [x] Added `open = "=5.4.5"` (user OK 2026-12-13): Cargo.lock +3 = the checked crates (format kept at v3); cargo audit/deny ok; THIRD-PARTY-NOTICES 209 crates.
+  4. [x] 2026-12-13: `src-tauri/src/link.rs` (`check`) + async `open_link` (`spawn_blocking`, `that_detached`); `src/lib/link.ts` (`openLink`, `linkOf`); Editor preview click + middle click, note "Link not opened: …" 6 s; Spec S-FUN-54 (S-FUN-40), T-LNK-01/02 auto, T-LNK-03 manual, Changes, Architecture.
+  5. [ ] T-LNK-03 manual test in release build (user).
 - [ ] Code-split CodeMirror (bundle 690 kB; warning limit raised to 1 MB) — low priority for a desktop app.
 
 - [x] Pictures step 2a Mermaid spike (S-FUN-43): sandbox design works; T-PIC-07 pass on Linux release 2026-12-11.

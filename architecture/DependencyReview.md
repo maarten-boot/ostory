@@ -196,6 +196,19 @@ Installed in cce7996 (lockfile = exactly the checked set, see check log). Resolv
 - **Package moved** (found at install, 2026-12-12): npm marks `@terrastruct/d2` deprecated ("has moved to @d2lang/d2"). `@d2lang/d2@0.3.0` (published the same minute) = the inspected tarball except `"name"` in package.json (`diff -r`); its latest is 0.4.0 (2026-12-09, not checked). User: use **@d2lang/d2 0.3.0**. secure.software @d2lang/d2 0.3.0 (scanned 6 days ago): **pass** ("SAFE"), only TH30106 (low popularity, info; 2.26k downloads), 0 vulns/malware/tampering/secrets/hardening, no licence compliance issue, MPL-2.0, 0 deps, same 36 behaviours (top 5 as above), no removal-incident banner → no finding.
 - Installed 2026-12-12 with user OK (`--ignore-scripts`, exact): @d2lang/d2 0.3.0 as direct dep. Lockfile +1 package (sha512 integrity = inspected tarball), installed files identical to the inspected tarball (`diff -r`), npm audit 0, licences ok (224; MPL-2.0 on allow list, EPL part via F-19). `npm audit signatures` not usable with local npm 9.2.0 (EEXPIREDSIGNATUREKEY on json5 2.2.3's old registry key — npm client bug, newer npm knows the rotated keys); provenance of D2 shown by the registry (SLSA v1).
 
+## Link opener candidates — inspection 2026-12-13 (S-FUN-54)
+
+Goal: preview links (http/https/mailto) open in the system browser / mail client (S-FUN-40 "later").
+
+| Candidate | Lockfile impact (scratch copy, `cargo add`) | Assessment |
+|---|---|---|
+| tauri-plugin-opener 2.7.3 (Apache-2.0 OR MIT) | +40 crates (zbus, zvariant, async-io/-process/-executor, rustix, tempfile, …) | zbus/D-Bus only for "reveal item in folder" (not needed); JS API + capability scope would hand the webview a generic open permission. Not chosen. |
+| **open 5.4.5** (MIT, Sebastian Thiel) | +3 crates: open, is-wsl 0.4.0 (MIT), is-docker 0.2.0 (MIT) | Same crate opener uses inside. Chosen: called only from an own Rust command that validates the URL first; no npm package, no new webview permission. |
+
+open 5.4.5 source read (not run): Linux tries `xdg-open`, `gio open`, `gnome-open`, `kde-open6/5/kde-open` (dash-leading paths prefixed `./`; WSL: own launcher); macOS `/usr/bin/open`; Windows: PowerShell with target in env var `OPEN_RS_TARGET` (`Invoke-Item -LiteralPath` if a file exists, else `Start-Process`), then `explorer.exe` (explorer options neutralised), `cmd /c start` only with feature `insecure` (not enabled); feature `shellexecute-on-windows` (ShellExecuteExW) not enabled. No build script, no network, no proc-macros. `unsafe` only in libc fork/wait (detach) and Windows FFI. is-wsl/is-docker only read `/proc/version`, `/proc/sys/kernel/osrelease`, `/proc/self/cgroup`. Use `open::that_detached` (no wait on the browser).
+
+Not covered by secure.software (crates, S-SEC-06): cargo audit 0.23.0 + cargo deny 0.22.3 on the scratch copy: 0 vulnerabilities, chrono F-10 unchanged, advisories/bans/licenses/sources ok. No finding.
+
 ## Folder dialog dependencies — check 2026-12-10
 
 npm: `@tauri-apps/plugin-dialog` 2.9.0 (only dependency `@tauri-apps/api` ^2.13.0, already installed) → 1 new package.
@@ -270,3 +283,4 @@ Informational (pass, noted):
 | 2026-12-12 | D2 (pictures step 2f) | `npm pack` inspection of @terrastruct/d2 0.3.0 (not executed); static reading of browser JS; `strings` on WASM; THIRD_PARTY_NOTICES.txt | @terrastruct/d2 0.3.0, 0 deps | inspection ok with conditions: frame CSP `worker-src blob:`, `<image>`/`<foreignObject>` output → hostile samples, bundled EPL elk-go → F-19 |
 | 2026-12-12 | D2 step 2 | secure.software web lookup | @terrastruct/d2 0.3.0 | pass, 0 issues; behaviours = inline base64 WASM + CLI bin; EPL in WASM not seen by scan → F-19 (proposed accept) |
 | 2026-12-12 | install @d2lang/d2 0.3.0 (S-FUN-49, step 3) | `@terrastruct/d2` deprecated → `diff -r` @d2lang/d2 0.3.0 vs inspected tarball (name only); secure.software lookup of new name; `npm install` (ignore-scripts, save-exact); lockfile diff; `diff -r` installed vs packed; npm audit; `npm run licenses` | +1 package | @d2lang/d2 pass (TH30106 only); identical files; npm audit 0; licences ok (224); F-19 accepted |
+| 2026-12-13 | link opener (S-FUN-54, step 1+2) | scratch `cargo add` lockfile diff (tauri-plugin-opener 2.7.3 vs open 5.4.5); source reading of open/is-wsl/is-docker (not run); cargo audit 0.23.0 + cargo deny 0.22.3 on scratch copy | open 5.4.5 + is-wsl 0.4.0 + is-docker 0.2.0 (MIT) | inspection ok; 0 vulnerabilities; deny ok; no finding; opener plugin not chosen (+40 crates) |

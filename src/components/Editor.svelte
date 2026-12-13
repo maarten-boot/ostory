@@ -12,6 +12,7 @@
   import { isRaster, isSvg, rasterMime, svgDataUrl } from "../lib/picture";
   import { embedFetch, embedTargets, renderMarkdown, SOURCE_KEY, type EmbedSource } from "../lib/markdown";
   import { diagramKind, isRendered, onProbe, renderDiagram, type DiagramKind } from "../lib/diagram";
+  import { linkOf, openLink } from "../lib/link";
 
   let { path }: { path: string } = $props();
 
@@ -223,11 +224,23 @@
     (async () => { if (loadedPath && !(await flush())) return; if (p === path) await load(p); })();
   });
 
-  onDestroy(() => { clearTimeout(embedTimer); clearTimeout(svgTimer); clearTimeout(diagramTimer); dropRasters(); if (status === "modified") void save(); clearTimeout(timer); view?.destroy(); });
+  onDestroy(() => { clearTimeout(linkNoteTimer); clearTimeout(embedTimer); clearTimeout(svgTimer); clearTimeout(diagramTimer); dropRasters(); if (status === "modified") void save(); clearTimeout(timer); view?.destroy(); });
 
+  // S-FUN-54: links never navigate the app window; http/https/mailto open in the system browser / mail
+  // client (checked by the backend), anything else gives a short note. Middle click (auxclick) the same.
+  const LINK_NOTE_MS = 6000;
+  let linkNote = $state("");
+  let linkNoteTimer: ReturnType<typeof setTimeout> | undefined;
   function previewClick(e: MouseEvent) {
-    // Links must not navigate the app window; opening in the system browser comes later.
-    if ((e.target as HTMLElement).closest("a")) e.preventDefault();
+    const a = linkOf(e.target);
+    if (!a) return;
+    e.preventDefault();
+    if (e.type === "auxclick" && e.button !== 1) return; // right click: context menu handling elsewhere
+    void openLink(a.getAttribute("href")).then((note) => {
+      clearTimeout(linkNoteTimer);
+      linkNote = note ?? "";
+      if (note) linkNoteTimer = setTimeout(() => (linkNote = ""), LINK_NOTE_MS);
+    });
   }
 </script>
 
@@ -253,9 +266,12 @@
     <div class="cm" bind:this={host}></div>
     {#if isMd && showPreview}
       <!-- markdown-it with html:false: raw HTML escaped (T-TXT-02) -->
-      <!-- click handler only blocks link navigation; keyboard activation of links also fires click -->
+      <!-- click handler only handles links (S-FUN-54); keyboard activation of links also fires click -->
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-      <div class="preview" onclick={previewClick}><article aria-label="Preview">{@html preview}</article></div>
+      <div class="preview" onclick={previewClick} onauxclick={previewClick}>
+        {#if linkNote}<div class="link-note" role="status">⚠ {linkNote}</div>{/if}
+        <article aria-label="Preview">{@html preview}</article>
+      </div>
     {:else if isSvgItem && showPreview}
       <div class="preview svg">{#if svgUrl}<img src={svgUrl} alt="SVG preview of {path}" />{/if}</div>
     {:else if itemKind && showPreview}
@@ -279,6 +295,7 @@
   .path { color: var(--fg); }
   .status { color: var(--fg-muted); margin-left: auto; }
   .msg { border: 1px solid var(--border); background: var(--bg-panel); color: var(--fg); padding: 6px; margin-bottom: 6px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .link-note { position: sticky; top: 0; border: 1px solid var(--border); background: var(--bg-panel); color: var(--fg); padding: 4px 6px; margin-top: 6px; overflow-wrap: anywhere; }
   .panes { flex: 1; display: grid; grid-template-columns: 1fr; min-height: 0; gap: 8px; }
   .panes.split { grid-template-columns: 1fr 1fr; }
   .cm { min-height: 0; border: 1px solid var(--border); overflow: hidden; }
