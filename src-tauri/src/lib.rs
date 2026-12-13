@@ -2,6 +2,7 @@ mod archive;
 mod link;
 mod project;
 mod settings;
+mod trash;
 
 use serde::Serialize;
 use std::{path::PathBuf, sync::Mutex};
@@ -169,6 +170,13 @@ fn project_save_tabs(
     )
 }
 
+/// S-FUN-57: move item `path` (its file and folder of sub-items) to the trash; returns what moved.
+#[tauri::command]
+async fn project_delete(cur: State<'_, Current>, path: String) -> Result<Vec<String>, String> {
+    let root = root_of(&cur)?;
+    blocking(move || project::delete_item(&root, &path)).await
+}
+
 // ---------- archive export / import (S-FUN-55) ----------
 
 /// Export the open project to `target` (.zip / .tar.gz, picked in a save dialog).
@@ -250,7 +258,8 @@ pub fn run() {
             project_write_text,
             open_link,
             project_export,
-            project_import
+            project_import,
+            project_delete
         ])
         .run(tauri::generate_context!())
         .expect("error while running Ost-ory");

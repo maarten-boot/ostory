@@ -649,6 +649,50 @@ fn walk(
     out
 }
 
+/// The parts of item `rel` (S-FUN-56/57): its file and/or its folder, project-relative, as the tree
+/// pairs them. `rel` is the node path: the file if the item has one, else its folder.
+pub fn item_parts(root: &Path, rel: &str) -> Result<Vec<String>, String> {
+    check_item_rel(rel)?;
+    let p = safe_join(root, rel)?;
+    let meta = fs::symlink_metadata(&p).map_err(|e| format!("{rel}: {e}"))?;
+    if meta.file_type().is_symlink() {
+        return Err(format!("{rel}: is a link; not an item"));
+    }
+    if meta.is_dir() {
+        return Ok(vec![rel.to_string()]);
+    }
+    let mut parts = vec![rel.to_string()];
+    let (parent_rel, name) = rel.rsplit_once('/').unwrap_or(("", rel));
+    if let Some(stem) = item_stem(name) {
+        let dir = p.with_file_name(stem);
+        let is_dir = fs::symlink_metadata(&dir)
+            .map(|m| m.is_dir())
+            .unwrap_or(false);
+        // paired only when this is the one file named <stem>.* (same rule as the tree)
+        let same_stem = fs::read_dir(p.parent().ok_or("no parent")?)
+            .map_err(|e| e.to_string())?
+            .filter_map(|e| e.ok())
+            .filter(|e| e.file_type().map(|t| t.is_file()).unwrap_or(false))
+            .filter(|e| e.file_name().to_str().and_then(item_stem) == Some(stem))
+            .count();
+        if is_dir && same_stem == 1 {
+            parts.push(format!("{parent_rel}/{stem}"));
+        }
+    }
+    Ok(parts)
+}
+
+/// Delete item `rel` (S-FUN-57): its file and its folder of sub-items go to the desktop's trash.
+/// Returns the project-relative paths moved.
+pub fn delete_item(root: &Path, rel: &str) -> Result<Vec<String>, String> {
+    let parts = item_parts(root, rel)?;
+    // folder first: if the file then fails, the item is still shown (as its file) and can be retried
+    for part in parts.iter().rev() {
+        crate::trash::to_trash(&safe_join(root, part)?)?;
+    }
+    Ok(parts)
+}
+
 /// One tree item: a file, a folder, or both (S-FUN-56).
 struct TreeItem {
     file: Option<String>,
@@ -951,6 +995,48 @@ mod tests {
         assert_eq!(item_stem("a.b.md"), Some("a.b"));
         assert_eq!(item_stem("Makefile"), None);
         assert_eq!(item_stem(".x"), None);
+    }
+
+    #[test]
+    fn item_parts_follow_the_tree_pairing() {
+        let root = tmpdir("parts");
+        let s = root.join("story");
+        fs::create_dir_all(s.join("Ch1/sub")).unwrap();
+        fs::create_dir_all(s.join("fig")).unwrap();
+        fs::create_dir_all(s.join("only")).unwrap();
+        fs::write(s.join("Ch1.md"), "").unwrap();
+        fs::write(s.join("fig.svg"), "").unwrap();
+        fs::write(s.join("fig.mmd"), "").unwrap();
+        fs::write(s.join("leaf.md"), "").unwrap();
+        assert_eq!(
+            item_parts(&root, "story/Ch1.md").unwrap(),
+            ["story/Ch1.md", "story/Ch1"]
+        );
+        assert_eq!(
+            item_parts(&root, "story/fig.svg").unwrap(),
+            ["story/fig.svg"]
+        ); // ambiguous: folder kept
+        assert_eq!(item_parts(&root, "story/only").unwrap(), ["story/only"]);
+        assert_eq!(
+            item_parts(&root, "story/leaf.md").unwrap(),
+            ["story/leaf.md"]
+        );
+        for bad in [
+            "story",
+            "story/../ostory.toml",
+            "story/.hidden",
+            "ostory.toml",
+            "story/missing.md",
+        ] {
+            assert!(item_parts(&root, bad).is_err(), "{bad}");
+        }
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(s.join("leaf.md"), s.join("ln.md")).unwrap();
+            assert!(item_parts(&root, "story/ln.md")
+                .unwrap_err()
+                .contains("link"));
+        }
     }
 
     #[test]

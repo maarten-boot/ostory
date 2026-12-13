@@ -3,11 +3,12 @@
   // S-UI-06..10: user-configurable tab order (drag, keyboard, settings.json) and hiding.
   // S-UI-03/04: contrast preset selector (AA/AAA/Max/Custom ratio), stored as settings.theme.
   // S-FUN-16/29..35: open/create project, per-tab trees, per-project tab override in ostory.toml (S-UI-07).
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { ALL_TABS, UNHIDEABLE, moveTab, normalize, setHidden, shiftTab, visibleTabs, type TabConfig, type TabName, type RawTabConfig } from "./lib/tabs";
   import { saveSettings, settingsPath, type Settings } from "./lib/settings";
-  import { addRecent, recentList, closeProject, createProject, newItemPath, newProjectFolder, dialogStart, openProject, pickFolder, projectTree, siblingFolder, subFolder, pickExportTarget, pickArchive, exportProject, importProject, exportDefaultPath, saveProjectTabs, writeText, type ProjectInfo, type TreeNode } from "./lib/project";
+  import { addRecent, recentList, closeProject, createProject, newItemPath, newProjectFolder, dialogStart, openProject, pickFolder, projectTree, siblingFolder, subFolder, deleteQuestion, isAtOrBelow, deleteItem, parentNodePath, pickExportTarget, pickArchive, exportProject, importProject, exportDefaultPath, saveProjectTabs, writeText, type ProjectInfo, type TreeNode } from "./lib/project";
   import Tree from "./components/Tree.svelte";
+  import TreeMenu, { type MenuItem } from "./components/TreeMenu.svelte";
   import { KIND_DIR, readProjectState, writeProjectState } from "./lib/session";
   import Editor from "./components/Editor.svelte";
   import ImageView from "./components/ImageView.svelte";
@@ -145,10 +146,12 @@
 
   /** S-FUN-56: "New item…" at the selected item's level (or the tab folder); "New sub-item…" under the
    *  selected item (its folder, created with the first file: `Ch1.md` → `Ch1/`). */
-  let newMode: "here" | "below" = $state("here");
-  function openNew(mode: "here" | "below") {
-    if (showNew && newMode === mode) { showNew = false; return; }
-    newMode = mode; showNew = true;
+  let newMode: "here" | "below" | "top" = $state("here");
+  let newInput: HTMLInputElement | undefined = $state();
+  function openNew(mode: "here" | "below" | "top", toggle = true) {
+    if (toggle && showNew && newMode === mode) { showNew = false; return; }
+    newMode = mode; showNew = true; pendingDelete = null;
+    void tick().then(() => newInput?.focus());
   }
   async function createItem() {
     const sel = selected && selected.startsWith(KIND_DIR[active] + "/") ? treeNodesFind(selected) ?? null : null;
@@ -158,7 +161,7 @@
       const f = subFolder(sel);
       if (typeof f !== "string") { warn(f.error); return; }
       folder = f;
-    } else folder = siblingFolder(sel, KIND_DIR[active]);
+    } else folder = newMode === "top" ? KIND_DIR[active] : siblingFolder(sel, KIND_DIR[active]);
     const p = newItemPath(folder, newName);
     if (typeof p !== "string") { warn(p.error); return; }
     try {
@@ -167,6 +170,47 @@
       await selectItem(p);
     } catch (e) { warn(`create item failed: ${e}`); }
   }
+  // S-FUN-57: delete (to the OS trash) with confirmation; context menu on tree rows and the empty tree area.
+  let pendingDelete: TreeNode | null = $state(null);
+  let deleteButton: HTMLButtonElement | undefined = $state();
+  async function askDelete(n: TreeNode | null | undefined) {
+    if (!n) { warn("select an item to delete"); return; }
+    if (!(await editorFlushed())) return;
+    showNew = false; pendingDelete = n;
+    void tick().then(() => deleteButton?.focus());
+  }
+  async function confirmDelete() {
+    const n = pendingDelete;
+    pendingDelete = null;
+    if (!n) return;
+    // close the editor on an item that goes (saved above); then nothing can write it back
+    const affected = isAtOrBelow(n, selected);
+    if (affected) { if (!(await editorFlushed())) return; selected = null; }
+    try {
+      await deleteItem(n.path);
+      if (isAtOrBelow(n, lastByTab[active])) delete lastByTab[active];
+      const parent = parentNodePath(treeNodes, n.path);
+      treeTick++;
+      if (affected) { selected = parent; await saveSession(); }
+    } catch (e) {
+      warn(`delete failed: ${e}`);
+      if (affected) selected = n.path;
+    }
+  }
+  let menu: { items: MenuItem[]; x: number; y: number } | null = $state(null);
+  function itemMenu(n: TreeNode, x: number, y: number) {
+    menu = { x, y, items: [
+      { label: "New item here…", run: () => openNew("here", false) },
+      { label: "New sub-item…", run: () => openNew("below", false), disabled: typeof subFolder(n) !== "string" },
+      { label: `Delete “${n.name}”…`, run: () => void askDelete(n) },
+    ] };
+  }
+  function emptyMenu(e: MouseEvent) {
+    if (!project || (e.target as HTMLElement).closest('[role="treeitem"], .menu, form, button, input')) return;
+    e.preventDefault();
+    menu = { x: e.clientX, y: e.clientY, items: [{ label: "New item at top level…", run: () => openNew("top", false) }] };
+  }
+
   function treeNodesFind(path: string, nodes: TreeNode[] = treeNodes): TreeNode | undefined {
     for (const n of nodes) { if (n.path === path) return n; const c = treeNodesFind(path, n.children); if (c) return c; }
   }
@@ -356,23 +400,35 @@
   {/if}
 
   <div class="body" role="tabpanel" tabindex="-1" aria-labelledby="tab-{active}">
-    <aside class="tree" aria-label="{active} tree">
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <aside class="tree" aria-label="{active} tree" oncontextmenu={emptyMenu}>
       {#if project}
         <div class="treebar">
           <button aria-expanded={showNew && newMode === "here"} aria-controls="new-item" onclick={() => openNew("here")}
             title="New item at the level of the selected item">New item…</button>
           <button aria-expanded={showNew && newMode === "below"} aria-controls="new-item" onclick={() => openNew("below")}
             aria-disabled={!selected} title="New item below the selected item (sub-item)">New sub-item…</button>
+          <button onclick={() => askDelete(treeNodesFind(selected ?? ""))} aria-disabled={!selected}
+            title="Move the selected item (and its sub-items) to the trash">Delete…</button>
           <button onclick={() => treeTick++} title="Reload tree from disk">Refresh</button>
         </div>
+        {#if pendingDelete}
+          <div class="confirm" role="alertdialog" aria-labelledby="del-q">
+            <span id="del-q">{deleteQuestion(pendingDelete)}</span>
+            <button bind:this={deleteButton} onclick={confirmDelete}>Move to trash</button>
+            <button onclick={() => (pendingDelete = null)}>Cancel</button>
+          </div>
+        {/if}
         {#if showNew}
           <form id="new-item" class="newitem" onsubmit={(e) => { e.preventDefault(); createItem(); }}>
-            <span class="muted">{newMode === "below" ? `Below ${treeNodesFind(selected ?? "")?.name ?? "(select an item)"}` : `Next to ${selected ? treeNodesFind(selected)?.name ?? "selection" : "top level"}`}</span>
-            <label>Name <input type="text" size="14" bind:value={newName} required placeholder="notes.md" /></label>
+            <span class="muted">{newMode === "top" ? "Top level" : newMode === "below" ? `Below ${treeNodesFind(selected ?? "")?.name ?? "(select an item)"}` : `Next to ${selected ? treeNodesFind(selected)?.name ?? "selection" : "top level"}`}</span>
+            <label>Name <input bind:this={newInput} type="text" size="14" bind:value={newName} required placeholder="notes.md"
+              onkeydown={(e) => { if (e.key === "Escape") showNew = false; }} /></label>
             <button type="submit">Create</button>
           </form>
         {/if}
-        <Tree nodes={treeNodes} label="{active} items" {selected} onselect={(n) => selectItem(n.path)} />
+        <Tree nodes={treeNodes} label="{active} items" {selected} onselect={(n) => selectItem(n.path)} onmenu={itemMenu} />
+        {#if menu}<TreeMenu items={menu.items} x={menu.x} y={menu.y} label="{active} item actions" onclose={() => (menu = null)} />{/if}
       {:else}
         <p class="muted">No project open.</p>
       {/if}
@@ -415,6 +471,7 @@
   .body { flex: 1; display: grid; grid-template-columns: 260px 1fr; min-height: 0; }
   .tree { border-right: 1px solid var(--border); background: var(--bg-panel); padding: 8px; overflow: auto; }
   .content { padding: 8px 12px; overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
-  .treebar, .newitem { display: flex; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
+  .treebar, .newitem, .confirm { display: flex; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; align-items: center; }
+  .confirm { border: 1px solid var(--border); background: var(--bg-panel); color: var(--fg); padding: 6px; }
   .muted { color: var(--fg-muted); }
 </style>

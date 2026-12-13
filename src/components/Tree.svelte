@@ -5,8 +5,10 @@
   // Left collapse/parent, Home/End, Enter/Space select (and toggle an item without own text).
   import { ancestorPaths, parentNodePath, visibleRows, type TreeNode } from "../lib/project";
 
-  let { nodes, label, selected = null, onselect }:
-    { nodes: TreeNode[]; label: string; selected?: string | null; onselect: (n: TreeNode) => void } = $props();
+  let { nodes, label, selected = null, onselect, onmenu }:
+    { nodes: TreeNode[]; label: string; selected?: string | null; onselect: (n: TreeNode) => void;
+      /** S-FUN-57: context menu for a row (right click, Menu key, Shift+F10) at window position x, y */
+      onmenu?: (n: TreeNode, x: number, y: number) => void } = $props();
 
   let expanded = $state(new Set<string>());
   let focus: string | null = $state(null);
@@ -31,7 +33,21 @@
   }
   const rowId = (p: string) => `tree-${label}-${p}`.replace(/[^\w-]/g, "_");
 
+  function menuAt(e: MouseEvent, n: TreeNode) {
+    e.preventDefault();
+    e.stopPropagation(); // not the empty-area menu
+    focus = n.path;
+    onselect(n);
+    onmenu?.(n, e.clientX, e.clientY);
+  }
   function onKey(e: KeyboardEvent, n: TreeNode) {
+    if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
+      e.preventDefault();
+      onselect(n);
+      const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+      onmenu?.(n, r.left + 16, r.bottom);
+      return;
+    }
     const i = rows.findIndex((r) => r.node.path === n.path);
     const isOpen = n.dir && expanded.has(n.path);
     switch (e.key) {
@@ -70,6 +86,7 @@
         style:padding-left="{depth * 1.1 + 0.3}em"
         onclick={() => { focus = node.path; onselect(node); if (node.dir && !node.file) toggle(node.path); }}
         onkeydown={(e) => onKey(e, node)}
+        oncontextmenu={(e) => menuAt(e, node)}
       ><!-- triangle: mouse shortcut for Right/Left; keyboard users expand with the arrow keys -->
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
         <span aria-hidden="true" class="icon" class:toggle={node.dir}

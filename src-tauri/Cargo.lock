@@ -2223,6 +2223,8 @@ name = "ost-ory"
 version = "0.1.0"
 dependencies = [
  "flate2",
+ "gio",
+ "objc2-foundation",
  "open",
  "serde",
  "serde_json",
@@ -2231,6 +2233,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-dialog",
  "toml_edit",
+ "windows-sys 0.61.2",
  "zip",
 ]
 

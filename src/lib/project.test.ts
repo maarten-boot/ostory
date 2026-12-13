@@ -62,6 +62,26 @@ describe("T-TREE-01 Zim-style item tree (S-FUN-56)", () => {
   });
 });
 
+import { countSubItems, deleteQuestion, isAtOrBelow } from "./project";
+describe("T-DEL-01 delete helpers (S-FUN-57)", () => {
+  const ch = both("story/Book/Ch1.md", "story/Book/Ch1", [n("story/Book/Ch1/p1.md"), n("story/Book/Ch1/p2.md")]);
+  const book = both("story/Book.md", "story/Book", [ch]);
+  it("counts sub-items on all levels and words the question", () => {
+    expect(countSubItems(book)).toBe(3);
+    expect(deleteQuestion(book)).toBe("Move “Book.md” to the trash? Its 3 sub-items go with it.");
+    expect(deleteQuestion(n("story/Book/Ch1/p1.md"))).toBe("Move “p1.md” to the trash?");
+    expect(deleteQuestion(both("story/x.md", "story/x", [n("story/x/y.md")]))).toContain("Its 1 sub-item goes with it.");
+  });
+  it("knows what goes with an item", () => {
+    expect(isAtOrBelow(book, "story/Book.md")).toBe(true);
+    expect(isAtOrBelow(book, "story/Book/Ch1/p2.md")).toBe(true);
+    expect(isAtOrBelow(book, "story/Bookmarks.md")).toBe(false);
+    expect(isAtOrBelow(book, "story/Book2/x.md")).toBe(false);
+    expect(isAtOrBelow(n("story/a.md"), "story/a/x.md")).toBe(false);
+    expect(isAtOrBelow(book, null)).toBe(false);
+  });
+});
+
 import { newItemPath } from "./project";
 describe("new item name (S-FUN-38)", () => {
   it("T-TXT-05 adds .md, keeps extension, rejects bad names", () => {

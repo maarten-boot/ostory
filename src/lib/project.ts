@@ -195,3 +195,23 @@ export async function exportProject(target: string): Promise<ArchiveReport> {
 export async function importProject(archive: string, parent: string): Promise<{ root: string; report: ArchiveReport }> {
   needTauri(); return invoke<{ root: string; report: ArchiveReport }>("project_import", { archive, parent });
 }
+
+// ---- delete (S-FUN-57) ----
+
+/** Number of sub-items below `n`, all levels. */
+export function countSubItems(n: TreeNode): number {
+  return n.children.reduce((k, c) => k + 1 + countSubItems(c), 0);
+}
+/** Confirmation text for deleting `n`. */
+export function deleteQuestion(n: TreeNode): string {
+  const k = countSubItems(n);
+  return `Move “${n.name}” to the trash?` + (k ? ` Its ${k} sub-item${k === 1 ? "" : "s"} go${k === 1 ? "es" : ""} with it.` : "");
+}
+/** True when `path` is `n` itself or lies below it (its folder). */
+export function isAtOrBelow(n: TreeNode, path: string | null | undefined): boolean {
+  return !!path && (path === n.path || (!!n.folder && path.startsWith(n.folder + "/")));
+}
+/** Move item `path` (file and folder of sub-items) to the OS trash; returns the paths moved. */
+export async function deleteItem(path: string): Promise<string[]> {
+  needTauri(); return invoke<string[]>("project_delete", { path });
+}
