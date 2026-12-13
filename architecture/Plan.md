@@ -59,7 +59,7 @@
   3. [x] Added `open = "=5.4.5"` (user OK 2026-12-13): Cargo.lock +3 = the checked crates (format kept at v3); cargo audit/deny ok; THIRD-PARTY-NOTICES 209 crates.
   4. [x] 2026-12-13: `src-tauri/src/link.rs` (`check`) + async `open_link` (`spawn_blocking`, `that_detached`); `src/lib/link.ts` (`openLink`, `linkOf`); Editor preview click + middle click, note "Link not opened: …" 6 s; Spec S-FUN-54 (S-FUN-40), T-LNK-01/02 auto, T-LNK-03 manual, Changes, Architecture.
   5. [x] T-LNK-03 manual test: pass (user, 2026-12-13).
-  6. [x] Crosscheck-2026-12-13-02 fixes C12-01..03, 05..13 (2026-12-13; C12-04 accepted): mailto fields, scheme lowercase, navigation guard + link drag block; sources script retry/names/`--`/tmp/update message; notices re-prune + root link; prune ties; test regex; Architecture/Spec. [ ] T-LNK-05 manual (user).
+  6. [x] Crosscheck-2026-12-13-02 fixes C12-01..03, 05..13 (2026-12-13; C12-04 accepted): mailto fields, scheme lowercase, navigation guard + link drag block; sources script retry/names/`--`/tmp/update message; notices re-prune + root link; prune ties; test regex; Architecture/Spec. [x] T-LNK-05 manual: pass on Linux (user, 2026-12-13).
 - [ ] Code-split CodeMirror (bundle 690 kB; warning limit raised to 1 MB) — low priority for a desktop app.
 
 - [x] Pictures step 2a Mermaid spike (S-FUN-43): sandbox design works; T-PIC-07 pass on Linux release 2026-12-11.
@@ -112,7 +112,13 @@
 - [ ] Sheet viewer (then its embeds), code execution for `show=output`.
 - [ ] **Version control inside the app (S-FUN-17/18, like Zim's version-control plugin; user asked 2026-12-13 — in Spec since 2026-12-09, Plan item was missing)**: git via git2/libgit2 (Spec tech table; S-SEC check of crates, libgit2 C code + licence GPL-2.0 with linking exception); repo per project; autocommit every `[vcs] autocommit_min` minutes and on close; history per item, diff, restore/rollback; remotes (GitHub etc.) pull/push for group work (S-FUN-18; credentials: SSH agent / credential helper, never stored by the app). Open: git2 vs calling the `git` CLI; merge-conflict UI.
 - [ ] **Export story as PDF (S-FUN-14 weave, user 2026-12-13)**: Typst as embedded Rust library (Spec tech table) — S-SEC check; markdown → Typst, embeds per `show=` (S-FUN-13), diagrams as SVG from the sandbox, code output from cache (S-FUN-21). Alternative to check: webview print-to-PDF (platform-dependent).
-- [ ] **Export / backup as archive + import (user 2026-12-13)**: whole project as `.zip` or `.tar.gz` (only project files: no `.git` unless chosen, no symlinks, path confinement S-FUN-31); import = unpack into a new empty folder with checks (zip-slip `..`/absolute paths, symlinks, size/entry limits, zip bombs), then open as project. Needs Spec item + crate choice (zip, tar, flate2) + S-SEC check.
+- [ ] **Export / backup as archive + import (S-FUN-55, user 2026-12-13: start)**: whole project as `.zip` or `.tar.gz`; import into a new folder with own checks, then open.
+  1. [x] Spec draft S-FUN-55 (2026-12-13): layout, exclusions (`.git`, symlinks), import rules (one top folder with `ostory.toml`, path checks, case/normalisation collisions, only files/folders, limits 100 000 entries / 512 MiB per file / 4 GiB total, temp folder + rename).
+  2. [x] Crates (2026-12-13): zip 9.9.0 (`deflate-flate2` only), tar 0.4.46 (no xattr), flate2 1.1.11; +9 crates; cargo audit/deny clean; DependencyReview "Archive export/import crates".
+  3. [x] Crates added (user OK 2026-12-13; `.git` never exported, limits confirmed): Cargo.lock = checked scratch lockfile; notices 217 crates.
+  4. [x] `src-tauri/src/archive.rs` + commands `project_export`/`project_import` (2026-12-13): 9 unit tests incl. hostile zip/tar, bomb, entry limit; interop with GNU tar / Info-ZIP both ways; zip times: written UTC, not read; `dialog:allow-save`.
+  5. [x] UI (2026-12-13): Export… / Import… in the project bar, save/open/folder dialogs with filters, busy/result status, warnings, open after import.
+  6. [x] Spec S-FUN-55 final, T-ARC-01..06, Changes, Architecture (2026-12-13). [ ] T-ARC-06 manual (user).
 - [x] Architecture outline (components, data flow) — 2026-12-13: `architecture/Architecture.md` (overview, components, data at rest, flows: start/open, edit/save, story preview with embeds, diagram sandbox; trust boundaries; build/release; planned parts).
 - [x] Top-level Makefile (`make help`, `run`, `test`, `ci`, …; targets mirror CI) — 2026-12-12.
 

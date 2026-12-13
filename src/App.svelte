@@ -6,7 +6,7 @@
   import { onMount } from "svelte";
   import { ALL_TABS, UNHIDEABLE, moveTab, normalize, setHidden, shiftTab, visibleTabs, type TabConfig, type TabName, type RawTabConfig } from "./lib/tabs";
   import { saveSettings, settingsPath, type Settings } from "./lib/settings";
-  import { addRecent, recentList, closeProject, createProject, newItemPath, newProjectFolder, dialogStart, openProject, pickFolder, projectTree, saveProjectTabs, writeText, type ProjectInfo, type TreeNode } from "./lib/project";
+  import { addRecent, recentList, closeProject, createProject, newItemPath, newProjectFolder, dialogStart, openProject, pickFolder, projectTree, pickExportTarget, pickArchive, exportProject, importProject, exportDefaultPath, saveProjectTabs, writeText, type ProjectInfo, type TreeNode } from "./lib/project";
   import Tree from "./components/Tree.svelte";
   import { KIND_DIR, readProjectState, writeProjectState } from "./lib/session";
   import Editor from "./components/Editor.svelte";
@@ -159,6 +159,45 @@
     for (const n of nodes) { if (n.path === path) return n; const c = treeNodesFind(path, n.children); if (c) return c; }
   }
 
+  // S-FUN-55: export the open project as .zip/.tar.gz; import an archive into a new folder and open it.
+  let busy: "" | "Exporting…" | "Importing…" = $state("");
+  let notice = $state("");
+  async function exportArchive() {
+    if (!project || busy || !(await editorFlushed())) return;
+    let target: string | null;
+    try { target = await pickExportTarget(exportDefaultPath(project.root)); }
+    catch (e) { warn(`save dialog failed: ${e}`); return; }
+    if (!target) return;
+    busy = "Exporting…"; notice = "";
+    try {
+      const r = await exportProject(target);
+      notice = `Exported ${r.files} files (${formatBytes(r.bytes)}) to ${target}`;
+      warn(...r.warnings.map((w) => `export: ${w}`));
+    } catch (e) { warn(`export failed: ${e}`); }
+    finally { busy = ""; }
+  }
+  async function importArchive() {
+    if (busy || !(await editorFlushed())) return;
+    let archive: string | null, parent: string | null;
+    try {
+      archive = await pickArchive();
+      if (!archive) return;
+      parent = await pickFolder("Folder to import the project into (a new folder is created in it)");
+    } catch (e) { warn(`dialog failed: ${e}`); return; }
+    if (!parent) return;
+    busy = "Importing…"; notice = "";
+    try {
+      const r = await importProject(archive, parent);
+      warn(...r.report.warnings.map((w) => `import: ${w}`));
+      await useProject(await openProject(r.root));
+      notice = `Imported ${r.report.files} files into ${r.root}`;
+    } catch (e) { warn(`import failed: ${e}`); }
+    finally { busy = ""; }
+  }
+  function formatBytes(n: number): string {
+    return n < 1024 ? `${n} B` : n < 1024 ** 2 ? `${(n / 1024).toFixed(1)} KiB` : `${(n / 1024 ** 2).toFixed(1)} MiB`;
+  }
+
   async function close() {
     if (!(await editorFlushed())) return;
     await closeProject();
@@ -238,6 +277,9 @@
       <button aria-expanded={showProject === "open"} aria-controls="project-panel" onclick={() => setPanel(showProject === "open" ? null : "open")}>Open…</button>
       <button aria-expanded={showProject === "new"} aria-controls="project-panel" onclick={() => setPanel(showProject === "new" ? null : "new")}>New…</button>
       {#if project}<button onclick={close}>Close</button>{/if}
+      {#if project}<button onclick={exportArchive} aria-disabled={!!busy} title="Export the project as .zip or .tar.gz">Export…</button>{/if}
+      <button onclick={importArchive} aria-disabled={!!busy} title="Import a project from a .zip or .tar.gz archive">Import…</button>
+      {#if busy || notice}<span class="muted" role="status">{busy || notice}</span>{/if}
       <label class="contrast">Contrast
         <select value={themeCfg.preset}
           onchange={(e) => setTheme({ ...themeCfg, preset: (e.currentTarget as HTMLSelectElement).value as PresetName })}>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addRecent, recentList, parentPath, visibleRows, newProjectFolder, dialogStart, type TreeNode } from "./project";
+import { addRecent, recentList, parentPath, visibleRows, newProjectFolder, dialogStart, archiveTarget, exportName, exportDefaultPath, isArchive, type TreeNode } from "./project";
 
 const n = (path: string, children?: TreeNode[]): TreeNode =>
   ({ name: path.split("/").pop()!, path, dir: !!children, children: children ?? [] });
@@ -65,5 +65,29 @@ describe("T-PRJ-11 Windows device names, dialog start folder (C4-02, C4-04)", ()
     expect(dialogStart("C:\\Users\\x", true)).toBe("C:\\Users");
     expect(dialogStart("C:\\x", true)).toBe("C:\\");
     expect(dialogStart("\\\\srv\\share\\x", true)).toBe("\\\\srv\\share");
+  });
+});
+
+describe("T-ARC-01 archive helpers (S-FUN-55)", () => {
+  it("archive target gets .zip unless it has an archive extension", () => {
+    expect(archiveTarget("/a/b.zip")).toBe("/a/b.zip");
+    expect(archiveTarget("/a/b.TAR.GZ")).toBe("/a/b.TAR.GZ");
+    expect(archiveTarget("C:\\x\\b.tgz")).toBe("C:\\x\\b.tgz");
+    expect(archiveTarget("/a/b")).toBe("/a/b.zip");
+    expect(archiveTarget("/a/b.tar")).toBe("/a/b.tar.zip");
+  });
+  it("export name from the project folder", () => {
+    expect(exportName("/home/u/stories/My Story/")).toBe("My Story.zip");
+    expect(exportName("C:\\stories\\x")).toBe("x.zip");
+    expect(exportName("/")).toBe("story.zip");
+  });
+  it("export default path is next to the project folder", () => {
+    expect(exportDefaultPath("/home/u/stories/My Story")).toBe("/home/u/stories/My Story.zip");
+    expect(exportDefaultPath("C:\\s\\x\\")).toBe("C:\\s\\x.zip");
+    expect(exportDefaultPath("x")).toBe("x.zip");
+  });
+  it("recognises archives", () => {
+    expect(isArchive("a.tgz")).toBe(true);
+    expect(isArchive("a.tar")).toBe(false);
   });
 });

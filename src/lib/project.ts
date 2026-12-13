@@ -115,3 +115,52 @@ export async function pickFolder(title: string, defaultPath?: string): Promise<s
   const r = await open({ directory: true, multiple: false, title, defaultPath: defaultPath || undefined });
   return typeof r === "string" ? r : null;
 }
+
+// ---------- archive export / import (S-FUN-55) ----------
+
+export interface ArchiveReport { files: number; folders: number; bytes: number; warnings: string[] }
+const ARCHIVE_EXT = /\.(zip|tar\.gz|tgz)$/i;
+
+/** Save-dialog result → archive path: a name without a known archive extension gets `.zip`. */
+export function archiveTarget(path: string): string {
+  return ARCHIVE_EXT.test(path) ? path : `${path}.zip`;
+}
+/** Suggested export file name: the project folder's name plus `.zip`. */
+export function exportName(root: string): string {
+  const base = root.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || "story";
+  return `${base}.zip`;
+}
+export function isArchive(path: string): boolean { return ARCHIVE_EXT.test(path); }
+/** Save dialog start: `<name>.zip` next to the project folder (never inside it, S-FUN-55). */
+export function exportDefaultPath(root: string): string {
+  const cut = root.replace(/[\\/]+$/, "");
+  const i = Math.max(cut.lastIndexOf("/"), cut.lastIndexOf("\\"));
+  return i > 0 ? cut.slice(0, i + 1) + exportName(root) : exportName(root);
+}
+
+const ARCHIVE_FILTERS = [
+  { name: "Zip archive", extensions: ["zip"] },
+  { name: "tar.gz archive", extensions: ["tar.gz", "tgz"] },
+];
+
+/** Native save dialog for the export archive; null if cancelled or outside Tauri. */
+export async function pickExportTarget(defaultPath: string): Promise<string | null> {
+  if (!isTauri()) return null;
+  const { save } = await import("@tauri-apps/plugin-dialog");
+  const r = await save({ title: "Export project as archive", defaultPath, filters: ARCHIVE_FILTERS });
+  return typeof r === "string" ? archiveTarget(r) : null;
+}
+/** Native open dialog for an archive to import; null if cancelled or outside Tauri. */
+export async function pickArchive(): Promise<string | null> {
+  if (!isTauri()) return null;
+  const { open } = await import("@tauri-apps/plugin-dialog");
+  const r = await open({ title: "Import project from archive", multiple: false, directory: false,
+    filters: [{ name: "Project archive", extensions: ["zip", "tar.gz", "tgz"] }, ...ARCHIVE_FILTERS] });
+  return typeof r === "string" ? r : null;
+}
+export async function exportProject(target: string): Promise<ArchiveReport> {
+  needTauri(); return invoke<ArchiveReport>("project_export", { target });
+}
+export async function importProject(archive: string, parent: string): Promise<{ root: string; report: ArchiveReport }> {
+  needTauri(); return invoke<{ root: string; report: ArchiveReport }>("project_import", { archive, parent });
+}

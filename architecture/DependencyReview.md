@@ -196,6 +196,16 @@ Installed in cce7996 (lockfile = exactly the checked set, see check log). Resolv
 - **Package moved** (found at install, 2026-12-12): npm marks `@terrastruct/d2` deprecated ("has moved to @d2lang/d2"). `@d2lang/d2@0.3.0` (published the same minute) = the inspected tarball except `"name"` in package.json (`diff -r`); its latest is 0.4.0 (2026-12-09, not checked). User: use **@d2lang/d2 0.3.0**. secure.software @d2lang/d2 0.3.0 (scanned 6 days ago): **pass** ("SAFE"), only TH30106 (low popularity, info; 2.26k downloads), 0 vulns/malware/tampering/secrets/hardening, no licence compliance issue, MPL-2.0, 0 deps, same 36 behaviours (top 5 as above), no removal-incident banner → no finding.
 - Installed 2026-12-12 with user OK (`--ignore-scripts`, exact): @d2lang/d2 0.3.0 as direct dep. Lockfile +1 package (sha512 integrity = inspected tarball), installed files identical to the inspected tarball (`diff -r`), npm audit 0, licences ok (224; MPL-2.0 on allow list, EPL part via F-19). `npm audit signatures` not usable with local npm 9.2.0 (EEXPIREDSIGNATUREKEY on json5 2.2.3's old registry key — npm client bug, newer npm knows the rotated keys); provenance of D2 shown by the registry (SLSA v1).
 
+## Archive export/import crates — inspection 2026-12-13 (S-FUN-55)
+
+| Crate | Version | Features | Licence | Notes |
+|---|---|---|---|---|
+| zip | 9.9.0 | default off; `deflate-flate2` | MIT | default would add aes, bzip2, zstd, lzma, xz, ppmd, deflate64, zopfli, time → off. Deps: constant_time_eq, crc32fast, flate2, getrandom, indexmap, libc, memchr, typed-path, zeroize, nix (macOS/BSD only), windows-sys. `Command::new` only in Windows test modules. Its `extract` (path traversal history, e.g. symlink CVE-2025-29787 in older versions) is **not used**: own unpacking with checks. |
+| tar | 0.4.46 | default off (no `xattr`) | MIT OR Apache-2.0 | deps filetime, libc. `unpack`/`unpack_in` not used (own checks). |
+| flate2 | 1.1.11 | default (`rust_backend` = miniz_oxide) | MIT OR Apache-2.0 | already in the tree (via png, build-time); now direct. |
+
+New crates in Cargo.lock (scratch `cargo add`): zip, tar, typed-path 0.13.0 (MIT OR Apache-2.0), filetime 0.2.30 (MIT/Apache-2.0; build script runs `rustc --version` only), nix 0.32.0 (MIT; macOS only; build script = cfg aliases), cfg_aliases 0.2.2 (build), constant_time_eq 0.6.2 (CC0-1.0 OR MIT-0 OR Apache-2.0; build script reads target arch), zeroize 1.9.2 + zeroize_derive 1.5.0 (Apache-2.0 OR MIT). No network in build scripts. cargo audit 0.23.0 + cargo deny 0.22.3 on the scratch copy: 0 vulnerabilities (423 crates; chrono F-10 unchanged), advisories/bans/licenses/sources ok. Crates not on secure.software (S-SEC-06). No finding.
+
 ## Link opener candidates — inspection 2026-12-13 (S-FUN-54)
 
 Goal: preview links (http/https/mailto) open in the system browser / mail client (S-FUN-40 "later").
@@ -284,3 +294,4 @@ Informational (pass, noted):
 | 2026-12-12 | D2 step 2 | secure.software web lookup | @terrastruct/d2 0.3.0 | pass, 0 issues; behaviours = inline base64 WASM + CLI bin; EPL in WASM not seen by scan → F-19 (proposed accept) |
 | 2026-12-12 | install @d2lang/d2 0.3.0 (S-FUN-49, step 3) | `@terrastruct/d2` deprecated → `diff -r` @d2lang/d2 0.3.0 vs inspected tarball (name only); secure.software lookup of new name; `npm install` (ignore-scripts, save-exact); lockfile diff; `diff -r` installed vs packed; npm audit; `npm run licenses` | +1 package | @d2lang/d2 pass (TH30106 only); identical files; npm audit 0; licences ok (224); F-19 accepted |
 | 2026-12-13 | link opener (S-FUN-54, step 1+2) | scratch `cargo add` lockfile diff (tauri-plugin-opener 2.7.3 vs open 5.4.5); source reading of open/is-wsl/is-docker (not run); cargo audit 0.23.0 + cargo deny 0.22.3 on scratch copy | open 5.4.5 + is-wsl 0.4.0 + is-docker 0.2.0 (MIT) | inspection ok; 0 vulnerabilities; deny ok; no finding; opener plugin not chosen (+40 crates) |
+| 2026-12-13 | archive export/import (S-FUN-55, step 1+2) | scratch `cargo add` lockfile diff; feature selection; source reading of build scripts and process/network use (not run); cargo audit 0.23.0 + cargo deny 0.22.3 on scratch copy | zip 9.9.0, tar 0.4.46, flate2 1.1.11 direct; +9 crates | inspection ok; 0 vulnerabilities; deny ok; no finding |

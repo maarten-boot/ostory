@@ -1,3 +1,4 @@
+mod archive;
 mod link;
 mod project;
 mod settings;
@@ -168,6 +169,42 @@ fn project_save_tabs(
     )
 }
 
+// ---------- archive export / import (S-FUN-55) ----------
+
+/// Export the open project to `target` (.zip / .tar.gz, picked in a save dialog).
+#[tauri::command]
+async fn project_export(
+    app: AppHandle,
+    cur: State<'_, Current>,
+    target: String,
+) -> Result<archive::Report, String> {
+    let root = root_of(&cur)?;
+    let target = user_dir(&app, &target)?;
+    blocking(move || archive::export(&root, &target)).await
+}
+
+#[derive(Serialize)]
+struct ImportInfo {
+    root: String,
+    report: archive::Report,
+}
+
+/// Unpack `archive` into a new folder in `parent`; the frontend then opens it with `project_open`.
+#[tauri::command]
+async fn project_import(
+    app: AppHandle,
+    archive: String,
+    parent: String,
+) -> Result<ImportInfo, String> {
+    let a = user_dir(&app, &archive)?;
+    let p = user_dir(&app, &parent)?;
+    let (root, report) = blocking(move || archive::import(&a, &p)).await?;
+    Ok(ImportInfo {
+        root: root.display().to_string(),
+        report,
+    })
+}
+
 /// S-FUN-54: open a preview link (http/https/mailto only, `link::check`) with the system's default
 /// application. Async + blocking pool: the opener waits briefly to see whether the launcher failed.
 #[tauri::command]
@@ -182,7 +219,8 @@ async fn open_link(url: String) -> Result<(), String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        // S-FUN-34: native folder picker; only `dialog:allow-open` granted (capabilities/default.json).
+        // S-FUN-34/55: native folder/file pickers; only `dialog:allow-open` and `dialog:allow-save` granted
+        // (capabilities/default.json): they return paths, the Rust commands do the file work.
         .plugin(tauri_plugin_dialog::init())
         // C12-03: the window never navigates away from the app (links go through `open_link`).
         .plugin(
@@ -210,7 +248,9 @@ pub fn run() {
             project_read_text,
             project_read_bytes,
             project_write_text,
-            open_link
+            open_link,
+            project_export,
+            project_import
         ])
         .run(tauri::generate_context!())
         .expect("error while running Ost-ory");
