@@ -6,7 +6,7 @@
   import { onMount } from "svelte";
   import { ALL_TABS, UNHIDEABLE, moveTab, normalize, setHidden, shiftTab, visibleTabs, type TabConfig, type TabName, type RawTabConfig } from "./lib/tabs";
   import { saveSettings, settingsPath, type Settings } from "./lib/settings";
-  import { addRecent, recentList, closeProject, createProject, newItemPath, newProjectFolder, dialogStart, openProject, pickFolder, projectTree, pickExportTarget, pickArchive, exportProject, importProject, exportDefaultPath, saveProjectTabs, writeText, type ProjectInfo, type TreeNode } from "./lib/project";
+  import { addRecent, recentList, closeProject, createProject, newItemPath, newProjectFolder, dialogStart, openProject, pickFolder, projectTree, siblingFolder, subFolder, pickExportTarget, pickArchive, exportProject, importProject, exportDefaultPath, saveProjectTabs, writeText, type ProjectInfo, type TreeNode } from "./lib/project";
   import Tree from "./components/Tree.svelte";
   import { KIND_DIR, readProjectState, writeProjectState } from "./lib/session";
   import Editor from "./components/Editor.svelte";
@@ -109,7 +109,7 @@
   let lastByTab: Partial<Record<TabName, string>> = {};
   /** Only files of the active tab are remembered, not folder rows (C4-08). */
   function isOpenFile(sel: string | null): sel is string {
-    return !!sel && sel.startsWith(KIND_DIR[active] + "/") && !treeNodesFind(sel)?.dir;
+    return !!sel && sel.startsWith(KIND_DIR[active] + "/") && treeNodesFind(sel)?.file !== false;
   }
   function setActive(t: TabName) {
     if (isOpenFile(selected)) lastByTab[active] = selected;
@@ -143,10 +143,22 @@
   }
 
 
-  /** New item in the selected item's folder, else in the tab folder (S-FUN-38). */
+  /** S-FUN-56: "New item…" at the selected item's level (or the tab folder); "New sub-item…" under the
+   *  selected item (its folder, created with the first file: `Ch1.md` → `Ch1/`). */
+  let newMode: "here" | "below" = $state("here");
+  function openNew(mode: "here" | "below") {
+    if (showNew && newMode === mode) { showNew = false; return; }
+    newMode = mode; showNew = true;
+  }
   async function createItem() {
-    const sel = selected && selected.startsWith(KIND_DIR[active] + "/") ? selected : null;
-    const folder = sel ? (treeNodesFind(sel)?.dir ? sel : sel.slice(0, sel.lastIndexOf("/"))) : KIND_DIR[active];
+    const sel = selected && selected.startsWith(KIND_DIR[active] + "/") ? treeNodesFind(selected) ?? null : null;
+    let folder: string;
+    if (newMode === "below") {
+      if (!sel) { warn("select an item first: the new item goes below it"); return; }
+      const f = subFolder(sel);
+      if (typeof f !== "string") { warn(f.error); return; }
+      folder = f;
+    } else folder = siblingFolder(sel, KIND_DIR[active]);
     const p = newItemPath(folder, newName);
     if (typeof p !== "string") { warn(p.error); return; }
     try {
@@ -347,11 +359,15 @@
     <aside class="tree" aria-label="{active} tree">
       {#if project}
         <div class="treebar">
-          <button aria-expanded={showNew} onclick={() => (showNew = !showNew)}>New item…</button>
+          <button aria-expanded={showNew && newMode === "here"} aria-controls="new-item" onclick={() => openNew("here")}
+            title="New item at the level of the selected item">New item…</button>
+          <button aria-expanded={showNew && newMode === "below"} aria-controls="new-item" onclick={() => openNew("below")}
+            aria-disabled={!selected} title="New item below the selected item (sub-item)">New sub-item…</button>
           <button onclick={() => treeTick++} title="Reload tree from disk">Refresh</button>
         </div>
         {#if showNew}
-          <form class="newitem" onsubmit={(e) => { e.preventDefault(); createItem(); }}>
+          <form id="new-item" class="newitem" onsubmit={(e) => { e.preventDefault(); createItem(); }}>
+            <span class="muted">{newMode === "below" ? `Below ${treeNodesFind(selected ?? "")?.name ?? "(select an item)"}` : `Next to ${selected ? treeNodesFind(selected)?.name ?? "selection" : "top level"}`}</span>
             <label>Name <input type="text" size="14" bind:value={newName} required placeholder="notes.md" /></label>
             <button type="submit">Create</button>
           </form>
@@ -362,8 +378,10 @@
       {/if}
     </aside>
     <section class="content" aria-label="{active} content">
-      {#if selected && !treeNodesFind(selected)?.dir && selected.startsWith(KIND_DIR[active] + "/")}
+      {#if selected && treeNodesFind(selected)?.file !== false && selected.startsWith(KIND_DIR[active] + "/")}
         {#if isRaster(selected)}<ImageView path={selected} />{:else}<Editor bind:this={editor} path={selected} />{/if}
+      {:else if selected && selected.startsWith(KIND_DIR[active] + "/")}
+        <p class="muted">“{treeNodesFind(selected)?.name}” has no text of its own, only sub-items. Use “New sub-item…” to add one.</p>
       {:else}<p class="muted">Select an item in the {active} tree.</p>{/if}
     </section>
   </div>

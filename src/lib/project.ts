@@ -10,7 +10,9 @@ export interface Manifest {
   vcs: { autocommit_min: number };
 }
 export interface ProjectInfo { root: string; manifest: Manifest; warnings: string[] }
-export interface TreeNode { name: string; path: string; dir: boolean; children: TreeNode[] }
+/** Tree item (S-FUN-56, Zim-style): `path` = its file if `file`, else its folder; `dir` = has sub-items in
+ *  `folder` (`X.md` + `X/` are one item). */
+export interface TreeNode { name: string; path: string; dir: boolean; file: boolean; folder: string | null; children: TreeNode[] }
 export interface TreeInfo { nodes: TreeNode[]; warnings: string[] }
 
 const needTauri = () => { if (!isTauri()) throw new Error("projects need the desktop app (not running in Tauri)"); };
@@ -84,6 +86,35 @@ export function newItemPath(folder: string, typed: string): string | { error: st
   // Same reserved names as the tree filter (S-FUN-33, C3-07): hidden, _order, *.names.toml.
   if (/[\\/:\0]/.test(name) || name.startsWith(".") || name === "_order" || name.endsWith(".names.toml")) return { error: `invalid name: ${name}` };
   return `${folder}/${/\.[^.]+$/.test(name) ? name : `${name}.md`}`;
+}
+
+// ---- item tree (S-FUN-56) ----
+
+/** Node paths from the top down to the node that holds `path` (itself excluded); [] if not in the tree. */
+export function ancestorPaths(nodes: TreeNode[], path: string): string[] {
+  for (const n of nodes) {
+    if (n.path === path) return [];
+    if (n.folder && path.startsWith(n.folder + "/")) {
+      const below = ancestorPaths(n.children, path);
+      return [n.path, ...below];
+    }
+  }
+  return [];
+}
+/** Path of the tree node above `path` (the item whose folder holds it); null at the top. */
+export function parentNodePath(nodes: TreeNode[], path: string): string | null {
+  return ancestorPaths(nodes, path).pop() ?? null;
+}
+/** "New item…": folder of the selected item (same level), or the tab folder when nothing is selected. */
+export function siblingFolder(sel: TreeNode | null, tabDir: string): string {
+  return sel ? sel.path.slice(0, sel.path.lastIndexOf("/")) : tabDir;
+}
+/** "New sub-item…": the item's folder; for a file without one, `<name without extension>` beside it. */
+export function subFolder(sel: TreeNode): string | { error: string } {
+  if (sel.folder) return sel.folder;
+  const m = /^(.*\/)?([^/]+)\.[^./]+$/.exec(sel.path);
+  if (!m || m[2].startsWith(".")) return { error: `"${sel.name}" has no extension, so it cannot have sub-items (its folder would have the same name)` };
+  return (m[1] ?? "") + m[2];
 }
 
 /** Folder of a new project: `<parent>/<name as folder name>` (S-FUN-34). Unsafe characters → "-"; empty → "new-story". */

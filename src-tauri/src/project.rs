@@ -5,6 +5,7 @@
 
 use serde::Serialize;
 use serde_json::{Map, Value};
+use std::collections::HashSet;
 use std::{
     fs,
     path::{Component, Path, PathBuf},
@@ -71,10 +72,17 @@ pub struct Manifest {
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct Node {
+    /// Shown name: the file name (`Chapter 1.md`), or the folder name for a folder-only item.
     pub name: String,
-    /// Project-relative path with `/` separators, e.g. `story/intro/motivation.md`.
+    /// Project-relative path with `/` separators: the item's file if it has one
+    /// (`story/intro/motivation.md`), else its folder.
     pub path: String,
+    /// Has a folder of sub-items (expandable).
     pub dir: bool,
+    /// `path` is a file with the item's own content.
+    pub file: bool,
+    /// Folder holding the sub-items, if any (S-FUN-56: `X.<ext>` and `X/` form one item).
+    pub folder: Option<String>,
     pub children: Vec<Node>,
 }
 
@@ -590,45 +598,124 @@ fn walk(
         }
         items.push((name, ft.is_dir()));
     }
+    let groups = pair_items(rel, items, w);
     let order = read_order(dir, rel, w);
     for o in &order {
-        if !items.iter().any(|(n, _)| n == o) {
+        if !groups.iter().any(|g| g.matches(o)) {
             w.push(format!("{rel}/{ORDER_FILE}: unknown entry ignored: {o}"));
         }
     }
-    items.sort_by(|a, b| {
-        let pa = order.iter().position(|o| *o == a.0);
-        let pb = order.iter().position(|o| *o == b.0);
-        match (pa, pb) {
-            (Some(x), Some(y)) => x.cmp(&y),
-            (Some(_), None) => std::cmp::Ordering::Less,
-            (None, Some(_)) => std::cmp::Ordering::Greater,
-            (None, None) => {
-                a.0.to_lowercase()
-                    .cmp(&b.0.to_lowercase())
-                    .then(a.0.cmp(&b.0))
-            }
-        }
+    let pos = |g: &TreeItem| order.iter().position(|o| g.matches(o));
+    let mut groups = groups;
+    groups.sort_by(|a, b| match (pos(a), pos(b)) {
+        (Some(x), Some(y)) => x.cmp(&y),
+        (Some(_), None) => std::cmp::Ordering::Less,
+        (None, Some(_)) => std::cmp::Ordering::Greater,
+        (None, None) => a
+            .name()
+            .to_lowercase()
+            .cmp(&b.name().to_lowercase())
+            .then(a.name().cmp(b.name())),
     });
     let mut out = Vec::new();
-    for (name, is_dir) in items {
+    for g in groups {
         if *count >= lim.nodes {
             w.push(format!("more than {} items; tree truncated", lim.nodes));
             break;
         }
         *count += 1;
-        let path = format!("{rel}/{name}");
-        let children = if is_dir {
-            walk(&dir.join(&name), &path, depth + 1, lim, count, w)
-        } else {
-            vec![]
+        let folder = g.folder.as_ref().map(|f| format!("{rel}/{f}"));
+        let children = match &g.folder {
+            Some(f) => walk(
+                &dir.join(f),
+                &format!("{rel}/{f}"),
+                depth + 1,
+                lim,
+                count,
+                w,
+            ),
+            None => vec![],
         };
+        let name = g.name().to_string();
         out.push(Node {
+            path: format!("{rel}/{name}"),
             name,
-            path,
-            dir: is_dir,
+            dir: g.folder.is_some(),
+            file: g.file.is_some(),
+            folder,
             children,
         });
+    }
+    out
+}
+
+/// One tree item: a file, a folder, or both (S-FUN-56).
+struct TreeItem {
+    file: Option<String>,
+    folder: Option<String>,
+}
+
+impl TreeItem {
+    fn name(&self) -> &str {
+        self.file
+            .as_deref()
+            .or(self.folder.as_deref())
+            .unwrap_or("")
+    }
+    /// `_order` may name the file or the folder.
+    fn matches(&self, o: &str) -> bool {
+        self.file.as_deref() == Some(o) || self.folder.as_deref() == Some(o)
+    }
+}
+
+/// File name without its last extension (`a.b.md` → `a.b`); `None` without one.
+pub fn item_stem(name: &str) -> Option<&str> {
+    match name.rfind('.') {
+        Some(i) if i > 0 => Some(&name[..i]),
+        _ => None,
+    }
+}
+
+/// Pair folder `X` with the one file `X.<ext>` at the same level (S-FUN-56). Several such files →
+/// no pairing, warning.
+fn pair_items(rel: &str, items: Vec<(String, bool)>, w: &mut Vec<String>) -> Vec<TreeItem> {
+    let (dirs, files): (Vec<_>, Vec<_>) = items.into_iter().partition(|(_, d)| *d);
+    let files: Vec<String> = files.into_iter().map(|(n, _)| n).collect();
+    let mut used = HashSet::new();
+    let mut out = Vec::new();
+    for (d, _) in dirs {
+        let mut matching: Vec<&String> = files
+            .iter()
+            .filter(|f| item_stem(f) == Some(d.as_str()))
+            .collect();
+        matching.sort();
+        let file = match matching.as_slice() {
+            [one] => {
+                used.insert((*one).clone());
+                Some((*one).clone())
+            }
+            [] => None,
+            many => {
+                let list: Vec<&str> = many.iter().map(|s| s.as_str()).collect();
+                w.push(format!(
+                    "{rel}/{d}: several files named {d}.*, none paired with the folder: {}",
+                    list.join(", ")
+                ));
+                None
+            }
+        };
+        out.push(TreeItem {
+            file,
+            folder: Some(d),
+        });
+    }
+    for f in files {
+        if !used.contains(&f) {
+            out.push(TreeItem {
+                file: Some(f),
+                folder: None,
+            });
+        }
     }
     out
 }
@@ -815,6 +902,55 @@ mod tests {
         assert_eq!(w.len(), 2, "{w:?}"); // ghost unknown + duplicate
         assert!(tree(&root, "Text").unwrap().0.is_empty());
         assert!(tree(&root, "Bogus").is_err());
+    }
+
+    #[test]
+    fn tree_pairs_file_and_folder() {
+        // S-FUN-56: "Ch1.md" + "Ch1/" = one item; folder-only and file-only items; ambiguous stem
+        let root = tmpdir("tree-pair");
+        let s = root.join("story");
+        fs::create_dir_all(s.join("Ch1")).unwrap();
+        fs::create_dir_all(s.join("Part 2")).unwrap();
+        fs::create_dir_all(s.join("fig")).unwrap();
+        fs::write(s.join("Ch1.md"), "").unwrap();
+        fs::write(s.join("Ch1/p1.md"), "").unwrap();
+        fs::write(s.join("Part 2/x.md"), "").unwrap();
+        fs::write(s.join("fig.svg"), "").unwrap();
+        fs::write(s.join("fig.mmd"), "").unwrap();
+        fs::write(s.join("solo.md"), "").unwrap();
+        fs::write(s.join("ch1.txt"), "").unwrap(); // case differs: not paired
+        fs::write(s.join(ORDER_FILE), "solo.md\nCh1\n").unwrap(); // order by file or folder name
+        let (nodes, w) = tree(&root, "Story").unwrap();
+        let view: Vec<_> = nodes
+            .iter()
+            .map(|n| {
+                (
+                    n.name.as_str(),
+                    n.path.as_str(),
+                    n.dir,
+                    n.file,
+                    n.folder.as_deref(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            view,
+            [
+                ("solo.md", "story/solo.md", false, true, None),
+                ("Ch1.md", "story/Ch1.md", true, true, Some("story/Ch1")),
+                ("ch1.txt", "story/ch1.txt", false, true, None),
+                ("fig", "story/fig", true, false, Some("story/fig")),
+                ("fig.mmd", "story/fig.mmd", false, true, None),
+                ("fig.svg", "story/fig.svg", false, true, None),
+                ("Part 2", "story/Part 2", true, false, Some("story/Part 2")),
+            ]
+        );
+        assert_eq!(nodes[1].children[0].path, "story/Ch1/p1.md");
+        assert_eq!(w.len(), 1, "{w:?}");
+        assert!(w[0].contains("fig.mmd, fig.svg"), "{w:?}");
+        assert_eq!(item_stem("a.b.md"), Some("a.b"));
+        assert_eq!(item_stem("Makefile"), None);
+        assert_eq!(item_stem(".x"), None);
     }
 
     #[test]

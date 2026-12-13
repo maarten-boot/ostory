@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { addRecent, recentList, parentPath, visibleRows, newProjectFolder, dialogStart, archiveTarget, exportName, exportDefaultPath, isArchive, type TreeNode } from "./project";
 
+/** Folder-only item when `children` given, else a file item. */
 const n = (path: string, children?: TreeNode[]): TreeNode =>
-  ({ name: path.split("/").pop()!, path, dir: !!children, children: children ?? [] });
+  ({ name: path.split("/").pop()!, path, dir: !!children, file: !children, folder: children ? path : null, children: children ?? [] });
+/** Zim-style item: file `path` with sub-items in `folder`. */
+const both = (path: string, folder: string, children: TreeNode[]): TreeNode =>
+  ({ name: path.split("/").pop()!, path, dir: true, file: true, folder, children });
 
 describe("project helpers (S-FUN-33/34)", () => {
   it("T-PRJ-09 recent list: most recent first, no duplicates, capped, junk dropped", () => {
@@ -23,6 +27,38 @@ describe("project helpers (S-FUN-33/34)", () => {
   it("T-PRJ-10 parentPath stops at the kind folder", () => {
     expect(parentPath("story/a/b.md")).toBe("story/a");
     expect(parentPath("story/a")).toBeNull();
+  });
+});
+
+import { ancestorPaths, parentNodePath, siblingFolder, subFolder } from "./project";
+describe("T-TREE-01 Zim-style item tree (S-FUN-56)", () => {
+  const tree = [
+    both("story/Book.md", "story/Book", [
+      both("story/Book/Ch1.md", "story/Book/Ch1", [n("story/Book/Ch1/p1.md")]),
+      n("story/Book/Part", [n("story/Book/Part/x.md")]),
+    ]),
+    n("story/solo.md"),
+  ];
+  it("ancestors and parent go through the items' folders", () => {
+    expect(ancestorPaths(tree, "story/Book/Ch1/p1.md")).toEqual(["story/Book.md", "story/Book/Ch1.md"]);
+    expect(ancestorPaths(tree, "story/Book/Part/x.md")).toEqual(["story/Book.md", "story/Book/Part"]);
+    expect(ancestorPaths(tree, "story/solo.md")).toEqual([]);
+    expect(ancestorPaths(tree, "story/new/unknown.md")).toEqual([]);
+    expect(parentNodePath(tree, "story/Book/Ch1.md")).toBe("story/Book.md");
+    expect(parentNodePath(tree, "story/Book.md")).toBeNull();
+  });
+  it("new item: same level as the selection, or the tab folder", () => {
+    expect(siblingFolder(tree[0].children[0], "story")).toBe("story/Book");
+    expect(siblingFolder(tree[0].children[1], "story")).toBe("story/Book"); // folder-only item: next to it
+    expect(siblingFolder(null, "story")).toBe("story");
+  });
+  it("new sub-item: the item's folder, or <name without extension> next to its file", () => {
+    expect(subFolder(tree[0])).toBe("story/Book");
+    expect(subFolder(tree[0].children[1])).toBe("story/Book/Part");
+    expect(subFolder(tree[1])).toBe("story/solo");
+    expect(subFolder(n("code/a.b.py"))).toBe("code/a.b");
+    expect(subFolder(n("code/Makefile"))).toHaveProperty("error");
+    expect(subFolder(n("code/.env"))).toHaveProperty("error");
   });
 });
 

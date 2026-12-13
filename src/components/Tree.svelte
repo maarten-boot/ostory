@@ -1,7 +1,9 @@
 <script lang="ts">
-  // S-FUN-03/33: tree of one tab's items. WAI-ARIA tree pattern, flat rendering with aria-level.
-  // Keys: Up/Down move, Right expand/first child, Left collapse/parent, Home/End, Enter/Space select or toggle.
-  import { parentPath, visibleRows, type TreeNode } from "../lib/project";
+  // S-FUN-03/33/56: tree of one tab's items (Zim-style: an item may have its own text and sub-items).
+  // WAI-ARIA tree pattern, flat rendering with aria-level. Every row can be selected (a folder-only item too,
+  // so sub-items can be added under it); the triangle toggles. Keys: Up/Down move, Right expand/first child,
+  // Left collapse/parent, Home/End, Enter/Space select (and toggle an item without own text).
+  import { ancestorPaths, parentNodePath, visibleRows, type TreeNode } from "../lib/project";
 
   let { nodes, label, selected = null, onselect }:
     { nodes: TreeNode[]; label: string; selected?: string | null; onselect: (n: TreeNode) => void } = $props();
@@ -9,6 +11,12 @@
   let expanded = $state(new Set<string>());
   let focus: string | null = $state(null);
   const rows = $derived(visibleRows(nodes, expanded));
+  // reveal the selected item (e.g. a new sub-item, or the item restored on start)
+  $effect(() => {
+    if (!selected) return;
+    const up = ancestorPaths(nodes, selected);
+    if (up.some((p) => !expanded.has(p))) expanded = new Set([...expanded, ...up]);
+  });
   const focusPath = $derived(rows.some((r) => r.node.path === focus) ? focus : rows[0]?.node.path ?? null);
 
   function toggle(p: string, open?: boolean) {
@@ -36,10 +44,11 @@
         else if (isOpen) moveTo(n.children[0]?.path);
         break;
       case "ArrowLeft":
-        if (isOpen) toggle(n.path, false); else moveTo(parentPath(n.path));
+        if (isOpen) toggle(n.path, false); else moveTo(parentNodePath(nodes, n.path));
         break;
       case "Enter": case " ":
-        if (n.dir) toggle(n.path); else onselect(n);
+        onselect(n);
+        if (n.dir && !n.file) toggle(n.path);
         break;
       default: return;
     }
@@ -59,9 +68,13 @@
         tabindex={focusPath === node.path ? 0 : -1}
         class:selected={selected === node.path}
         style:padding-left="{depth * 1.1 + 0.3}em"
-        onclick={() => { focus = node.path; if (node.dir) toggle(node.path); else onselect(node); }}
+        onclick={() => { focus = node.path; onselect(node); if (node.dir && !node.file) toggle(node.path); }}
         onkeydown={(e) => onKey(e, node)}
-      ><span aria-hidden="true" class="icon">{node.dir ? (expanded.has(node.path) ? "▾" : "▸") : "·"}</span>{node.name}</div>
+      ><!-- triangle: mouse shortcut for Right/Left; keyboard users expand with the arrow keys -->
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+        <span aria-hidden="true" class="icon" class:toggle={node.dir}
+          onclick={(e) => { if (node.dir && node.file) { e.stopPropagation(); focus = node.path; toggle(node.path); } }}
+        >{node.dir ? (expanded.has(node.path) ? "▾" : "▸") : "·"}</span><span class:nofile={!node.file}>{node.name}</span></div>
     {/each}
   </div>
 {/if}
@@ -74,5 +87,7 @@
   /* on the selected row the ring uses --fg-selected (pair --fg-selected/--bg-selected is checked) */
   [role="treeitem"].selected:focus-visible { outline-color: var(--fg-selected); }
   .icon { display: inline-block; width: 1.1em; }
+  .icon.toggle { cursor: pointer; }
+  .nofile { font-style: italic; } /* item without own text: folder of sub-items only */
   .muted { color: var(--fg-muted); }
 </style>
