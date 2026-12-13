@@ -56,10 +56,23 @@ export function commonLicenceRefs(text) {
 export function isOwnOrGenerated(rel) {
   return (
     /^usr\/bin\/ost-ory$/.test(rel) ||
-    /^usr\/share\/(applications|icons|pixmaps)\//.test(rel) ||
+    /^usr\/share\/(applications|icons|pixmaps|metainfo)\//.test(rel) ||
     /^usr\/share\/doc\//.test(rel) ||
     /^usr\/lib\/ost-ory\//i.test(rel) || /^usr\/lib\/Ost-ory\//.test(rel) ||
     /(^|\/)(gschemas\.compiled|loaders\.cache|immodules\.cache|giomodule\.cache)$/.test(rel) ||
     !rel.startsWith("usr/")
   );
+}
+
+// S-FUN-52: AppImage variant of the AppStream metadata. appimagetool only looks for
+// usr/share/metainfo/<desktop file name>.appdata.xml and fails on any appstreamcli warning, incl. a file
+// name that differs from the component id; Tauri names the desktop file after productName. So inside the
+// AppImage the desktop file is renamed to <id>.desktop and the launchable follows it.
+export function appimageMetainfo(xml) {
+  const ids = [...xml.matchAll(/<id>([^<]+)<\/id>/g)].map((m) => m[1].trim());
+  if (ids.length !== 1) throw new Error(`metainfo: expected one <id>, found ${ids.length}`);
+  const re = /(<launchable type="desktop-id">)[^<]+(<\/launchable>)/;
+  if (!re.test(xml)) throw new Error("metainfo: no desktop-id launchable");
+  const id = ids[0], desktop = `${id}.desktop`;
+  return { id, desktop, file: `usr/share/metainfo/${id}.appdata.xml`, xml: xml.replace(re, `$1${desktop}$2`) };
 }

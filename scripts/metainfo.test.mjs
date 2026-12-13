@@ -1,0 +1,40 @@
+// T-APP-01 (S-FUN-52): AppStream metadata consistent with the Tauri config.
+import { readFileSync, existsSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const root = resolve(import.meta.dirname, "..");
+const conf = JSON.parse(readFileSync(resolve(root, "src-tauri/tauri.conf.json"), "utf8"));
+const pkg = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
+const SRC = "linux/io.github.maarten_boot.ostory.metainfo.xml";
+const xml = readFileSync(resolve(root, "src-tauri", SRC), "utf8");
+const tag = (name) => [...xml.matchAll(new RegExp(`<${name}[^>]*>([^<]*)</${name}>`, "g"))].map((m) => m[1]);
+
+describe("T-APP-01 AppStream metadata (S-FUN-52)", () => {
+  it("id matches the file name", () => {
+    expect(tag("id")).toEqual(["io.github.maarten_boot.ostory"]);
+  });
+
+  it("launchable is the desktop file Tauri writes", () => {
+    expect(tag("launchable")).toEqual([`${conf.productName}.desktop`]);
+    expect(tag("name")[0]).toBe(conf.productName);
+  });
+
+  it("newest release entry is the app version", () => {
+    const versions = [...xml.matchAll(/<release version="([^"]+)" date="(\d{4}-\d{2}-\d{2})"/g)].map((m) => m[1]);
+    expect(versions[0]).toBe(conf.version);
+    expect(pkg.version).toBe(conf.version);
+  });
+
+  it("licence matches the project", () => {
+    expect(tag("project_license")).toEqual([pkg.license]);
+  });
+
+  it("shipped in .deb, .rpm and pacman (AppImage: scripts/appimage-notices.mjs, T-APP-03)", () => {
+    const l = conf.bundle.linux;
+    expect(l.appimage?.files).toBeUndefined();
+    for (const b of ["deb", "rpm", "pacman"])
+      expect(l[b].files).toEqual({ "/usr/share/metainfo/io.github.maarten_boot.ostory.metainfo.xml": SRC });
+    expect(existsSync(resolve(root, "src-tauri", SRC))).toBe(true);
+  });
+});

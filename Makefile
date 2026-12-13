@@ -24,7 +24,8 @@ build: ## Frontend build only (sandbox frame + vite)
 dist/index.html:
 	npm run build
 
-release: ## Release build of the app (tauri build) + AppImage notices (S-FUN-51)
+release: ## Release build of the app (tauri build) + AppImage notices and AppStream (S-FUN-51/52)
+	rm -rf src-tauri/target/release/bundle/appimage_deb src-tauri/target/release/bundle/appimage/*.AppDir # Tauri reuses these: removed files would stay
 	npm run tauri build
 	node scripts/appimage-notices.mjs
 

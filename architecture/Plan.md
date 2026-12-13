@@ -51,14 +51,14 @@
 - [ ] Manual UI rest: skip-hidden Alt+Arrow, hidden persists, broken settings.json quarantine, invalid theme warning, T-UI-17; Windows/macOS.
 - [ ] Manual tests T-PRJ-06..08.
 
-- [ ] Windows/macOS release: right-click menu blocked; check F5/Ctrl+R do not reload (WebView2 may) — block only if they do.
+- [ ] Windows/macOS release: right-click menu blocked; check F5/Ctrl+R do not reload (WebView2 may) — block only if they do. Windows: user, after the first alpha release; macOS: waits (user has no Mac), 2026-12-13.
 - [ ] File watcher for automatic tree refresh (optional).
 - [ ] Open links from preview in system browser (needs opener plugin → S-SEC).
 - [ ] Code-split CodeMirror (bundle 690 kB; warning limit raised to 1 MB) — low priority for a desktop app.
 
 - [x] Pictures step 2a Mermaid spike (S-FUN-43): sandbox design works; T-PIC-07 pass on Linux release 2026-12-11.
-- [ ] T-PIC-07 on Windows (WebView2, `http://tauri.localhost`) and macOS release; then remove the sandbox probe panel.
-- [ ] T-PIC-21 (D2) on Windows and macOS release: Blob module Worker in the sandboxed frame under WebView2/WKWebView (verified on Linux only, C9-09).
+- [ ] T-PIC-07 on Windows (WebView2, `http://tauri.localhost`) and macOS release; then remove the sandbox probe panel. (Windows after first alpha; macOS waits — no Mac, user 2026-12-13)
+- [ ] T-PIC-21 (D2) on Windows and macOS release: Blob module Worker in the sandboxed frame under WebView2/WKWebView (verified on Linux only, C9-09). (same timing as T-PIC-07)
 - [x] Sandbox check in CI (frontend job) — first run 48873369879 PASS (WebKit process sandbox works on runner, no workaround needed).
 - [x] Pictures step 2b: Graphviz (S-FUN-44) — 2026-12-11; T-PIC-12 pass (Linux release).
 - [x] **Pikchr (S-FUN-45, 2026-12-11/12)** — pictures step 2c, reuse sandbox frame (kind `pikchr`, extensions `.pikchr` + `.pic`). T-PIC-15 pass (Linux release, 2026-12-12).
@@ -113,15 +113,15 @@
   1. [x] Inventory (2026-12-12): **npm, shipped = bundled**: 96 packages (vite `chunk.modules`; main 27: CodeMirror/Lezer, markdown-it, svelte, Tauri API; sandbox 69: mermaid + d3/cytoscape/katex…, Graphviz, Pikchr, nomnoml, WaveDrom, D2); not elkjs (F-14), not sax (F-18). All have a licence file; NOTICE: es-toolkit; bundled-notices files: @d2lang/d2, @hpcc-js/wasm-graphviz, mermaid. **Crates, shipped = normal deps without proc-macros** for linux-x64, windows-x64, macOS arm64/x64: 256 (217/192/190/190); MPL-2.0: cssparser, dtoa-short, option-ext, selectors (F-09); 15 without licence file in the crate (objc2-*, block2, dispatch2, dlopen2, alloc-stdlib, selectors, webview2-com*) → standard text + authors from Cargo.toml.
   2. [x] Proposal (user OK 2026-12-12): own script `scripts/third-party-notices.mjs` (no new tool; cargo-about would need an S-SEC check): bundled npm list written at build by a vite plugin (both configs, beside the existing F-14 guard); crates by `cargo tree -e normal` per release target (union); per package name, version, licence expression, repository URL; licence texts from the package's own files (+ NOTICE for Apache-2.0), grouped by identical text; for `A OR B` the MIT-family choice listed; bundled-notice files (D2, Graphviz, mermaid) appended whole; standard texts in `scripts/licenses/` for crates without files. Output `THIRD-PARTY-NOTICES.txt` at repo root (committed), shipped in the app bundle (Tauri `bundle.resources`); CI regenerates and fails if it differs.
   3. [x] Built (2026-12-12, S-FUN-50): `scripts/third-party-notices.mjs`, `scripts/bundled-packages.mjs` (vite plugin, both configs), `spdxChoose` in `scripts/spdx.mjs`, templates `scripts/licenses/` (MIT, BSD-3-Clause); `THIRD-PARTY-NOTICES.txt` (101 npm entries incl. duplicate versions, 206 crates, 481 KiB); `bundle.resources`; `make notices` / `notices-check` (in `make ci`); CI step in Rust job (Linux). Crate count lower than step 1 (256 → 206): `-e no-proc-macro` also drops crates used only by proc-macros (syn, quote, cssparser/selectors/dtoa-short via tauri-utils' build-time HTML handling) → shipped MPL-2.0 crate: option-ext only (F-09 note).
-  4. [x] T-LIC-03 Linux pass 2026-12-12 (.deb, AppImage); Windows/macOS at first release.
+  4. [x] T-LIC-03 Linux pass 2026-12-12 (.deb, AppImage); Windows after first alpha release, macOS waits (no Mac; user 2026-12-13).
   5. [x] Crosscheck-10 fixes C10-01..09 (2026-12-13): licence detection by content, URLs, COPYRIGHT map, workspace members, token hints, code-unit order, lockfile hash, versioned EMBEDDED, docs.
   6. [x] AppImage system-library notices (S-FUN-51, F-20): `scripts/appimage-notices.mjs` in `make release` (2026-12-13; checked on Ubuntu 26.04 VM). T-LIC-07 pass by user on the real build machine 2026-12-13.
-  7. [ ] F-20 decision before first public release: publish matching Debian source packages with each release, or a written offer.
-- [ ] AppStream metadata (user 2026-12-13; linuxdeploy warns it is missing): `io.github.maarten-boot.ostory.metainfo.xml` (named after the app id, not the legacy `Ost-ory.appdata.xml`) into `usr/share/metainfo/` of .deb and AppImage (Tauri linux bundle files); summary, description, licence, screenshots, releases; `appstreamcli validate`; Spec item + test. Only for software centres / catalogues; after GUI is stable (screenshots).
+  7. [ ] F-20 decision before first public release: publish matching Debian source packages with each release, or a written offer. User 2026-12-13: "no need, the GitHub repo is public"; Claude: the repo holds only our own code, not the LGPL libraries' source → confirmation pending.
+- [ ] AppStream metadata (S-FUN-52, user 2026-12-13: first): metainfo file + `bundle.category`; .deb/.rpm/pacman via Tauri `files`; AppImage via `scripts/appimage-notices.mjs` (appimagetool needs `<desktop name>.appdata.xml` = component id, fails on warnings, Tauri cannot rename the desktop file). T-APP-01/02/03 pass (2026-12-13, VM); user check on the build machine with the next `make release`. Screenshots later (GUI stable).
 - [ ] AppImage glibc baseline: an AppImage runs only on distros with glibc ≥ the build machine's (Ubuntu 24.04 build → 2.39). Decide oldest supported distro; build release AppImage there (container or CI runner) if older distros matter.
-- [ ] Distribution: binaries as GitHub Release assets (not GitHub Pages: no versions, size limits). Open (user): Pages landing page linking to Releases; listing in the AppImage catalogue (appimage.github.io, PR pointing at Releases; its CI runs the AppImage on an older distro and wants AppStream → needs the two items above); AppImage update info (`gh-releases-zsync`).
-- [ ] Code signing: macOS signing + notarization, Windows signing (else Gatekeeper / SmartScreen warnings). Needs certificates (user decision, cost).
-- [ ] Real app icon (placeholder set generated from icons/icon.png via `tauri icon`: 32/128/256 png, .ico, .icns).
+- [ ] Distribution: binaries as GitHub Release assets (not GitHub Pages: no versions, size limits). Open (user): Pages landing page linking to Releases; listing in the AppImage catalogue (appimage.github.io, PR pointing at Releases; its CI runs the AppImage on an older distro and wants AppStream → needs the two items above); AppImage update info (`gh-releases-zsync`). User 2026-12-13: catalogue later.
+- [ ] Code signing: macOS signing + notarization, Windows signing (else Gatekeeper / SmartScreen warnings). User 2026-12-13: not for now.
+- [x] Real app icon (S-UI-17, 2026-12-13): user logo `tmp/ostory.svg` → `src-tauri/icons/icon.svg`; `tauri icon` → the six bundle files. [ ] T-UI-25 (user, after install).
 - [ ] Playwright UI e2e; WebdriverIO smoke (Linux/Windows).
 - [ ] Merge `scaffold` → `main` (on request).
 
@@ -129,4 +129,6 @@
 
 1. Crosscheck (S-PROC-07) incl. S-SEC check; resolve or explicitly override blockers (S-PROC-08, S-SEC-05).
 2. Move `[Unreleased]` in Changes.md to new version section.
-3. Tag release.
+3. Version in `package.json`, `src-tauri/Cargo.toml`, `tauri.conf.json`; new `<release version=… date=…>` at the top of `src-tauri/linux/io.github.maarten_boot.ostory.metainfo.xml` (T-APP-01 fails otherwise); `make notices`.
+4. `make release` on the build machine (notices + AppStream into the AppImage, S-FUN-51/52).
+5. Tag release.

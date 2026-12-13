@@ -30,6 +30,7 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | T-UI-22 | S-UI-16 | projectState read/write: valid entry, invalid parts dropped with warnings, itemOfTab rules, pruning to recent projects | auto | passing (src/lib/session.test.ts) |
 | T-UI-23 | S-UI-16 | Restart: app reopens last project on the last active tab with each tab's last item; remembered item deleted outside → editor shows "not found" | manual | pass (Linux 2026-12-11) |
 | T-UI-24 | S-UI-16, S-FUN-34 | Crosscheck-04 UI fixes: New→Browse, then Open/Recent, then New + Name → Folder not replaced by old parent; hide active tab, restart → new active tab restored; open a file in Text, then click a folder row in the Text tree, restart → Text shows that file again | manual | pass (Linux 2026-12-11) |
+| T-UI-25 | S-UI-17 | After `make release`: app icon (new logo) in the window/task bar, in the desktop menu (.deb install) and as AppImage icon (`.DirIcon`); bundle icon files match `icon.svg` | manual | planned |
 
 ## CI
 
@@ -146,6 +147,14 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | T-LIC-05 | S-FUN-50 | Repository URL forms → https (`owner/repo`, `github:`, `gitlab:`, ssh, `git://`); code-unit name order, numeric versions (C10-02/06) | auto | passing (scripts/notices-lib.test.mjs) |
 | T-LIC-06 | S-FUN-51 | AppImage file → Debian package (path-tail match, unknown → null), dpkg list names, own/generated files skipped, licences + common-licenses refs from DEP-5 and old copyright files | auto | passing (scripts/appimage-lib.test.mjs) |
 | T-LIC-07 | S-FUN-51 | `make release` on Linux: AppImage contains `usr/share/doc/ost-ory/THIRD-PARTY-NOTICES-APPIMAGE.txt` (all bundled libraries listed, licence texts present), copy next to the AppImage, repacked AppImage starts and works; second run leaves it unchanged | manual | Claude on Ubuntu 26.04 VM 2026-12-13: notices inside + copy identical, 208 packages / 381 files, 209 copyright files, second run "already has", app starts (xvfb, 12 s); pass by user on the real build machine 2026-12-13 (AppImage works, notices file inside) |
+
+## Packaging
+
+| ID | Spec | Description | Type | Status |
+|----|------|-------------|------|--------|
+| T-APP-01 | S-FUN-52 | metainfo consistent with Tauri config: id, launchable = `<productName>.desktop`, newest release = app version (also package.json), licence = package licence, file mapped into deb/rpm/pacman, not into the AppImage by Tauri (`scripts/metainfo.test.mjs`) | auto | pass 2026-12-13 |
+| T-APP-02 | S-FUN-52 | `appstreamcli validate --pedantic` on the source file passes; after `make release`: metainfo in .deb/.rpm/pacman; AppImage has `usr/share/metainfo/io.github.maarten_boot.ostory.appdata.xml` + desktop file `io.github.maarten_boot.ostory.desktop` (root link and usr/share/applications), both validate, AppImage starts; desktop files have `Categories=Office;`; second run leaves the AppImage unchanged | manual | pass 2026-12-13 (Claude, Ubuntu 26.04 VM): no "metadata is missing" warning, metainfo in deb/rpm/pacman, AppImage validates `--pedantic`, `Categories=Office;` in deb/pacman/AppImage, second run unchanged (same md5), AppImage starts (xvfb 12 s) |
+| T-APP-03 | S-FUN-52 | `appimageMetainfo`: names desktop file and metainfo after the component id, rewrites the launchable; rejects metadata without one id or a desktop-id launchable; metainfo counted as own file (`scripts/appimage-lib.test.mjs`) | auto | pass 2026-12-13 |
 
 ## Process
 

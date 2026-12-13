@@ -14,7 +14,7 @@ Desktop app (Tauri 2 + Svelte 5) that combines text, pictures, sheets and code i
 
 - `make help` lists shortcuts: `make run` (tauri dev), `make test` (vitest + cargo test), `make release`, `make ci` (all CI checks on Linux).
 - `npm ci` (install scripts disabled via `.npmrc`), `npm test`, `npm run check`, `npm run licenses`.
-- `THIRD-PARTY-NOTICES.txt` is generated: after any dependency change (also Dependabot PRs) or version bump run `make notices` and commit the file, else CI fails. `make release` also adds the system-library notices to the Linux AppImage (Debian/Ubuntu build machine).
+- `THIRD-PARTY-NOTICES.txt` is generated: after any dependency change (also Dependabot PRs) or version bump run `make notices` and commit the file, else CI fails. `make release` also adds the system-library notices and the AppStream metadata to the Linux AppImage (Debian/Ubuntu build machine; install `appstream` so the metadata is validated).
 - The diagram renderer `public/sandbox/diagram.js` is generated (gitignored): `npm run dev` / `npm run build` build it first (`npm run build:sandbox`). Plain `vite` without it → "diagram renderer did not start".
 - `npm run check:sandbox` (Linux, after `npm run build`): diagram sandbox check in a real WebKitGTK webview (needs python3-gi, WebKit2 4.1, xvfb).
 - `npm run tauri dev` — stop with Ctrl+C in the terminal (closing the window leaves the dev watcher running).

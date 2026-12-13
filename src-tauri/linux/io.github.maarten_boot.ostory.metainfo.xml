@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AppStream metadata (S-FUN-52). Shipped as usr/share/metainfo/io.github.maarten_boot.ostory.metainfo.xml
+     in .deb/.rpm and as usr/share/metainfo/Ost-ory.appdata.xml in the AppImage (appimagetool looks for
+     <desktop file name>.appdata.xml). Release entries: newest first; version must match tauri.conf.json. -->
+<component type="desktop-application">
+  <id>io.github.maarten_boot.ostory</id>
+  <name>Ost-ory</name>
+  <summary>Tell a story with text, pictures, sheets and code</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.github.maarten-boot">
+    <name>maarten-boot</name>
+  </developer>
+  <description>
+    <p>
+      Ost-ory combines text, pictures, sheets and code into one story. Stories are written in Markdown;
+      pictures, sheets and code live as separate items in the project and are embedded where they are needed.
+    </p>
+    <p>Pictures are written as text and drawn as you type:</p>
+    <ul>
+      <li>Mermaid</li>
+      <li>Graphviz</li>
+      <li>D2</li>
+      <li>Pikchr</li>
+      <li>nomnoml</li>
+      <li>WaveDrom</li>
+    </ul>
+    <p>Projects are plain files in a folder, so they work with version control. The app works offline.</p>
+  </description>
+  <launchable type="desktop-id">Ost-ory.desktop</launchable>
+  <url type="homepage">https://github.com/maarten-boot/ostory</url>
+  <url type="bugtracker">https://github.com/maarten-boot/ostory/issues</url>
+  <url type="vcs-browser">https://github.com/maarten-boot/ostory</url>
+  <categories>
+    <category>Office</category>
+  </categories>
+  <provides>
+    <binary>ost-ory</binary>
+  </provides>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-13" type="development"/>
+  </releases>
+</component>
