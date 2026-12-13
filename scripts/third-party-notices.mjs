@@ -27,10 +27,10 @@ const ALLOW = [
 const NPM_LICENCE_FIX = { khroma: "MIT" }; // F-15: no licence field; licence file is MIT
 // Licences whose source must be pointed to (weak copyleft, file/module level).
 const SOURCE_LICENCES = /^(MPL-2\.0|EPL-2\.0)/;
-// Copyleft code inside a package that its metadata does not show (F-16, F-19): extra source pointers.
+// Copyleft code or fonts inside a package that its metadata does not show (F-16, F-19, F-22): extra source pointers.
 // Keyed by name@version (C10-08): a new version of these packages fails the generator until its embedded
 // code is reviewed again (versions from the package's own notices file) and the entry is updated.
-const EMBEDDED_NAMES = ["@hpcc-js/wasm-graphviz", "@d2lang/d2"];
+const EMBEDDED_NAMES = ["@hpcc-js/wasm-graphviz", "@d2lang/d2", "typst-assets"];
 const EMBEDDED = {
   "@hpcc-js/wasm-graphviz@1.32.1": [
     "Contains Graphviz 16.1.2 (EPL-2.0), compiled to WebAssembly, unmodified (F-16).",
@@ -41,6 +41,15 @@ const EMBEDDED = {
     "(EPL-2.0 OR GPL-3.0-or-later, used under EPL-2.0), compiled to WebAssembly, unmodified (F-19).",
     "D2 source: https://github.com/terrastruct/d2/tree/v0.10.1",
     "elk-go source: https://github.com/d2lang/elk-go",
+  ],
+  "typst-assets@0.15.1": [
+    "Contains fonts, compiled into the app unmodified (F-22; licences in its NOTICE, section 5):",
+    "New Computer Modern (GUST Font License; NewCM10-Regular GPL-3.0-or-later with Font Exception",
+    "and Distribution Exception), Libertinus Serif (OFL-1.1), DejaVu Sans Mono (Bitstream Vera),",
+    "Foxit PDF fonts (BSD-3-Clause, PDFium).",
+    "New Computer Modern source: https://ctan.org/pkg/newcomputermodern",
+    "Libertinus source: https://github.com/alerque/libertinus",
+    "Font files as shipped: https://github.com/typst/typst-assets/tree/v0.15.1/files/fonts",
   ],
 };
 // Copyright line for packages without a licence file and without authors in their metadata (C10-03).
@@ -189,7 +198,7 @@ function render(npm, rs) {
   const short = { "x86_64-unknown-linux-gnu": "linux", "x86_64-pc-windows-msvc": "windows", "aarch64-apple-darwin": "macos-arm64", "x86_64-apple-darwin": "macos-x64" };
   table("2. Rust crates compiled into the app", rs, (p) => (p.targets.length === TARGETS.length ? "" : `  (${p.targets.map((t) => short[t]).join(", ")} only)`));
 
-  heading("3. Source code of MPL-2.0 / EPL-2.0 components");
+  heading("3. Source code of MPL-2.0 / EPL-2.0 / GPL components");
   L.push("These components are distributed unmodified. Their source code is available at:", "");
   for (const p of all) {
     const emb = EMBEDDED[`${p.name}@${p.version}`];
@@ -232,7 +241,7 @@ const rs = crates().sort(byName);
 for (const p of [...npm, ...rs]) {
   if (!p.texts.length) die(`${label(p)}: no licence text`);
   if (EMBEDDED_NAMES.includes(p.name) && !EMBEDDED[`${p.name}@${p.version}`])
-    die(`${label(p)}: new version of a package with embedded copyleft code: review its notices, update EMBEDDED (F-16/F-19)`);
+    die(`${label(p)}: new version of a package with embedded copyleft code: review its notices, update EMBEDDED (F-16/F-19/F-22)`);
 }
 const text = render(npm, rs);
 const summary = `${npm.length} npm packages, ${rs.length} crates, ${(text.length / 1024).toFixed(0)} KiB`;

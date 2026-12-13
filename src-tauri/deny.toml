@@ -5,7 +5,13 @@ all-features = false
 [advisories]
 version = 2
 yanked = "deny"
-ignore = []
+ignore = [
+  # F-21 (user accepted 2026-12-13): quick-xml 0.38.4 via citationberg <- hayagriva <- typst-library; only
+  # reached through CSL citation styles (#bibliography/#cite), never in the PDF source Ost-ory generates
+  # (S-FUN-14). Recheck on each typst bump and before Typst as a document type.
+  { id = "RUSTSEC-2026-0194", reason = "F-21: quick-xml via citationberg, CSL parsing not reachable" },
+  { id = "RUSTSEC-2026-0195", reason = "F-21: quick-xml via citationberg, CSL parsing not reachable" },
+]
 
 [licenses]
 version = 2

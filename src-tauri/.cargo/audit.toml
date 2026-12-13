@@ -1,0 +1,5 @@
+# S-SEC-06: cargo audit settings (read from src-tauri/.cargo/audit.toml).
+[advisories]
+# F-21 (user accepted 2026-12-13): quick-xml 0.38.4 via citationberg <- hayagriva <- typst-library, only
+# reached through CSL citation styles, never in the PDF source Ost-ory generates (S-FUN-14). Same as deny.toml.
+ignore = ["RUSTSEC-2026-0194", "RUSTSEC-2026-0195"]
