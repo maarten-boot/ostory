@@ -1,0 +1,167 @@
+# Ost-ory — Architecture outline
+
+Status: 2026-12-13, branch `scaffold`, app version 0.1.0. Describes what is built; planned parts are marked *(planned)*.
+Requirements live in [Spec.md](Spec.md) (IDs in brackets), open work in [Plan.md](Plan.md).
+
+## 1. Overview
+
+Ost-ory is a Tauri 2 desktop app. One window runs a Svelte 5 UI in the system webview (WebKitGTK on Linux,
+WebView2 on Windows, WKWebView on macOS). A small Rust core does all file access. Diagram languages are rendered in a
+sandboxed frame that can reach nothing but the UI that sent the text.
+
+```mermaid
+flowchart LR
+  subgraph OS["Operating system"]
+    FS[("Project folder<br/>ostory.toml, story/ text/ picture/ sheet/ code/")]
+    CFG[("settings.json<br/>app config dir")]
+    DLG["Native folder dialog"]
+  end
+  subgraph Rust["Rust core (src-tauri)"]
+    CMD["Commands (lib.rs)"]
+    PRJ["project.rs<br/>manifest, tree, items,<br/>path confinement, atomic writes"]
+    SET["settings.rs<br/>read / write / quarantine"]
+  end
+  subgraph WebView["Main webview (origin tauri://localhost)"]
+    APP["App.svelte<br/>tabs, tree, project menu, theme"]
+    ED["Editor.svelte<br/>CodeMirror, autosave, preview"]
+    LIB["src/lib<br/>markdown, embeds, diagram host,<br/>tabs, session, theme"]
+    subgraph Frame["Sandboxed iframe (opaque origin)"]
+      R["diagram-frame.ts<br/>Mermaid, Graphviz, Pikchr,<br/>nomnoml, WaveDrom, D2"]
+    end
+  end
+  APP & ED & LIB -- "invoke (IPC)" --> CMD
+  CMD --> PRJ --> FS
+  CMD --> SET --> CFG
+  APP -- "dialog plugin" --> DLG
+  LIB -- "postMessage {id, kind, text}" --> R
+  R -- "{id, svg} | {id, error}" --> LIB
+```
+
+## 2. Components
+
+| Part | Files | Role |
+|---|---|---|
+| Shell | `src-tauri/tauri.conf.json`, `capabilities/default.json` | Window, CSP, bundle config; capabilities only `core:default` + `dialog:allow-open` [S-FUN-26, S-FUN-34] |
+| Commands | `src-tauri/src/lib.rs` | IPC surface: `load_settings`, `save_settings`, `settings_path`, `debug_build`, `project_create/open/close`, `project_tree`, `project_read_text`, `project_read_bytes`, `project_write_text`, `project_save_tabs`. Holds the open project root (one per window). File work runs off the main thread (`spawn_blocking`) |
+| Project store | `src-tauri/src/project.rs` | Manifest parse/write (`toml_edit`, comments kept) [S-FUN-30]; per-tab tree with `_order` and `*.names.toml` [S-FUN-33]; text items ≤ 5 MiB with content rev, bytes ≤ 20 MiB [S-FUN-38, S-FUN-42]; `safe_join` path confinement [S-FUN-31]; atomic writes, UTF-8/LF [S-FUN-32] |
+| Settings store | `src-tauri/src/settings.rs` | Raw JSON object in the app config dir; broken file quarantined [S-UI-10]. Validation in the frontend |
+| Bootstrap | `src/main.ts` | Loads settings, applies the theme before first paint [S-UI-14], installs the context-menu guard [S-UI-15], mounts the app |
+| App shell | `src/App.svelte`, `components/Tree.svelte`, `components/ImageView.svelte` | Tabs Story/Text/Picture/Sheet/Code (order, hidden) [S-FUN-02, S-UI-06..09]; project open/new/recent [S-FUN-34]; per-tab tree; contrast control [S-UI-03..13]; per-project state (active tab, open item per tab) [S-UI-16] |
+| Editor | `src/components/Editor.svelte` | CodeMirror 6; autosave 1.5 s after the last edit with rev check (conflict → no overwrite) [S-FUN-38, S-FUN-39]; preview: Markdown, SVG, diagrams [S-FUN-40..49] |
+| Frontend logic | `src/lib/*.ts` | `markdown.ts` (markdown-it, raw HTML off, `@embed` parsing/rendering, markers) [S-FUN-35, S-FUN-41, S-FUN-48]; `diagram.ts` (frame host: start, queue, timeouts, restart, cache) ; `project.ts`, `settings.ts` (IPC wrappers); `tabs.ts`, `session.ts`, `theme.ts`, `picture.ts`, `contextmenu.ts` (pure logic, unit-tested) |
+| Diagram sandbox | `public/sandbox/diagram.html` + generated `diagram.js` from `src/sandbox/*.ts` (`vite.sandbox.config.ts`) | Renderers; output checked and cleaned (`cleanSvg`, `sizeSvg`, size limits per language); own CSP, no network, no IPC [S-FUN-26, S-FUN-43..49] |
+| Build / release scripts | `scripts/*.mjs`, `Makefile`, `.github/workflows/ci.yml` | Licence checks, THIRD-PARTY-NOTICES, AppImage notices/AppStream/source package, CI [S-FUN-25, S-FUN-50..53, S-CI-*] |
+
+## 3. Data at rest
+
+| Where | What | Written by |
+|---|---|---|
+| `<project>/ostory.toml` | `format`, `name`, `[tabs]` (per-project tab order/hidden), `[run]`, `[vcs]` | user (by hand) and `project_save_tabs` (only `[tabs]`, rest kept) |
+| `<project>/story|text|picture|sheet|code/…` | Items as plain files: Markdown, text, SVG, diagram sources, raster pictures | editor (text items); user / other tools |
+| `<project>/<folder>/_order`, `*.names.toml` | Tree order, display names | user |
+| `<project>/.ostory/cache` | Reserved for render/execution output *(planned)* [S-FUN-21] | — |
+| `<app config dir>/settings.json` | Theme, default tab config, recent projects, `projectState` per project root | frontend via `save_settings` |
+
+Everything in a project folder is **untrusted input** (it may come from someone else's git repository): paths, Markdown,
+SVG, diagram sources, manifest values are validated where they are used.
+
+## 4. Data flows
+
+### 4.1 Start and open a project
+
+```mermaid
+sequenceDiagram
+  participant M as main.ts / App
+  participant C as Rust commands
+  participant F as Files
+  M->>C: load_settings
+  C->>F: read settings.json (quarantine if broken)
+  C-->>M: JSON object
+  M->>M: normalise theme, apply before first paint, mount App
+  M->>C: project_open(dir)   (typed path or native dialog)
+  C->>F: read + parse ostory.toml (tolerant, warnings)
+  C-->>M: root, manifest, warnings
+  M->>C: project_tree(kind) for the active tab
+  C->>F: walk the tab folder (depth/size limits, _order, names)
+  C-->>M: nodes, warnings
+  M->>M: restore projectState (active tab, open item per tab)
+```
+
+### 4.2 Edit and save a text item
+
+1. `project_read_text(path)` → `{content, rev}` (rev = content fingerprint).
+2. Each edit restarts a 1.5 s timer; saves run one at a time.
+3. `project_write_text(path, content, rev)`: the backend re-reads the file; if its rev differs (changed outside the app)
+   or the file was deleted, nothing is written and the error is shown; a new item (no rev) must not exist yet; else
+   atomic write (temp file + rename), new rev returned.
+
+### 4.3 Story preview with embeds
+
+```mermaid
+flowchart TB
+  DOC["Markdown text in the editor"] --> T["embedTargets(): @embed lines"]
+  T -->|"story/ text/ code/"| RT["project_read_text"] --> SRC["sources map"]
+  T -->|"picture: diagram source"| RT2["project_read_text"] --> RD["renderDiagram (sandbox)"] --> URL1["data: URL of SVG"] --> SRC
+  T -->|"picture: raster"| RB["project_read_bytes"] --> BLOB["blob: URL (cached per item)"] --> SRC
+  T -->|"show=code or both"| RS["src: key → source text"] --> SRC
+  DOC --> MD["renderMarkdown(doc, {sources})<br/>markdown-it, raw HTML off"]
+  SRC --> MD --> HTML["preview HTML"]
+```
+
+Embed reads are debounced and cancelled when the document changes; values of the previous run stay until replaced
+(no flicker). Pictures are always shown through `<img>` (data:/blob: URLs), so scripts inside SVG never run.
+
+### 4.4 Diagram rendering (sandbox)
+
+1. `renderDiagram(kind, text)`: cache hit (by kind + text, bounded by count and size) → done.
+2. Else start the frame once (`sandbox="allow-scripts"`, never `allow-same-origin`; opaque origin; frame CSP
+   `connect-src 'none'`), wait for `{ready}` (20 s).
+3. `postMessage({id, kind, text})`; the frame renders one diagram at a time and answers `{id, started}`, then
+   `{id, svg}` or `{id, error}`. Replies are accepted only from that frame's window and are shape- and size-checked
+   (`checkReply`, 10 MiB).
+4. Timeouts: 2 min queued, 10 s rendering; on timeout the frame is dropped and the next render starts a fresh one.
+5. Inside the frame each renderer's output goes through XML checks, `cleanSvg` (no scripts, external links, foreign
+   objects) and `sizeSvg`; per-language input limits stop runaway layouts before rendering.
+
+## 5. Trust boundaries
+
+| Boundary | Protection |
+|---|---|
+| Project files → Rust | Project-relative `/` paths only; plain segments; resolved path (symlinks followed) must stay in the root; reserved files blocked; size limits [S-FUN-31] |
+| Rust → webview | Only data (JSON, bytes); no HTML built in Rust |
+| Untrusted text → preview | markdown-it with raw HTML disabled; embed paths validated; pictures via `<img>` only [S-FUN-26] |
+| Diagram source → renderer | Sandboxed frame without same-origin, IPC or network; output cleaned and size-limited; restart on hang [S-FUN-26, S-FUN-43..49] |
+| Webview → OS | Minimal capabilities (no fs/shell/http plugins in JS, only the folder dialog); the webview's own context menu (Reload, Inspect) blocked in release builds [S-FUN-26, S-UI-15] |
+| Dependencies → app | Allow-listed licences, audits, Dependabot with S-SEC review, pinned CI actions [S-SEC-*, S-CI-*] |
+
+## 6. Build and release
+
+```mermaid
+flowchart LR
+  SRC["src/ (Svelte, TS)"] -->|"vite (vite.config.ts)"| DIST["dist/ main UI"]
+  SB["src/sandbox/"] -->|"vite.sandbox.config.ts"| DJS["public/sandbox/diagram.js"]
+  DJS --> DIST
+  RS["src-tauri/ (Rust)"] -->|"cargo, tauri build"| BIN["ost-ory binary"]
+  DIST --> BIN
+  BIN --> PKG[".deb .rpm pacman AppImage (Linux)<br/>.msi/.exe (Windows), .app/.dmg (macOS)"]
+  PKG -->|"make release (Linux)"| AI["AppImage + notices + AppStream<br/>+ sources.tar"]
+```
+
+- Both vite builds record the npm packages they bundle; `scripts/third-party-notices.mjs` turns those and the shipped
+  crates into `THIRD-PARTY-NOTICES.txt` (committed, checked in CI) [S-FUN-50].
+- `make release` (Linux build machine): `tauri build`, then `appimage-notices.mjs` (prune, system-library notices,
+  AppStream, repack) and `appimage-sources.mjs` (Debian source packages) [S-FUN-51..53].
+- CI (`.github/workflows/ci.yml`): frontend (vitest, svelte-check, build), Rust tests on Linux/Windows/macOS with the
+  notices check on Linux, cargo audit + deny [S-CI-06].
+
+## 7. Planned parts (not built)
+
+| Part | Where it will fit | Spec |
+|---|---|---|
+| Sheet viewer/editor and live sheet values in stories | new component + Rust item access; embeds via the same `sources` path | S-FUN-06, S-FUN-11 |
+| Code execution (`show=output`) | separate process started by the Rust core, timeout, no network; output cached in `.ostory/cache` | S-FUN-07, S-FUN-19..21 |
+| Weave/tangle, PDF export | build steps over the project | S-FUN-14, S-FUN-15 |
+| Version control (auto-commit, rollback, git remotes) | Rust core | S-FUN-17, S-FUN-18, S-FUN-22, S-FUN-23 |
+| File watcher (tree refresh) | Rust core → event to the UI | Plan |
+| draw.io, more picture languages, PlantUML (Docker) | same sandbox frame; PlantUML via Rust + container | Plan |
+| Timeframe tab, event log | new tab/folder | S-FUN-36, S-FUN-37 |

@@ -104,7 +104,7 @@
 - [ ] Other textual picture languages (candidates, each needs S-SEC check; Pikchr done, S-FUN-45; nomnoml/WaveDrom/D2 above): svgbob (ASCII art → SVG, Rust, backend), Vega-Lite (charts, with sheets). Not suitable: ditaa (Java), Kroki (server), TikZ/gnuplot (external programs).
 - [ ] PlantUML (future option, user 2026-12-12; user has PlantUML experience): Java, so not in the frame; render via local Docker image (e.g. `plantuml/plantuml-server` or CLI `plantuml/plantuml -tsvg -pipe`), output SVG through `cleanSvg`/`sizeSvg`. Open: Docker optional dependency (detect, clear message when absent), image pinning by digest + S-SEC check of image, no network for the container (`--network none`), `!include`/`!includeurl` and file access disabled (`PLANTUML_SECURITY_PROFILE=SANDBOX`), timeout/memory limit.
 - [ ] Sheet viewer (then its embeds), code execution for `show=output`.
-- [ ] Architecture outline (components, data flow).
+- [x] Architecture outline (components, data flow) — 2026-12-13: `architecture/Architecture.md` (overview, components, data at rest, flows: start/open, edit/save, story preview with embeds, diagram sandbox; trust boundaries; build/release; planned parts).
 - [x] Top-level Makefile (`make help`, `run`, `test`, `ci`, …; targets mirror CI) — 2026-12-12.
 
 ## Later / before first release
