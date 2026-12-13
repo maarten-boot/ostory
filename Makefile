@@ -24,10 +24,12 @@ build: ## Frontend build only (sandbox frame + vite)
 dist/index.html:
 	npm run build
 
-release: ## Release build of the app (tauri build) + AppImage notices and AppStream (S-FUN-51/52)
+release: ## Release build (tauri build) + AppImage notices, AppStream, source package (S-FUN-51..53)
 	rm -rf src-tauri/target/release/bundle/appimage_deb src-tauri/target/release/bundle/appimage/*.AppDir # Tauri reuses these: removed files would stay
+	rm -f src-tauri/target/release/bundle/appimage/*.AppImage src-tauri/target/release/bundle/appimage/*.THIRD-PARTY-NOTICES-APPIMAGE.txt src-tauri/target/release/bundle/appimage/*.sources.tar # C11-01: no AppImage of an older version
 	npm run tauri build
 	node scripts/appimage-notices.mjs
+	node scripts/appimage-sources.mjs
 
 test: test-js test-rust ## All unit tests (vitest + cargo test)
 

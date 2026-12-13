@@ -41,6 +41,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 
 - Linux AppImage: notices for the bundled system libraries (WebKitGTK, GTK, GLib, …) inside the AppImage and next to it (`make release`).
 - AppStream metadata (`src-tauri/linux/io.github.maarten_boot.ostory.metainfo.xml`) in .deb, .rpm, pacman and AppImage; desktop file category Office.
+- Linux AppImage source package `<AppImage>.sources.tar` (Debian source packages of the bundled libraries, LGPL/GPL), made by `make release`.
 - `LICENSE` file (MIT, was only declared in package.json / Cargo.toml).
 - App icon from the user's logo (`src-tauri/icons/icon.svg`), replacing the placeholder.
 

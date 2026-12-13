@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appimageMetainfo, commonLicenceRefs, debianLicences, indexDpkgLists, isOwnOrGenerated, ownerOf, pkgOfList } from "./appimage-lib.mjs";
+import { appimageMetainfo, commonLicenceRefs, debSrcSources, dedupeByTarget, dscFiles, noEpoch, dependencyClosure, dottedStrings, noticeSources, ownersOf, relationNames, schemaIds, debianLicences, indexDpkgLists, isOwnOrGenerated, ownerOf, pkgOfList } from "./appimage-lib.mjs";
 
 describe("T-LIC-06 AppImage bundled-library mapping (S-FUN-51, F-20)", () => {
   const idx = indexDpkgLists([
@@ -48,3 +48,60 @@ describe("T-APP-03 AppImage AppStream metadata (S-FUN-52)", () => {
     expect(() => appimageMetainfo("<component><id>a.b.c</id></component>")).toThrow(/launchable/);
   });
 });
+
+describe("T-LIC-08 AppImage notices fixes (S-FUN-51, C11)", () => {
+  const idx = indexDpkgLists([
+    ["ibus-gtk", "/usr/lib/x86_64-linux-gnu/gtk-2.0/2.10.0/immodules/im-ibus.so"],
+    ["ibus-gtk3", "/usr/lib/x86_64-linux-gnu/gtk-3.0/3.0.0/immodules/im-ibus.so"],
+    ["a-pkg", "/usr/lib/x86_64-linux-gnu/flat.so"],
+    ["b-pkg", "/usr/lib/x86_64-linux-gnu/other/flat.so"],
+  ]);
+  it("flat copies: tie broken by packages owning a longer match (C11-04)", () => {
+    expect(ownersOf("usr/lib/gtk-3.0/3.0.0/immodules/im-ibus.so", idx)).toEqual(["ibus-gtk3"]);
+    expect(ownersOf("usr/lib/im-ibus.so", idx)).toEqual(["ibus-gtk", "ibus-gtk3"]);
+    expect(ownersOf("usr/lib/im-ibus.so", idx, new Set(["ibus-gtk3"]))).toEqual(["ibus-gtk3"]);
+    expect(ownersOf("usr/lib/nothing.so", idx)).toEqual([]);
+  });
+  it("dependency closure over Depends, alternatives and virtual packages (C11-07)", () => {
+    expect(relationNames("libc6 (>= 2.34), libglib2.0-0t64:any | libfoo, gsettings-backend")).toEqual(["libc6", "libglib2.0-0t64", "libfoo", "gsettings-backend"]);
+    expect(relationNames("")).toEqual([]);
+    const deps = new Map([["libgtk-3-0t64", ["libgtk-3-common", "libc6"]], ["libgtk-3-common", ["gsettings-backend"]], ["dconf-gsettings-backend", []], ["libc6", []], ["baobab", ["libgtk-3-0t64"]]]);
+    const c = dependencyClosure(["libgtk-3-0t64"], deps, new Map([["gsettings-backend", ["dconf-gsettings-backend"]]]));
+    expect([...c].sort()).toEqual(["dconf-gsettings-backend", "libc6", "libgtk-3-0t64", "libgtk-3-common"]);
+    expect(c.has("baobab")).toBe(false);
+  });
+  it("schema ids and dotted names in binaries", () => {
+    expect(schemaIds('<schemalist><schema id="org.gtk.Settings.FileChooser" path="/x/"><key/></schema><schema path="/y/" id="org.a.B"/></schemalist>')).toEqual(["org.gtk.Settings.FileChooser", "org.a.B"]);
+    const s = dottedStrings(Buffer.from("\0\x01org.gtk.Settings.FileChooser\0libfoo.so.1\0org.gnome.desktop.interface\0x.y\0"));
+    expect(s.has("org.gtk.Settings.FileChooser")).toBe(true);
+    expect(s.has("org.gnome.desktop.interface")).toBe(true);
+    expect(s.has("x.y")).toBe(false);
+  });
+  it("source packages from the notices (C11-16)", () => {
+    const t = "libx 1-1  [LGPL-2.1+]\n    source: x 1-1\n    usr/lib/libx.so.1\nliby 2  [MIT]\n    source: x 1-1\nlibz 3  [MIT]\n    source: z 3\n";
+    expect(noticeSources(t)).toEqual([{ src: "x", ver: "1-1" }, { src: "z", ver: "3" }]);
+  });
+  it("common licence texts deduplicated by link target (C11-15)", () => {
+    const real = { GPL: "GPL-3", "GPL-3": "GPL-3", "LGPL-2.1": "LGPL-2.1" };
+    expect(dedupeByTarget(["GPL", "GPL-3", "LGPL-2.1"], (n) => real[n])).toEqual([["GPL", "GPL-3"], ["LGPL-2.1"]]);
+  });
+});
+
+describe("T-LIC-09 AppImage source package helpers (S-FUN-53, C11-16)", () => {
+  it("apt sources as deb-src", () => {
+    const deb822 = "Types: deb\nURIs: http://archive.ubuntu.com/ubuntu/\nSuites: resolute resolute-updates\nComponents: main\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n\n# off\nTypes: deb-src\nURIs: http://x/\nSuites: s\nComponents: main\n";
+    const r = debSrcSources([["ubuntu.sources", deb822], ["x.list", "# c\ndeb [arch=amd64 signed-by=/k.gpg] https://cli.example/p stable main\n"], ["ubuntu.sources.orig", "Types: deb\n"]]);
+    expect(r.map(([n]) => n)).toEqual(["ubuntu.sources", "x.list"]);
+    expect(r[0][1]).toContain("Types: deb-src\nURIs: http://archive.ubuntu.com/ubuntu/");
+    expect(r[0][1].match(/Types:/g).length).toBe(2);
+    expect(r[1][1]).toBe("deb-src [arch=amd64 signed-by=/k.gpg] https://cli.example/p stable main\n");
+  });
+  it("versions and .dsc file lists", () => {
+    expect(noEpoch("1:2.80.0-6ubuntu3")).toBe("2.80.0-6ubuntu3");
+    expect(noEpoch("2.0-1")).toBe("2.0-1");
+    const dsc = "Format: 3.0 (quilt)\nSource: x\nChecksums-Sha256:\n aaa 10 x_1.orig.tar.xz\n bbb 2 x_1-1.debian.tar.xz\nFiles:\n c 10 x_1.orig.tar.xz\n";
+    expect(dscFiles("x_1-1.dsc", dsc)).toEqual(["x_1-1.dsc", "x_1.orig.tar.xz", "x_1-1.debian.tar.xz"]);
+    expect(() => dscFiles("y.dsc", "Source: y\n")).toThrow(/no file list/);
+  });
+});
+

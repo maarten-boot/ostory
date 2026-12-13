@@ -20,10 +20,20 @@ describe("T-APP-01 AppStream metadata (S-FUN-52)", () => {
     expect(tag("name")[0]).toBe(conf.productName);
   });
 
-  it("newest release entry is the app version", () => {
-    const versions = [...xml.matchAll(/<release version="([^"]+)" date="(\d{4}-\d{2}-\d{2})"/g)].map((m) => m[1]);
-    expect(versions[0]).toBe(conf.version);
+  it("newest release entry is the app version (package.json, Cargo.toml too; C11-14)", () => {
+    const rel = [...xml.matchAll(/<release\b[^>]*>/g)].map((m) => m[0]);
+    const entries = rel.map((r) => ({ v: r.match(/version="([^"]+)"/)?.[1], d: r.match(/date="([^"]+)"/)?.[1] }));
+    expect(entries.length).toBeGreaterThan(0);
+    for (const e of entries) {
+      expect(e.d, e.v).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(Number.isNaN(Date.parse(e.d)), e.d).toBe(false);
+    }
+    const dates = entries.map((e) => e.d);
+    expect(dates).toEqual([...dates].sort().reverse()); // newest first
+    expect(entries[0].v).toBe(conf.version);
     expect(pkg.version).toBe(conf.version);
+    const cargo = readFileSync(resolve(root, "src-tauri/Cargo.toml"), "utf8");
+    expect(cargo.match(/^\[package\][^[]*?^version\s*=\s*"([^"]+)"/m)?.[1]).toBe(conf.version);
   });
 
   it("licence matches the project", () => {

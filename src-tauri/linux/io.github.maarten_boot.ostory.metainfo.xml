@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- AppStream metadata (S-FUN-52). Shipped as usr/share/metainfo/io.github.maarten_boot.ostory.metainfo.xml
-     in .deb/.rpm and as usr/share/metainfo/Ost-ory.appdata.xml in the AppImage (appimagetool looks for
-     <desktop file name>.appdata.xml). Release entries: newest first; version must match tauri.conf.json. -->
+     in .deb/.rpm/pacman (Tauri) and as usr/share/metainfo/io.github.maarten_boot.ostory.appdata.xml in the
+     AppImage, with the desktop file renamed to io.github.maarten_boot.ostory.desktop and the launchable
+     changed to match (scripts/appimage-notices.mjs). Release entries: newest first; version = app version. -->
 <component type="desktop-application">
   <id>io.github.maarten_boot.ostory</id>
   <name>Ost-ory</name>

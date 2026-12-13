@@ -116,7 +116,8 @@
   4. [x] T-LIC-03 Linux pass 2026-12-12 (.deb, AppImage); Windows after first alpha release, macOS waits (no Mac; user 2026-12-13).
   5. [x] Crosscheck-10 fixes C10-01..09 (2026-12-13): licence detection by content, URLs, COPYRIGHT map, workspace members, token hints, code-unit order, lockfile hash, versioned EMBEDDED, docs.
   6. [x] AppImage system-library notices (S-FUN-51, F-20): `scripts/appimage-notices.mjs` in `make release` (2026-12-13; checked on Ubuntu 26.04 VM). T-LIC-07 pass by user on the real build machine 2026-12-13.
-  7. [ ] F-20 decision before first public release: publish matching Debian source packages with each release, or a written offer. User 2026-12-13: "no need, the GitHub repo is public"; Claude: the repo holds only our own code, not the LGPL libraries' source → confirmation pending.
+  7. [x] F-20 decision (user 2026-12-13): LGPL requires source → source package `<AppImage>.sources.tar` on the same GitHub release (S-FUN-53, `scripts/appimage-sources.mjs`, C11-16).
+  8. [x] Crosscheck-2026-12-13-01 fixes C11-01..11, 13..16 (2026-12-13): current-version AppImage, path resolve, RUNPATH wording, flat-copy ties, notices copy restore, atomic replace, typelib/schema pruning, licence label, ID_LIKE, multiarch, symlink walk, metainfo content, comment, T-APP-01 Cargo.toml/dates, licence dedupe. T-LIC-10 VM pass (sources.tar 593 MiB, 98 source packages; 132 packages listed, was 208); [ ] user: `make release` on the build machine, open/save dialogs work.
 - [ ] AppStream metadata (S-FUN-52, user 2026-12-13: first): metainfo file + `bundle.category`; .deb/.rpm/pacman via Tauri `files`; AppImage via `scripts/appimage-notices.mjs` (appimagetool needs `<desktop name>.appdata.xml` = component id, fails on warnings, Tauri cannot rename the desktop file). T-APP-01/02/03 pass (2026-12-13, VM); user check on the build machine with the next `make release`. Screenshots later (GUI stable).
 - [ ] AppImage glibc baseline: an AppImage runs only on distros with glibc ≥ the build machine's (Ubuntu 24.04 build → 2.39). Decide oldest supported distro; build release AppImage there (container or CI runner) if older distros matter.
 - [ ] Distribution: binaries as GitHub Release assets (not GitHub Pages: no versions, size limits). Open (user): Pages landing page linking to Releases; listing in the AppImage catalogue (appimage.github.io, PR pointing at Releases; its CI runs the AppImage on an older distro and wants AppStream → needs the two items above); AppImage update info (`gh-releases-zsync`). User 2026-12-13: catalogue later.
@@ -130,5 +131,5 @@
 1. Crosscheck (S-PROC-07) incl. S-SEC check; resolve or explicitly override blockers (S-PROC-08, S-SEC-05).
 2. Move `[Unreleased]` in Changes.md to new version section.
 3. Version in `package.json`, `src-tauri/Cargo.toml`, `tauri.conf.json`; new `<release version=… date=…>` at the top of `src-tauri/linux/io.github.maarten_boot.ostory.metainfo.xml` (T-APP-01 fails otherwise); `make notices`.
-4. `make release` on the build machine (notices + AppStream into the AppImage, S-FUN-51/52).
-5. Tag release.
+4. `make release` on the build machine (notices + AppStream into the AppImage, source package; S-FUN-51..53).
+5. Tag release; upload to the GitHub release: .deb, .rpm, AppImage, `<AppImage>.THIRD-PARTY-NOTICES-APPIMAGE.txt`, `<AppImage>.sources.tar` (same release as the AppImage: LGPL/GPL source offer).
