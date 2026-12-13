@@ -106,7 +106,7 @@ jobs:
       # T-DEL-02 (S-FUN-57): move to the real OS trash (opt-in locally: it fills the user's trash)
       - name: cargo test (OS trash)
         working-directory: src-tauri
-        run: cargo test --locked -- --ignored trash::
+        run: cargo test --locked -- --ignored "trash::"
       # S-FUN-50: regenerated from this build's bundles + cargo tree for all release targets; must match the committed file.
       - name: THIRD-PARTY-NOTICES up to date
         if: runner.os == 'Linux'
