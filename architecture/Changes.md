@@ -51,6 +51,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - Delete items to the desktop trash (with sub-items, after confirmation) and a context menu on the tree (New item here, New sub-item, Delete; empty area: New item at top level) (S-FUN-57).
 - Zim-style item tree in all tabs: `X.md` + folder `X/` are one item with sub-items; "New item…" (same level) and "New sub-item…" (below the selected item) (S-FUN-56).
 - Project Export… (.zip / .tar.gz) and Import… (into a new folder, then opened) with checked unpacking and limits (S-FUN-55; crates zip 9.9.0, tar 0.4.46, flate2 1.1.11).
+- PDF export UI: **Export PDF…** button above the Story/Text tree and in the item context menu; save dialog, status line, Typst errors and warnings listed (S-FUN-14 step 6).
 - PDF export, story conversion: markdown and embeds of an item and its sub-items (tree order) → Typst markup, user text only as string literals (S-FUN-14 step 5; UI follows).
 - PDF export, Rust side: `pdf_export` compiles Typst markup with pictures to PDF (embedded fonts, no file or package access, A4), written via temp file + rename (S-FUN-14 step 4; UI follows).
 - Navigation guard: the app window only ever shows the app (dropped links/URLs are refused); preview links cannot be dragged (C12-03).

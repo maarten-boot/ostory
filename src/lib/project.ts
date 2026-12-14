@@ -183,9 +183,26 @@ export function exportName(root: string): string {
 export function isArchive(path: string): boolean { return ARCHIVE_EXT.test(path); }
 /** Save dialog start: `<name>.zip` next to the project folder (never inside it, S-FUN-55). */
 export function exportDefaultPath(root: string): string {
+  return besideRoot(root, exportName(root));
+}
+/** `file` in the folder that holds the project folder (dialog start for exports, never inside the project). */
+export function besideRoot(root: string, file: string): string {
   const cut = root.replace(/[\\/]+$/, "");
   const i = Math.max(cut.lastIndexOf("/"), cut.lastIndexOf("\\"));
-  return i > 0 ? cut.slice(0, i + 1) + exportName(root) : exportName(root);
+  return i > 0 ? cut.slice(0, i + 1) + file : file;
+}
+/** S-FUN-14 save dialog start: `<item name>.pdf` (its extension replaced) next to the project folder. */
+export function pdfDefaultPath(root: string, itemName: string): string {
+  const base = itemName.replace(/\.[^.]*$/, "") || itemName || "story";
+  return besideRoot(root, `${base}.pdf`);
+}
+/** Native save dialog for the PDF. The dialog confirmed replacing exactly the returned name; when the
+ *  backend appends `.pdf` it drops `overwrite` itself (`pdf::with_pdf_ext`). Null if cancelled or outside Tauri. */
+export async function pickPdfTarget(defaultPath: string): Promise<{ path: string; overwrite: boolean } | null> {
+  if (!isTauri()) return null;
+  const { save } = await import("@tauri-apps/plugin-dialog");
+  const r = await save({ title: "Export as PDF", defaultPath, filters: [{ name: "PDF document", extensions: ["pdf"] }] });
+  return typeof r === "string" ? { path: r, overwrite: true } : null;
 }
 
 const ARCHIVE_FILTERS = [

@@ -6,13 +6,15 @@
   import { onMount, tick } from "svelte";
   import { ALL_TABS, UNHIDEABLE, moveTab, normalize, setHidden, shiftTab, visibleTabs, type TabConfig, type TabName, type RawTabConfig } from "./lib/tabs";
   import { saveSettings, settingsPath, type Settings } from "./lib/settings";
-  import { addRecent, recentList, closeProject, createProject, newItemPath, newProjectFolder, dialogStart, openProject, pickFolder, projectTree, siblingFolder, siblingNodes, subFolder, deleteQuestion, deletePreview, isAtOrBelow, deleteItem, parentNodePath, type DeletePreview, pickExportTarget, pickArchive, exportProject, importProject, exportDefaultPath, saveProjectTabs, writeText, type ProjectInfo, type TreeNode } from "./lib/project";
+  import { addRecent, recentList, closeProject, createProject, newItemPath, newProjectFolder, dialogStart, openProject, pickFolder, projectTree, siblingFolder, siblingNodes, subFolder, deleteQuestion, deletePreview, isAtOrBelow, deleteItem, parentNodePath, type DeletePreview, pickExportTarget, pickArchive, exportProject, importProject, exportDefaultPath, pdfDefaultPath, pickPdfTarget, readBytes, readText, saveProjectTabs, writeText, type ProjectInfo, type TreeNode } from "./lib/project";
   import Tree from "./components/Tree.svelte";
   import TreeMenu, { type MenuItem } from "./components/TreeMenu.svelte";
   import { KIND_DIR, readProjectState, writeProjectState } from "./lib/session";
   import Editor from "./components/Editor.svelte";
   import ImageView from "./components/ImageView.svelte";
   import { isRaster } from "./lib/picture";
+  import { exportPdf } from "./lib/typst";
+  import { renderDiagram } from "./lib/diagram";
   import { DEFAULT_THEME, MIN_RATIO_FLOOR, PRESET_NAMES, applyTheme, clampRatio, normalizeTheme, themeFor, type PresetName, type ThemeConfig } from "./lib/theme";
 
   // Settings are loaded once in main.ts (before mount, so the theme applies before first paint).
@@ -233,6 +235,7 @@
     menu = { x, y, items: [
       { label: "New item here…", run: () => openNew("here", false) },
       { label: `New sub-item…${why}`, run: () => openNew("below", false), disabled: !!why },
+      ...(PDF_TABS.includes(active) ? [{ label: `Export “${n.name}” as PDF…`, run: () => void exportPdfOf(n), disabled: !!busy }] : []),
       { label: `Delete “${n.name}”…`, run: () => void askDelete(n) },
     ] };
   }
@@ -247,7 +250,7 @@
   }
 
   // S-FUN-55: export the open project as .zip/.tar.gz; import an archive into a new folder and open it.
-  let busy: "" | "Exporting…" | "Importing…" = $state("");
+  let busy: "" | "Exporting…" | "Importing…" | "Exporting PDF…" = $state("");
   let notice = $state("");
   async function exportArchive() {
     if (!project || busy || !(await editorFlushed())) return;
@@ -281,6 +284,28 @@
       // C13-04: the import worked even if opening the result does not
       try { await useProject(await openProject(r.root)); }
       catch (e) { warn(`Imported into ${r.root}, but it could not be opened: ${e}`); }
+    } finally { busy = ""; }
+  }
+  // S-FUN-14: the selected item and its sub-items (tree order) as one PDF; Story and Text tabs.
+  const PDF_TABS: TabName[] = ["Story", "Text"];
+  async function exportPdfOf(n: TreeNode | null | undefined) {
+    if (!project || busy) return;
+    if (!n) { warn("select an item to export as PDF"); return; }
+    if (!(await editorFlushed())) return;
+    let target: { path: string; overwrite: boolean } | null;
+    try { target = await pickPdfTarget(pdfDefaultPath(project.root, n.name)); }
+    catch (e) { warn(`save dialog failed: ${e}`); return; }
+    if (!target) return;
+    busy = "Exporting PDF…"; notice = "";
+    try {
+      const io = { readText: async (p: string) => (await readText(p)).content, readBytes, renderDiagram };
+      const { report, items } = await exportPdf(n, target.path, target.overwrite, io);
+      notice = `Exported ${items} item${items === 1 ? "" : "s"}, ${report.pages} page${report.pages === 1 ? "" : "s"} (${formatBytes(report.bytes)}) to ${report.path}`;
+      warn(...report.warnings.map((w) => `PDF: ${w}`));
+    } catch (e) {
+      // one line per Typst error (pdf.rs joins them with newlines)
+      const lines = String(e instanceof Error ? e.message : e).split("\n").filter((l) => l.trim());
+      warn(`PDF export failed: ${lines[0] ?? "unknown error"}`, ...lines.slice(1).map((l) => `PDF: ${l}`));
     } finally { busy = ""; }
   }
   function formatBytes(n: number): string {
@@ -444,6 +469,8 @@
             aria-disabled={!selected} title="New item below the selected item (sub-item)">New sub-item…</button>
           <button bind:this={deleteBar} onclick={() => askDelete(treeNodesFind(selected ?? ""))} aria-disabled={!selected}
             title="Move the selected item (and its sub-items) to the trash">Delete…</button>
+          {#if PDF_TABS.includes(active)}<button onclick={() => exportPdfOf(treeNodesFind(selected ?? ""))} aria-disabled={!selected || !!busy}
+            title="Export the selected item and its sub-items as one PDF">Export PDF…</button>{/if}
           <button onclick={() => treeTick++} title="Reload tree from disk">Refresh</button>
         </div>
         {#if pendingDelete}

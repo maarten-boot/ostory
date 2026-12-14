@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addRecent, recentList, parentPath, visibleRows, newProjectFolder, dialogStart, archiveTarget, exportTarget, exportName, exportDefaultPath, isArchive, type TreeNode } from "./project";
+import { addRecent, recentList, parentPath, visibleRows, newProjectFolder, dialogStart, archiveTarget, exportTarget, exportName, exportDefaultPath, pdfDefaultPath, isArchive, type TreeNode } from "./project";
 
 /** Folder-only item when `children` given, else a file item. */
 const n = (path: string, children?: TreeNode[]): TreeNode =>
@@ -155,6 +155,12 @@ describe("T-ARC-01 archive helpers (S-FUN-55)", () => {
     expect(exportDefaultPath("/home/u/stories/My Story")).toBe("/home/u/stories/My Story.zip");
     expect(exportDefaultPath("C:\\s\\x\\")).toBe("C:\\s\\x.zip");
     expect(exportDefaultPath("x")).toBe("x.zip");
+  });
+  it("PDF default path: item name with .pdf, next to the project folder (T-PDF-01)", () => {
+    expect(pdfDefaultPath("/home/u/stories/book", "Chapter 1.md")).toBe("/home/u/stories/Chapter 1.pdf");
+    expect(pdfDefaultPath("/home/u/stories/book/", "Part")).toBe("/home/u/stories/Part.pdf");
+    expect(pdfDefaultPath("C:\\s\\book", "a.b.markdown")).toBe("C:\\s\\a.b.pdf");
+    expect(pdfDefaultPath("x", "n.md")).toBe("n.pdf");
   });
   it("recognises archives", () => {
     expect(isArchive("a.tgz")).toBe(true);
