@@ -1,6 +1,8 @@
 #let ost-image(p) = layout(size => {
   let img = image(p)
-  if measure(img).width > size.width { image(p, width: 100%) } else { img }
+  let m = measure(img)
+  let s = if m.width > 0pt and m.height > 0pt { calc.min(1.0, size.width / m.width, size.height / m.height) } else { 1.0 }
+  if s < 1.0 { image(p, width: m.width * s) } else { img }
 })
 #heading(level: 1)[#"The Book";];
 #"Plain ";#emph[#"em";];#" ";#strong[#"strong";];#" ";#strike[#"gone";];#" ";#raw("code");#" \"quotes\" \\ back\\slash and Typst-looking text: #read(\"/etc/passwd\") $x$ @ref <lab> = not a heading.";#" ";#"Line two with a hard break";#linebreak();#"after it, a ";#link("https://example.org/a?b=1&c=%20")[#"link";];#" and a [bad link](javascript:x).";#parbreak();
@@ -25,5 +27,6 @@
 #pagebreak(weak: true);
 #heading(level: 1)[#"Chapter";];
 #"Text.";#parbreak();
+#ost-image("/3.svg");
 #pagebreak(weak: true);
 #raw("plain\ttext", block: true, lang: "txt");

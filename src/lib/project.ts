@@ -189,11 +189,12 @@ export function exportDefaultPath(root: string): string {
 export function besideRoot(root: string, file: string): string {
   const cut = root.replace(/[\\/]+$/, "");
   const i = Math.max(cut.lastIndexOf("/"), cut.lastIndexOf("\\"));
-  return i > 0 ? cut.slice(0, i + 1) + file : file;
+  return i >= 0 ? cut.slice(0, i + 1) + file : file; // C14-20: `/book` → `/<file>`
 }
-/** S-FUN-14 save dialog start: `<item name>.pdf` (its extension replaced) next to the project folder. */
-export function pdfDefaultPath(root: string, itemName: string): string {
-  const base = itemName.replace(/\.[^.]*$/, "") || itemName || "story";
+/** S-FUN-14 save dialog start: `<item name>.pdf` next to the project folder; a file item's extension is
+ *  replaced, a folder-only item keeps its whole name (C14-15: `v1.2` → `v1.2.pdf`). */
+export function pdfDefaultPath(root: string, itemName: string, isFile = true): string {
+  const base = (isFile ? itemName.replace(/(?<=.)\.[^.]*$/, "") : itemName) || "story";
   return besideRoot(root, `${base}.pdf`);
 }
 /** Native save dialog for the PDF. The dialog confirmed replacing exactly the returned name; when the

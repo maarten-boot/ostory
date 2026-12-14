@@ -182,14 +182,17 @@ function renderEmbed(md: Md, e: Embed | { error: string }, env: RenderEnv): stri
   return box(" embed-code", caption + code + out, e.path);
 }
 
+const targetsMd = createMarkdown();
+
 /** Embed targets of a document to fetch before rendering: item paths, and `src:<path>` for the source text of
  *  a text picture shown with show=code|both (S-FUN-48; a picture only shown as code is not drawn). */
 export function embedTargets(src: string): string[] {
   const out = new Set<string>();
-  for (const line of src.split("\n")) {
-    if (!line.trimStart().startsWith("@embed")) continue;
-    const e = parseEmbed(line);
-    if (!e || "error" in e) continue;
+  // C14-17: from the parsed tokens, so embeds inside lists and quotes are fetched too (same rule as rendering)
+  for (const t of targetsMd.parse(src, {})) {
+    if (t.type !== "ost_embed") continue;
+    const e = (t.meta as { embed: Embed | { error: string } }).embed;
+    if ("error" in e) continue;
     if (TEXT_EMBED_DIRS.includes(e.path.split("/")[0])) out.add(e.path);
     else if (isImage(e.path)) {
       if (pictureShowsImage(e)) out.add(e.path);

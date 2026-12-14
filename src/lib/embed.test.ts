@@ -65,6 +65,9 @@ describe("T-EMB-02 embed rendering (S-FUN-41)", () => {
     expect(embedTargets("@embed code/a.py#x\ntext\n@embed code/a.py#y\n@embed picture/p.svg\n@embed picture/d.drawio\n@embed ../bad\n  @embed text/n.md\n@embed picture/i.png\n@embed picture/m.mmd\n@embed picture/g.dot\n@embed picture/h.gv\n"))
       .toEqual(["code/a.py", "picture/p.svg", "text/n.md", "picture/i.png", "picture/m.mmd", "picture/g.dot", "picture/h.gv"]);
   });
+  it("embedTargets: embeds inside lists and quotes too, not inside code blocks (C14-17)", () => {
+    expect(embedTargets("- item\n\n  @embed code/l.py\n\n> @embed code/q.py\n\n```\n@embed code/fenced.py\n```\n")).toEqual(["code/l.py", "code/q.py"]);
+  });
 });
 
 describe("T-PIC-02 picture embeds (S-FUN-42)", () => {

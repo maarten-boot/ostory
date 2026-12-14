@@ -82,10 +82,13 @@ const note = (s: string) => `#block(stroke: 0.5pt, inset: 4pt, width: 100%)[#emp
 const errorBox = (s: string) => note(`⚠ ${s}`);
 const image = (name: string) => `#ost-image(${str("/" + name)});\n`;
 
-/** Helper definitions at the top of every body (code written here, never from user text). */
+/** Helper definitions at the top of every body (code written here, never from user text). Pictures keep
+ *  their size unless wider or taller than the space they are in; then they are scaled down to fit (C14-16). */
 export const PRELUDE = `#let ost-image(p) = layout(size => {
   let img = image(p)
-  if measure(img).width > size.width { image(p, width: 100%) } else { img }
+  let m = measure(img)
+  let s = if m.width > 0pt and m.height > 0pt { calc.min(1.0, size.width / m.width, size.height / m.height) } else { 1.0 }
+  if s < 1.0 { image(p, width: m.width * s) } else { img }
 })
 `;
 
@@ -167,7 +170,7 @@ function inline(tokens: Token[]): string {
         break;
       }
       case "link_close": out += "];"; break;
-      case "image": out += `#emph[${text(`[picture: ${t.content || String(t.attrGet("src") ?? "")}]`)}];`; break;
+      case "image": out += `#emph[${text(t.content ? `[picture: ${t.content}]` : "[picture]")}];`; break;
       default: if (t.content) out += text(t.content);
     }
   }
@@ -260,13 +263,14 @@ export function markdownToTypst(src: string, ctx: Ctx): string {
 
 // ---------- book ----------
 
-export interface BookItem { path: string; name: string; depth: number }
+/** `chapter`: index of the direct sub-item of the exported item this item belongs to (-1: the item itself). */
+export interface BookItem { path: string; name: string; depth: number; chapter: number }
 
 /** The exported item and its sub-items, recursively in tree order (S-FUN-56 `_order`); folder-only items add
- *  only their sub-items. `depth` 1 = direct sub-item (gets a page break). */
-export function bookItems(node: TreeNode, depth = 0): BookItem[] {
-  const own = node.file ? [{ path: node.path, name: node.name, depth }] : [];
-  return [...own, ...node.children.flatMap((c) => bookItems(c, depth + 1))];
+ *  only their sub-items. */
+export function bookItems(node: TreeNode, depth = 0, chapter = -1): BookItem[] {
+  const own = node.file ? [{ path: node.path, name: node.name, depth, chapter }] : [];
+  return [...own, ...node.children.flatMap((c, i) => bookItems(c, depth + 1, depth === 0 ? i : chapter))];
 }
 
 const isMd = (p: string) => /\.(md|markdown)$/i.test(p);
@@ -274,8 +278,9 @@ const isMd = (p: string) => /\.(md|markdown)$/i.test(p);
 /** Typst body for the book: prelude, then each item (markdown converted, other text as code). */
 export function bookToTypst(items: { item: BookItem; content: string | { error: string } }[], ctx: Ctx): string {
   let out = PRELUDE;
+  // Each direct sub-item (chapter) starts on a new page, also when it is a folder without own text (C14-13).
   items.forEach(({ item, content }, k) => {
-    if (k > 0 && item.depth === 1) out += "#pagebreak(weak: true);\n";
+    if (k > 0 && item.chapter !== items[k - 1].item.chapter) out += "#pagebreak(weak: true);\n";
     if (typeof content !== "string") out += errorBox(`${item.path}: ${content.error}`);
     else if (isMd(item.path)) out += markdownToTypst(content, ctx);
     else out += rawBlock(content, item.path.split(".").pop());
@@ -292,15 +297,27 @@ export interface Io {
 
 const msg = (e: unknown) => ({ error: e instanceof Error ? e.message : String(e) });
 
+/** Reads at once at most (C14-18: a big book must not start thousands of IPC calls together). */
+export const READ_PARALLEL = 16;
+
+/** `f` over `list` with at most `limit` running at a time; results in list order. */
+export async function mapLimit<T, R>(list: readonly T[], limit: number, f: (x: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(list.length);
+  let next = 0;
+  const worker = async () => { while (next < list.length) { const k = next++; out[k] = await f(list[k]); } };
+  await Promise.all(Array.from({ length: Math.min(limit, list.length) }, worker));
+  return out;
+}
+
 /** Read the book's items and their embeds (as the preview does: text fresh, diagrams drawn, raster bytes). */
 export async function gatherBook(node: TreeNode, io: Io): Promise<{ items: { item: BookItem; content: string | { error: string } }[]; sources: Map<string, PdfSource> }> {
   const list = bookItems(node);
-  const items = await Promise.all(list.map(async (item) => ({ item, content: await io.readText(item.path).catch(msg) })));
+  const items = await mapLimit(list, READ_PARALLEL, async (item) => ({ item, content: await io.readText(item.path).catch(msg) }));
   const sources = new Map<string, PdfSource>();
   const targets = new Set<string>();
   for (const { item, content } of items) if (typeof content === "string" && isMd(item.path)) embedTargets(content).forEach((t) => targets.add(t));
   // Embedded markdown is converted with nested = true: its own embeds are not expanded, so not fetched.
-  await Promise.all([...targets].map(async (t) => {
+  await mapLimit([...targets], READ_PARALLEL, async (t) => {
     let s: PdfSource;
     if (t.startsWith(SOURCE_KEY)) s = await io.readText(t.slice(SOURCE_KEY.length)).then((content) => ({ content }), msg);
     else {
@@ -310,7 +327,7 @@ export async function gatherBook(node: TreeNode, io: Io): Promise<{ items: { ite
           : io.readText(t).then((content) => ({ content }))).catch(msg);
     }
     sources.set(t, s);
-  }));
+  });
   return { items, sources };
 }
 
@@ -330,11 +347,15 @@ export function pdfRequest(target: string, overwrite: boolean, source: string, p
   return body;
 }
 
+/** C14-12: a folder without text anywhere below it gives no PDF (checked before the save dialog). */
+export const nothingToExport = (node: TreeNode) => `“${node.name}” has no text to export`;
+
 export interface PdfReport { path: string; pages: number; bytes: number; warnings: string[] }
 
 /** Whole export of `node` to `target`: gather, convert, compile in Rust. Returns the report and item count. */
 export async function exportPdf(node: TreeNode, target: string, overwrite: boolean, io: Io): Promise<{ report: PdfReport; items: number }> {
   if (!isTauri()) throw new Error("PDF export needs the desktop app (not running in Tauri)");
+  if (!bookItems(node).length) throw new Error(nothingToExport(node));
   const { items, sources } = await gatherBook(node, io);
   const pictures = new Pictures();
   const source = bookToTypst(items, { sources, pictures });

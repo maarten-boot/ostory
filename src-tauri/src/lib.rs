@@ -71,6 +71,16 @@ fn user_dir(app: &AppHandle, dir: &str) -> Result<PathBuf, String> {
     Ok(p)
 }
 
+/// C14-04: a path a native dialog returned: taken exactly (no trimming, no `~`), must be absolute,
+/// so the file written is the one the user confirmed.
+fn dialog_path(p: &str) -> Result<PathBuf, String> {
+    let path = PathBuf::from(p);
+    if !path.is_absolute() {
+        return Err(format!("path must be absolute: {p:?}"));
+    }
+    Ok(path)
+}
+
 fn root_of(cur: &State<Current>) -> Result<PathBuf, String> {
     cur.0
         .lock()
@@ -198,13 +208,12 @@ async fn project_delete(
 /// Export the open project to `target` (.zip / .tar.gz, picked in a save dialog).
 #[tauri::command]
 async fn project_export(
-    app: AppHandle,
     cur: State<'_, Current>,
     target: String,
     overwrite: bool,
 ) -> Result<archive::Report, String> {
     let root = root_of(&cur)?;
-    let target = user_dir(&app, &target)?;
+    let target = dialog_path(&target)?;
     blocking(move || archive::export(&root, &target, overwrite)).await
 }
 
@@ -212,7 +221,6 @@ async fn project_export(
 /// target. Raw body (see `pdf::parse`): pictures travel as bytes, not as JSON number arrays.
 #[tauri::command]
 async fn pdf_export(
-    app: AppHandle,
     cur: State<'_, Current>,
     request: tauri::ipc::Request<'_>,
 ) -> Result<pdf::Report, String> {
@@ -221,7 +229,7 @@ async fn pdf_export(
     };
     let job = pdf::parse(body)?;
     let root = root_of(&cur)?;
-    let target = user_dir(&app, &job.target)?;
+    let target = dialog_path(&job.target)?;
     blocking(move || pdf::export(&root, &target, job)).await
 }
 
@@ -238,7 +246,7 @@ async fn project_import(
     archive: String,
     parent: String,
 ) -> Result<ImportInfo, String> {
-    let a = user_dir(&app, &archive)?;
+    let a = dialog_path(&archive)?;
     let p = user_dir(&app, &parent)?;
     let (root, report) = blocking(move || archive::import(&a, &p)).await?;
     Ok(ImportInfo {

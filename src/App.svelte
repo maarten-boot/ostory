@@ -13,7 +13,7 @@
   import Editor from "./components/Editor.svelte";
   import ImageView from "./components/ImageView.svelte";
   import { isRaster } from "./lib/picture";
-  import { exportPdf } from "./lib/typst";
+  import { bookItems, exportPdf, nothingToExport } from "./lib/typst";
   import { renderDiagram } from "./lib/diagram";
   import { DEFAULT_THEME, MIN_RATIO_FLOOR, PRESET_NAMES, applyTheme, clampRatio, normalizeTheme, themeFor, type PresetName, type ThemeConfig } from "./lib/theme";
 
@@ -252,14 +252,17 @@
   // S-FUN-55: export the open project as .zip/.tar.gz; import an archive into a new folder and open it.
   let busy: "" | "Exporting…" | "Importing…" | "Exporting PDF…" = $state("");
   let notice = $state("");
+  // C14-14: `busy` is set before saving and the dialogs, so a second click or key press cannot start another job.
   async function exportArchive() {
-    if (!project || busy || !(await editorFlushed())) return;
-    let target: { path: string; overwrite: boolean } | null;
-    try { target = await pickExportTarget(exportDefaultPath(project.root)); }
-    catch (e) { warn(`save dialog failed: ${e}`); return; }
-    if (!target) return;
-    busy = "Exporting…"; notice = "";
+    if (!project || busy) return;
+    busy = "Exporting…";
     try {
+      if (!(await editorFlushed())) return;
+      let target: { path: string; overwrite: boolean } | null;
+      try { target = await pickExportTarget(exportDefaultPath(project.root)); }
+      catch (e) { warn(`save dialog failed: ${e}`); return; }
+      if (!target) return;
+      notice = "";
       const r = await exportProject(target.path, target.overwrite);
       notice = `Exported ${r.files} files (${formatBytes(r.bytes)}) to ${target.path}`;
       warn(...r.warnings.map((w) => `export: ${w}`));
@@ -267,16 +270,18 @@
     finally { busy = ""; }
   }
   async function importArchive() {
-    if (busy || !(await editorFlushed())) return;
-    let archive: string | null, parent: string | null;
+    if (busy) return;
+    busy = "Importing…";
     try {
-      archive = await pickArchive();
-      if (!archive) return;
-      parent = await pickFolder("Folder to import the project into (a new folder is created in it)");
-    } catch (e) { warn(`dialog failed: ${e}`); return; }
-    if (!parent) return;
-    busy = "Importing…"; notice = "";
-    try {
+      if (!(await editorFlushed())) return;
+      let archive: string | null, parent: string | null;
+      try {
+        archive = await pickArchive();
+        if (!archive) return;
+        parent = await pickFolder("Folder to import the project into (a new folder is created in it)");
+      } catch (e) { warn(`dialog failed: ${e}`); return; }
+      if (!parent) return;
+      notice = "";
       let r: Awaited<ReturnType<typeof importProject>>;
       try { r = await importProject(archive, parent); } catch (e) { warn(`import failed: ${e}`); return; }
       warn(...r.report.warnings.map((w) => `import: ${w}`));
@@ -291,13 +296,16 @@
   async function exportPdfOf(n: TreeNode | null | undefined) {
     if (!project || busy) return;
     if (!n) { warn("select an item to export as PDF"); return; }
-    if (!(await editorFlushed())) return;
-    let target: { path: string; overwrite: boolean } | null;
-    try { target = await pickPdfTarget(pdfDefaultPath(project.root, n.name)); }
-    catch (e) { warn(`save dialog failed: ${e}`); return; }
-    if (!target) return;
-    busy = "Exporting PDF…"; notice = "";
+    if (!bookItems(n).length) { warn(nothingToExport(n)); return; } // C14-12
+    busy = "Exporting PDF…";
     try {
+      if (!(await editorFlushed())) return;
+      let target: { path: string; overwrite: boolean } | null;
+      try { target = await pickPdfTarget(pdfDefaultPath(project.root, n.name, n.file)); }
+      catch (e) { warn(`save dialog failed: ${e}`); return; }
+      if (!target) return;
+      notice = "";
+      warnings = warnings.filter((w) => !w.startsWith("PDF")); // C14-19: messages of an earlier export
       const io = { readText: async (p: string) => (await readText(p)).content, readBytes, renderDiagram };
       const { report, items } = await exportPdf(n, target.path, target.overwrite, io);
       notice = `Exported ${items} item${items === 1 ? "" : "s"}, ${report.pages} page${report.pages === 1 ? "" : "s"} (${formatBytes(report.bytes)}) to ${report.path}`;

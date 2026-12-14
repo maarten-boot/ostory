@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookItems, bookToTypst, gatherBook, markdownToTypst, pdfLink, pdfRequest, Pictures, PRELUDE, str, type Ctx, type Io, type PdfSource } from "./typst";
+import { bookItems, bookToTypst, gatherBook, mapLimit, markdownToTypst, nothingToExport, pdfLink, pdfRequest, Pictures, PRELUDE, str, type Ctx, type Io, type PdfSource } from "./typst";
 import type { TreeNode } from "./project";
 
 const ctx = (sources: Record<string, PdfSource> = {}): Ctx => ({ sources: new Map(Object.entries(sources)), pictures: new Pictures() });
@@ -18,6 +18,35 @@ describe("T-PDF-01 Typst string literals (S-FUN-14)", () => {
       // the whole text is one literal: nothing in it is parsed as Typst
       expect(conv(evil)).toBe(`#${str(evil)};#parbreak();\n`);
     }
+  });
+});
+
+/** The markup with every string literal removed: what Typst parses as code. */
+const codeOnly = (out: string) => out.replace(/"(?:[^"\\]|\\.)*"/g, '""');
+
+describe("T-PDF-01 user text never becomes Typst code (C14-23)", () => {
+  const evil = 'EVIL #read("/etc/passwd") ]; #panic() #[ $x$ @l <l> \\ " \u2028 `';
+  const cases: Record<string, string> = {
+    heading: `## ${evil}`,
+    "heading with marks": `# *${evil}* **${evil}**`,
+    "link text and target": `[${evil}](https://e.org/EVIL") [x](https://e.org/a"EVIL)`,
+    "table cells": `| ${evil} | b |\n|:-|-:|\n| ${evil} | EVIL\u2028x |`,
+    "code info string": "```EVIL\" lang\n" + evil + "\n```",
+    "code info like a language": "```EVIL\n" + evil + "\n```",
+    "nested lists and quotes": `- > - ${evil}\n  > 1. ${evil}`,
+    "inline code": "`" + evil.replace(/`/g, "") + "`",
+    "raw html": `<div onclick="EVIL">${evil}</div>`,
+    "embed errors": "@embed ../EVIL\n\n@embed code/EVIL.py#EVIL show=output",
+  };
+  for (const [name, src] of Object.entries(cases)) {
+    it(name, () => {
+      const out = conv(src, { "code/EVIL.py": { content: "EVIL" } });
+      expect(out).toContain("EVIL");
+      expect(codeOnly(out), out).not.toContain("EVIL");
+    });
+  }
+  it("U+2028 in a table cell is an escape inside the literal", () => {
+    expect(conv("| a\u2028b |\n|-|\n| c |")).toContain('"a\\u{2028}b"');
   });
 });
 
@@ -46,6 +75,7 @@ describe("T-PDF-01 markdown → Typst mapping", () => {
     expect(conv("[x](ftp://h/f)")).toBe('#[#"x";];#parbreak();\n');
     expect(conv("[x](file:///etc/passwd)")).not.toContain("#link");
     expect(conv("![alt](pic.png)")).toBe('#emph[#"[picture: alt]";];#parbreak();\n');
+    expect(conv("![](https://e.org/p.png)")).toBe('#emph[#"[picture]";];#parbreak();\n'); // C14-21: no URL
     expect(pdfLink("https://e.org/%zz")).toBeNull();
     expect(pdfLink("https://e.org/a b")).toBeNull();
     expect(pdfLink("http:///x")).toBeNull();
@@ -110,9 +140,33 @@ describe("T-PDF-01 book in tree order (S-FUN-56)", () => {
     const items = bookItems(BOOK).map((item) => ({ item, content: item.path.endsWith("Ch3.md") ? { error: "gone" } : `# ${item.name}` }));
     const out = bookToTypst(items, ctx());
     expect(out.startsWith(PRELUDE)).toBe(true);
-    expect(out.match(/#pagebreak\(weak: true\);/g)).toHaveLength(2);
+    // before Ch1, before Ch2 (its folder-only chapter "Part" has no text, C14-13), before Ch3
+    expect(out.match(/#pagebreak\(weak: true\);/g)).toHaveLength(3);
+    expect(out).toMatch(/#pagebreak\(weak: true\);\n#heading\(level: 1\)\[#"Ch2.md";\];/);
     expect(out).toContain('#raw("# p2.txt", block: true, lang: "txt");');
     expect(out).toContain("⚠ story/Book/Ch3.md: gone");
+  });
+  it("a folder without text below it has nothing to export (C14-12)", () => {
+    const empty = node("story/Empty", [node("story/Empty/Sub", [], false)], false);
+    expect(bookItems(empty)).toEqual([]);
+    expect(nothingToExport(empty)).toBe("“Empty” has no text to export");
+  });
+  it("page break before the first text of each direct sub-item, also below a folder-only one (C14-13)", () => {
+    expect(bookItems(BOOK).map((b) => b.chapter)).toEqual([-1, 0, 0, 0, 1, 2]);
+    const folderRoot = node("story/Book", [node("story/Book/A.md"), node("story/Book/B.md")], false);
+    const out = bookToTypst(bookItems(folderRoot).map((item) => ({ item, content: "x" })), ctx());
+    expect(out.match(/#pagebreak/g)).toHaveLength(1); // before B, none before the first text
+  });
+  it("reads at most READ_PARALLEL at a time, results in order (C14-18)", async () => {
+    let running = 0, most = 0;
+    const r = await mapLimit([...Array(50).keys()], 16, async (x) => {
+      running++; most = Math.max(most, running);
+      await new Promise((res) => setTimeout(res, 1));
+      running--; return x * 2;
+    });
+    expect(most).toBe(16);
+    expect(r).toEqual([...Array(50).keys()].map((x) => x * 2));
+    expect(await mapLimit([], 16, async (x) => x)).toEqual([]);
   });
   it("gathers items and embeds through the injected io (diagram drawn, raster as bytes, source text)", async () => {
     const files: Record<string, string> = {
@@ -214,13 +268,14 @@ describe("T-PDF-01 golden sample for the Rust compile test", () => {
       "picture/box.svg": { content: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="#888"/></svg>' },
       "src:picture/box.svg": { content: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="#888"/></svg>' },
       "picture/flow.mmd": { svg: '<svg xmlns="http://www.w3.org/2000/svg" width="3000" height="100"><text x="10" y="50">wide</text></svg>' },
+      "picture/tall.svg": { content: '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="6000"><rect width="60" height="6000" fill="#888"/></svg>' },
       "code/run.py": { content: "import x\n# ost:begin part\nprint('part')\n# ost:end\n" },
       "story/other.md": { content: "Embedded *markdown*.\n\n@embed code/run.py" },
     });
     const items = [
-      { item: { path: "story/Book.md", name: "Book.md", depth: 0 }, content: SAMPLE_MD },
-      { item: { path: "story/Book/Ch.md", name: "Ch.md", depth: 1 }, content: "# Chapter\n\nText." },
-      { item: { path: "story/Book/notes.txt", name: "notes.txt", depth: 1 }, content: "plain\ttext\n" },
+      { item: { path: "story/Book.md", name: "Book.md", depth: 0, chapter: -1 }, content: SAMPLE_MD },
+      { item: { path: "story/Book/Ch.md", name: "Ch.md", depth: 1, chapter: 0 }, content: "# Chapter\n\nText.\n\n@embed picture/tall.svg" },
+      { item: { path: "story/Book/notes.txt", name: "notes.txt", depth: 1, chapter: 1 }, content: "plain\ttext\n" },
     ];
     const source = bookToTypst(items, c);
     const files = Object.fromEntries(c.pictures.files.map((f) => [f.name, f.data]));

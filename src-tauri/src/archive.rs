@@ -44,6 +44,89 @@ impl Drop for TempPath {
     }
 }
 
+/// C14-10: a path as the user knows it (Windows: canonical paths carry `\\?\`, dropped for display).
+pub(crate) fn shown(p: &Path) -> String {
+    let s = p.display().to_string();
+    match s.strip_prefix(r"\\?\UNC\") {
+        Some(rest) => format!(r"\\{rest}"),
+        None => s.strip_prefix(r"\\?\").map(str::to_string).unwrap_or(s),
+    }
+}
+
+/// C14-07: make a rename in `dir` durable (Unix; Windows has no folder handle sync). Best effort:
+/// the file itself is already synced.
+pub(crate) fn sync_dir(dir: Option<&Path>) {
+    #[cfg(unix)]
+    if let Some(d) = dir {
+        let _ = File::open(d).and_then(|f| f.sync_all());
+    }
+    #[cfg(not(unix))]
+    let _ = dir;
+}
+
+/// C14-02: rename that fails when `to` exists (Linux `renameat2(RENAME_NOREPLACE)`; elsewhere a
+/// last check right before the rename).
+fn rename_noreplace(from: &Path, to: &Path) -> io::Result<()> {
+    #[cfg(target_os = "linux")]
+    {
+        use std::ffi::CString;
+        use std::os::unix::ffi::OsStrExt;
+        let c = |p: &Path| {
+            CString::new(p.as_os_str().as_bytes())
+                .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "NUL in path"))
+        };
+        let (a, b) = (c(from)?, c(to)?);
+        // SAFETY: both are valid NUL-terminated paths for the duration of the call.
+        let r = unsafe {
+            libc::renameat2(
+                libc::AT_FDCWD,
+                a.as_ptr(),
+                libc::AT_FDCWD,
+                b.as_ptr(),
+                libc::RENAME_NOREPLACE,
+            )
+        };
+        if r == 0 {
+            return Ok(());
+        }
+        let e = io::Error::last_os_error();
+        // file systems without RENAME_NOREPLACE: fall through to the checked rename
+        if !matches!(e.raw_os_error(), Some(libc::EINVAL) | Some(libc::ENOSYS)) {
+            return Err(e);
+        }
+    }
+    if fs::symlink_metadata(to).is_ok() {
+        return Err(io::ErrorKind::AlreadyExists.into());
+    }
+    fs::rename(from, to)
+}
+
+/// C14-02/07: move a finished temporary file to `dest`. Without `overwrite` an existing `dest` is
+/// never replaced, also when it appeared after `export_target` checked (a long compile): hard link
+/// (fails when `dest` exists), on file systems without links a no-replace rename. Folder synced.
+pub(crate) fn publish(tmp: &TempPath, dest: &Path, overwrite: bool) -> Result<(), String> {
+    let exists = || format!("{} already exists; choose another name", shown(dest));
+    if overwrite {
+        fs::rename(&tmp.path, dest).map_err(|e| format!("rename: {e}"))?;
+    } else {
+        match fs::hard_link(&tmp.path, dest) {
+            Ok(()) => {
+                let _ = fs::remove_file(&tmp.path);
+            }
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => return Err(exists()),
+            Err(_) => rename_noreplace(&tmp.path, dest).map_err(|e| {
+                if e.kind() == io::ErrorKind::AlreadyExists {
+                    exists()
+                } else {
+                    format!("rename: {e}")
+                }
+            })?,
+        }
+    }
+    sync_dir(dest.parent());
+    Ok(())
+}
+
 /// Unique hidden name for a temporary file or folder in a user folder (C13-06).
 pub(crate) fn temp_name(what: &str) -> String {
     let stamp = SystemTime::now()
@@ -328,7 +411,7 @@ pub(crate) fn export_target(
     if !overwrite && fs::symlink_metadata(&dest).is_ok() {
         return Err(format!(
             "{} already exists; choose another name",
-            dest.display()
+            shown(&dest)
         ));
     }
     Ok(dest)
@@ -375,7 +458,7 @@ pub fn export(root: &Path, target: &Path, overwrite: bool) -> Result<Report, Str
         Format::Zip => write_zip(f, &top, top_time, &items, &mut report)?,
         Format::TarGz => write_targz(f, &top, top_time, &items, &mut report)?,
     }
-    fs::rename(&tmp.path, &dest).map_err(|e| format!("rename: {e}"))?;
+    publish(&tmp, &dest, overwrite)?;
     Ok(report)
 }
 

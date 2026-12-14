@@ -5,6 +5,7 @@
 <script lang="ts">
   // S-FUN-57: context menu of the item tree (own HTML menu: the webview's menu stays blocked, S-UI-15).
   // WAI-ARIA menu: Up/Down/Home/End move, Enter/Space run, Escape/Tab close; focus returns to the opener.
+  // Disabled entries stay focusable (APG default: screen reader users learn they exist), never run (C14-22).
   import { onMount, tick } from "svelte";
 
   let { items, x, y, label, onclose }: { items: MenuItem[]; x: number; y: number; label: string; onclose: () => void } = $props();
@@ -57,13 +58,13 @@
   {#each items as it, i}
     <div role="menuitem" tabindex="-1" aria-disabled={it.disabled ? "true" : undefined}
       class:disabled={it.disabled} onclick={() => run(i)} onkeydown={() => {}} onpointerenter={() => { if (!it.disabled) void focusItem(i); }}
-    >{it.label}</div>
+      title={it.label}>{it.label}</div>
   {/each}
 </div>
 
 <style>
-  .menu { position: fixed; z-index: 10; min-width: 12em; padding: 3px 0; background: var(--bg-panel); color: var(--fg); border: 1px solid var(--border); box-shadow: 0 2px 6px rgb(0 0 0 / 25%); }
-  [role="menuitem"] { padding: 4px 12px; cursor: pointer; white-space: nowrap; }
+  .menu { position: fixed; z-index: 10; min-width: 12em; max-width: min(40em, 90vw); padding: 3px 0; background: var(--bg-panel); color: var(--fg); border: 1px solid var(--border); box-shadow: 0 2px 6px rgb(0 0 0 / 25%); }
+  [role="menuitem"] { padding: 4px 12px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   [role="menuitem"]:focus { outline: none; background: var(--bg-selected); color: var(--fg-selected); }
   [role="menuitem"].disabled { color: var(--fg-muted); cursor: default; }
 </style>

@@ -159,6 +159,13 @@ describe("T-ARC-01 archive helpers (S-FUN-55)", () => {
   it("PDF default path: item name with .pdf, next to the project folder (T-PDF-01)", () => {
     expect(pdfDefaultPath("/home/u/stories/book", "Chapter 1.md")).toBe("/home/u/stories/Chapter 1.pdf");
     expect(pdfDefaultPath("/home/u/stories/book/", "Part")).toBe("/home/u/stories/Part.pdf");
+    // C14-15: folder-only items keep dots in their name; a dot-file name keeps its name
+    expect(pdfDefaultPath("/home/u/stories/book", "v1.2", false)).toBe("/home/u/stories/v1.2.pdf");
+    expect(pdfDefaultPath("/home/u/stories/book", "v1.2.md")).toBe("/home/u/stories/v1.2.pdf");
+    expect(pdfDefaultPath("/home/u/stories/book", ".hidden")).toBe("/home/u/stories/.hidden.pdf");
+    // C14-20: project folder directly below the root
+    expect(pdfDefaultPath("/book", "Ch.md")).toBe("/Ch.pdf");
+    expect(pdfDefaultPath("C:\\book", "Ch.md")).toBe("C:\\Ch.pdf");
     expect(pdfDefaultPath("C:\\s\\book", "a.b.markdown")).toBe("C:\\s\\a.b.pdf");
     expect(pdfDefaultPath("x", "n.md")).toBe("n.pdf");
   });

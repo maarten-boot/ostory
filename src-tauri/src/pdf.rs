@@ -5,10 +5,11 @@
 //! anything outside the request.
 
 use std::collections::HashMap;
-use std::fs::{self, OpenOptions};
+use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::LazyLock;
+use std::sync::atomic::{AtomicU16, Ordering};
+use std::sync::{LazyLock, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
@@ -20,7 +21,7 @@ use typst::utils::LazyHash;
 use typst::{Library, LibraryExt, World, WorldExt};
 use typst_layout::PagedDocument;
 
-use crate::archive::{civil_from_days, export_target, temp_name, TempPath};
+use crate::archive::{civil_from_days, export_target, publish, shown, temp_name, TempPath};
 
 /// Limits (Spec S-FUN-14).
 pub const MAX_SOURCE: usize = 64 * 1024 * 1024;
@@ -29,8 +30,21 @@ pub const MAX_FILES_TOTAL: u64 = 512 * 1024 * 1024;
 /// `<n>.<ext>` with n below this, so repeated exports reuse the same ids.
 pub const MAX_FILES: usize = 4096;
 const EXTS: [&str; 6] = ["svg", "png", "jpg", "jpeg", "gif", "webp"];
-/// Header of a request is JSON; bounded apart from the source it carries.
-const MAX_HEADER: usize = MAX_SOURCE + 1024 * 1024;
+/// Header of a request is JSON; bounded apart from the source it carries. C14-06: room for the
+/// worst JSON escaping of a source at its limit (`\u00XX`, 6 bytes per byte), so the source limit
+/// decides and gives its own message.
+const MAX_HEADER: usize = 6 * MAX_SOURCE + 1024 * 1024;
+/// C14-01: Typst interns every path it meets for the life of the process and panics past 65 535
+/// ids while holding the interner lock (every later export would panic too). Paths in the source
+/// stop the compile at the first missing file, but each `<image href>` inside an SVG is interned
+/// before it is looked up, with no error: SVG image elements per request are limited, and file
+/// ids above `ID_LIMIT` are refused (that export fails, the next ones are refused up front).
+pub const MAX_SVG_IMAGES: usize = 1024;
+const ID_LIMIT: u16 = 60_000;
+/// Highest file id the World was asked for in this process.
+static HIGH_ID: AtomicU16 = AtomicU16::new(0);
+/// C14-09: one PDF export at a time (each takes a big stack and its pictures in memory).
+static EXPORTING: Mutex<()> = Mutex::new(());
 /// Typst recurses on nesting (deep lists or quotes in markdown): compile on a big stack.
 const STACK: usize = 256 * 1024 * 1024;
 
@@ -97,6 +111,24 @@ pub fn check_file_name(name: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Number of `<image` elements (also with a namespace prefix, `<svg:image`) in SVG bytes.
+pub fn svg_images(data: &[u8]) -> usize {
+    let mut n = 0;
+    for (i, _) in data.iter().enumerate().filter(|(_, &b)| b == b'<') {
+        let rest = &data[i + 1..];
+        let name_end = rest
+            .iter()
+            .position(|b| !(b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.' | b':')))
+            .unwrap_or(rest.len());
+        let name = &rest[..name_end];
+        let local = name.rsplit(|&b| b == b':').next().unwrap_or(name);
+        if local.eq_ignore_ascii_case(b"image") {
+            n += 1;
+        }
+    }
+    n
+}
+
 /// Raw body: u32 little-endian header length, JSON header, then the file bytes back to back.
 pub fn parse(body: &[u8]) -> Result<Job, String> {
     let len = body
@@ -133,12 +165,21 @@ pub fn parse(body: &[u8]) -> Result<Job, String> {
     }
     let mut files = Vec::with_capacity(h.files.len());
     let mut seen = std::collections::HashSet::new();
+    let mut svg_imgs = 0;
     for f in h.files {
         check_file_name(&f.name)?;
         if !seen.insert(f.name.clone()) {
             return Err(format!("picture {:?} given twice", f.name));
         }
         let (data, tail) = rest.split_at(f.size as usize);
+        if f.name.ends_with(".svg") {
+            svg_imgs += svg_images(data);
+            if svg_imgs > MAX_SVG_IMAGES {
+                return Err(format!(
+                    "the diagrams and SVG pictures hold too many embedded images (limit {MAX_SVG_IMAGES})"
+                ));
+            }
+        }
         files.push((f.name, data.to_vec()));
         rest = tail;
     }
@@ -171,7 +212,11 @@ fn file_id(path: &str) -> FileId {
 /// Date at `now` (seconds since 1970, UTC) shifted by `shift` seconds (Typst `today(offset:)`;
 /// without an offset the UTC date: no time-zone data in the app).
 fn date_at(now: i64, shift: i64) -> Option<Datetime> {
-    let (y, m, d) = civil_from_days((now + shift).div_euclid(86_400));
+    // C14-08: a huge `today(offset:)` gives none, never an overflow (±34 000 years is plenty)
+    let t = now
+        .checked_add(shift)
+        .filter(|t| t.unsigned_abs() < 1 << 40)?;
+    let (y, m, d) = civil_from_days(t.div_euclid(86_400));
     Datetime::from_ymd(i32::try_from(y).ok()?, m as u8, d as u8)
 }
 
@@ -204,6 +249,17 @@ impl StoryWorld {
             files,
             now,
         }
+    }
+
+    /// C14-01: ids above the limit are refused (see `ID_LIMIT`).
+    fn spent(id: FileId) -> Option<FileError> {
+        let n = id.into_raw().get();
+        HIGH_ID.fetch_max(n, Ordering::Relaxed);
+        (n > ID_LIMIT).then(|| {
+            FileError::Other(Some(
+                "too many file paths in this session; restart the app to export again".into(),
+            ))
+        })
     }
 
     fn denied(id: FileId) -> FileError {
@@ -262,6 +318,9 @@ impl World for StoryWorld {
         self.main
     }
     fn source(&self, id: FileId) -> FileResult<Source> {
+        if let Some(e) = Self::spent(id) {
+            return Err(e);
+        }
         self.sources.get(&id).cloned().ok_or_else(|| {
             if self.files.contains_key(&id) {
                 FileError::NotSource
@@ -271,6 +330,9 @@ impl World for StoryWorld {
         })
     }
     fn file(&self, id: FileId) -> FileResult<Bytes> {
+        if let Some(e) = Self::spent(id) {
+            return Err(e);
+        }
         if let Some(s) = self.sources.get(&id) {
             return Ok(Bytes::from_string(s.clone()));
         }
@@ -280,6 +342,7 @@ impl World for StoryWorld {
         FONTS.1.get(index).cloned()
     }
     fn today(&self, offset: Option<typst::foundations::Duration>) -> Option<Datetime> {
+        // `as` saturates for huge or NaN values (NaN → 0)
         date_at(self.now, offset.map(|o| o.seconds() as i64).unwrap_or(0))
     }
 }
@@ -291,7 +354,35 @@ pub fn compile(
     files: Vec<(String, Vec<u8>)>,
     now: SystemTime,
 ) -> Result<(usize, Vec<u8>, Vec<String>), String> {
+    if HIGH_ID.load(Ordering::Relaxed) > ID_LIMIT {
+        return Err("too many file paths in this session; restart the app to export again".into());
+    }
     let run = move || {
+        let r = compile_now(source, files, now);
+        // C14-03: Typst's memo cache is process-wide; drop what this export left (as Typst's CLI)
+        typst::comemo::evict(0);
+        r
+    };
+    on_big_stack(run)?
+}
+
+/// Run `f` on an own thread with a big stack; a panic becomes an error.
+fn on_big_stack<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
+    std::thread::Builder::new()
+        .name("pdf-export".into())
+        .stack_size(STACK)
+        .spawn(f)
+        .map_err(|e| format!("PDF export thread: {e}"))?
+        .join()
+        .map_err(|_| "PDF export failed (internal error in the Typst library)".to_string())
+}
+
+fn compile_now(
+    source: String,
+    files: Vec<(String, Vec<u8>)>,
+    now: SystemTime,
+) -> Result<(usize, Vec<u8>, Vec<String>), String> {
+    {
         let world = StoryWorld::new(source, files, now);
         let warned = typst::compile::<PagedDocument>(&world);
         let mut warnings: Vec<String> = warned.warnings.iter().map(|d| world.describe(d)).collect();
@@ -325,14 +416,7 @@ pub fn compile(
                 .join("\n")
         })?;
         Ok((doc.pages().len(), pdf, warnings))
-    };
-    std::thread::Builder::new()
-        .name("pdf-export".into())
-        .stack_size(STACK)
-        .spawn(run)
-        .map_err(|e| format!("PDF export thread: {e}"))?
-        .join()
-        .map_err(|_| "PDF export failed (internal error in the Typst library)".to_string())?
+    }
 }
 
 /// `.pdf` appended when the name lacks it (any case); then the target is no longer the name the
@@ -346,13 +430,25 @@ pub fn with_pdf_ext(target: &Path, overwrite: bool) -> (PathBuf, bool) {
         (target.to_path_buf(), overwrite)
     } else {
         let mut s = target.as_os_str().to_owned();
-        s.push(".pdf");
+        // `book.` → `book.pdf`, not `book..pdf`
+        s.push(if s.to_string_lossy().ends_with('.') {
+            "pdf"
+        } else {
+            ".pdf"
+        });
         (PathBuf::from(s), false)
     }
 }
 
 /// Whole export: check the target, compile, write to a hidden temporary file next to it, rename.
 pub fn export(root: &Path, target: &Path, job: Job) -> Result<Report, String> {
+    let _one = match EXPORTING.try_lock() {
+        Ok(g) => g,
+        Err(std::sync::TryLockError::Poisoned(p)) => p.into_inner(),
+        Err(std::sync::TryLockError::WouldBlock) => {
+            return Err("a PDF export is already running".into())
+        }
+    };
     let root = root
         .canonicalize()
         .map_err(|e| format!("project folder: {e}"))?;
@@ -373,9 +469,9 @@ pub fn export(root: &Path, target: &Path, job: Job) -> Result<Report, String> {
         .and_then(|_| f.sync_all())
         .map_err(|e| format!("{}: {e}", tmp.path.display()))?;
     drop(f);
-    fs::rename(&tmp.path, &dest).map_err(|e| format!("rename: {e}"))?;
+    publish(&tmp, &dest, overwrite)?;
     Ok(Report {
-        path: dest.display().to_string(),
+        path: shown(&dest),
         pages,
         bytes: pdf.len() as u64,
         warnings,
@@ -385,6 +481,7 @@ pub fn export(root: &Path, target: &Path, job: Job) -> Result<Report, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     fn tmpdir(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("ostory-pdf-{name}-{}", std::process::id()));
@@ -527,8 +624,8 @@ mod tests {
         let (pages, pdf, warnings) =
             compile(source, files, now()).unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(
-            pages, 3,
-            "book, chapter, notes: page break before each direct sub-item"
+            pages, 4,
+            "book, chapter text, tall picture scaled to one page (C14-16), notes: page break before each direct sub-item"
         );
         assert!(pdf.starts_with(b"%PDF-"));
         assert!(warnings.is_empty(), "{warnings:?}");
@@ -542,7 +639,103 @@ mod tests {
     fn deep_nesting_does_not_overflow() {
         let src = format!("{}x{}", "#quote[".repeat(500), "]".repeat(500));
         // Either compiles or reports Typst's own nesting limit; never a crash.
-        let _ = compile(src, vec![], now());
+        if let Err(e) = compile(src, vec![], now()) {
+            assert!(!e.contains("internal error"), "{e}");
+        }
+        assert!(HIGH_ID.load(Ordering::Relaxed) > 0, "file ids are tracked");
+    }
+
+    /// C14-11: a panic on the compile thread becomes an error, the app goes on.
+    #[test]
+    fn panic_becomes_error() {
+        let r: Result<(), String> = on_big_stack(|| panic!("boom"));
+        assert!(r.unwrap_err().contains("internal error"));
+    }
+
+    /// C14-08: huge `today(offset:)` values give none, no overflow.
+    #[test]
+    fn today_huge_offsets() {
+        let n = 1_797_249_600;
+        assert_eq!(date_at(n, i64::MAX), None);
+        assert_eq!(date_at(n, i64::MIN), None);
+        assert_eq!(date_at(n, 1 << 41), None);
+        let src = "#datetime.today(offset: 999999999999).display()\n#datetime.today(offset: -999999999999)";
+        assert!(compile(src.into(), vec![], now()).is_err());
+    }
+
+    /// C14-01/06/11: limits of the request.
+    #[test]
+    fn request_limits() {
+        // header length above the limit
+        let mut b = ((MAX_HEADER + 1) as u32).to_le_bytes().to_vec();
+        b.push(b'{');
+        assert!(parse(&b).unwrap_err().contains("header too large"));
+        // source above 64 MiB: the source limit decides, also when JSON escaping makes it bigger
+        let big = format!(
+            r#"{{"target":"t","overwrite":false,"source":"{}"}}"#,
+            "\\n".repeat(MAX_SOURCE + 1)
+        );
+        assert!(big.len() > MAX_SOURCE + 1024 * 1024);
+        assert!(parse(&body(&big, &[]))
+            .unwrap_err()
+            .contains("story too large"));
+        // more than 4096 pictures
+        let many: Vec<String> = (0..=MAX_FILES)
+            .map(|i| format!(r#"{{"name":"{i}.png","size":0}}"#))
+            .collect();
+        let h = format!(
+            r#"{{"target":"t","overwrite":false,"source":"","files":[{}]}}"#,
+            many.join(",")
+        );
+        assert!(parse(&body(&h, &[]))
+            .unwrap_err()
+            .contains("too many pictures"));
+        // SVG image elements, counted over all SVGs of the request
+        let svg = |n: usize| {
+            format!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg">{}</svg>"#,
+                r#"<image href="a.png"/>"#.repeat(n)
+            )
+        };
+        let (a, c) = (svg(600), svg(425));
+        let h = format!(
+            r#"{{"target":"t","overwrite":false,"source":"","files":[{{"name":"0.svg","size":{}}},{{"name":"1.svg","size":{}}}]}}"#,
+            a.len(),
+            c.len()
+        );
+        assert!(parse(&body(&h, &[a.as_bytes(), c.as_bytes()]))
+            .unwrap_err()
+            .contains("too many embedded images"));
+        let ok = svg(424);
+        let h = format!(
+            r#"{{"target":"t","overwrite":false,"source":"","files":[{{"name":"0.svg","size":{}}},{{"name":"1.svg","size":{}}}]}}"#,
+            a.len(),
+            ok.len()
+        );
+        assert!(parse(&body(&h, &[a.as_bytes(), ok.as_bytes()])).is_ok());
+        // a PNG is not scanned
+        assert_eq!(
+            svg_images(b"<image/><svg:image href='x'/><IMAGE><imagex/><g>image</g>"),
+            3
+        );
+    }
+
+    #[test]
+    fn shown_paths() {
+        assert_eq!(shown(Path::new(r"\\?\C:\x\a.pdf")), r"C:\x\a.pdf");
+        assert_eq!(shown(Path::new(r"\\?\UNC\srv\s\a.pdf")), r"\\srv\s\a.pdf");
+        assert_eq!(shown(Path::new("/x/a.pdf")), "/x/a.pdf");
+    }
+
+    #[test]
+    fn pdf_names() {
+        let p = |s: &str, o| with_pdf_ext(Path::new(s), o);
+        assert_eq!(p("/x/a.pdf", true), (PathBuf::from("/x/a.pdf"), true));
+        assert_eq!(p("/x/a.PDF", true), (PathBuf::from("/x/a.PDF"), true));
+        assert_eq!(p("/x/a", true), (PathBuf::from("/x/a.pdf"), false));
+        assert_eq!(p("/x/a.", true), (PathBuf::from("/x/a.pdf"), false));
+        assert_eq!(p("/x/a.md", true), (PathBuf::from("/x/a.md.pdf"), false));
+        assert_eq!(p("/x/.pdf", true), (PathBuf::from("/x/.pdf.pdf"), false));
     }
 
     #[test]
@@ -587,6 +780,62 @@ mod tests {
             .collect();
         assert!(left.is_empty(), "{left:?}");
         assert!(!base.join("bad.pdf").exists());
+
+        // overwrite=true replaces an existing file
+        let o = base.join("old.pdf");
+        fs::write(&o, b"old").unwrap();
+        export(&root, &o, job(&o, true)).unwrap();
+        assert!(fs::read(&o).unwrap().starts_with(b"%PDF-"));
+        // an existing folder: refused without overwrite, fails with it, nothing left
+        let d = base.join("dir.pdf");
+        fs::create_dir(&d).unwrap();
+        assert!(export(&root, &d, job(&d, false))
+            .unwrap_err()
+            .contains("already exists"));
+        assert!(export(&root, &d, job(&d, true)).is_err());
+        assert!(d.is_dir());
+        #[cfg(unix)]
+        {
+            // an existing link: refused without overwrite; with it the link is replaced, never followed
+            let outside = base.join("outside.txt");
+            fs::write(&outside, b"keep").unwrap();
+            let l = base.join("link.pdf");
+            std::os::unix::fs::symlink(&outside, &l).unwrap();
+            assert!(export(&root, &l, job(&l, false))
+                .unwrap_err()
+                .contains("already exists"));
+            export(&root, &l, job(&l, true)).unwrap();
+            assert!(!fs::symlink_metadata(&l).unwrap().file_type().is_symlink());
+            assert_eq!(fs::read(&outside).unwrap(), b"keep");
+        }
+        // C14-09: one export at a time
+        {
+            let _busy = EXPORTING.lock().unwrap();
+            let t = base.join("busy.pdf");
+            assert!(export(&root, &t, job(&t, false))
+                .unwrap_err()
+                .contains("already running"));
+        }
+
+        // C14-02: a file that appears after the check is never replaced without overwrite
+        let late = base.join("late.pdf");
+        let tmp = TempPath {
+            path: base.join(".ostory-pdf-test.tmp"),
+            dir: false,
+        };
+        fs::write(&tmp.path, b"new").unwrap();
+        fs::write(&late, b"theirs").unwrap();
+        assert!(publish(&tmp, &late, false)
+            .unwrap_err()
+            .contains("already exists"));
+        assert_eq!(fs::read(&late).unwrap(), b"theirs");
+        drop(tmp);
+        let left: Vec<_> = fs::read_dir(&base)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|n| n.starts_with(".ostory"))
+            .collect();
+        assert!(left.is_empty(), "{left:?}");
         fs::remove_dir_all(&base).unwrap();
     }
 }
