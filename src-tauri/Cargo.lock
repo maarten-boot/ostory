@@ -3118,6 +3118,7 @@ dependencies = [
  "toml_edit 0.25.21+spec-1.1.0",
  "typst",
  "typst-assets",
+ "typst-layout",
  "typst-pdf",
  "windows-sys 0.61.2",
  "zip",

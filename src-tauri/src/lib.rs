@@ -1,5 +1,6 @@
 mod archive;
 mod link;
+mod pdf;
 mod project;
 mod settings;
 mod trash;
@@ -207,6 +208,23 @@ async fn project_export(
     blocking(move || archive::export(&root, &target, overwrite)).await
 }
 
+/// S-FUN-14: compile the story's Typst markup (made by the frontend) to a PDF at the request's
+/// target. Raw body (see `pdf::parse`): pictures travel as bytes, not as JSON number arrays.
+#[tauri::command]
+async fn pdf_export(
+    app: AppHandle,
+    cur: State<'_, Current>,
+    request: tauri::ipc::Request<'_>,
+) -> Result<pdf::Report, String> {
+    let tauri::ipc::InvokeBody::Raw(body) = request.body() else {
+        return Err("PDF export expects a binary request".into());
+    };
+    let job = pdf::parse(body)?;
+    let root = root_of(&cur)?;
+    let target = user_dir(&app, &job.target)?;
+    blocking(move || pdf::export(&root, &target, job)).await
+}
+
 #[derive(Serialize)]
 struct ImportInfo {
     root: String,
@@ -275,6 +293,7 @@ pub fn run() {
             open_link,
             project_export,
             project_import,
+            pdf_export,
             project_delete_preview,
             project_delete
         ])

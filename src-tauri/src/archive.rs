@@ -30,9 +30,9 @@ fn system_junk(rel: &str) -> bool {
 }
 
 /// C13-01: removes a temporary file or folder when dropped, also on early return or panic.
-struct TempPath {
-    path: PathBuf,
-    dir: bool,
+pub(crate) struct TempPath {
+    pub(crate) path: PathBuf,
+    pub(crate) dir: bool,
 }
 impl Drop for TempPath {
     fn drop(&mut self) {
@@ -45,7 +45,7 @@ impl Drop for TempPath {
 }
 
 /// Unique hidden name for a temporary file or folder in a user folder (C13-06).
-fn temp_name(what: &str) -> String {
+pub(crate) fn temp_name(what: &str) -> String {
     let stamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_nanos())
@@ -189,7 +189,7 @@ pub fn safe_folder_name(name: &str) -> String {
 // ---------- time ----------
 
 /// Days since 1970-01-01 → (year, month, day), proleptic Gregorian (H. Hinnant's algorithm).
-fn civil_from_days(z: i64) -> (i64, u32, u32) {
+pub(crate) fn civil_from_days(z: i64) -> (i64, u32, u32) {
     let z = z + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z.rem_euclid(146_097);
@@ -301,14 +301,15 @@ fn collect(
     Ok(())
 }
 
-/// Export the project at `root` to `target` (format from its name). Written to a temporary file
-/// next to the target, then renamed. An existing target is replaced only with `overwrite` (the user
-/// confirmed that very name in the save dialog, C13-05).
-pub fn export(root: &Path, target: &Path, overwrite: bool) -> Result<Report, String> {
-    let format = format_of(target)?;
-    let root = root
-        .canonicalize()
-        .map_err(|e| format!("project folder: {e}"))?;
+/// Checked export target (S-FUN-55, also PDF S-FUN-14): absolute, its folder exists and is not
+/// inside the project folder `root` (canonical); an existing file only with `overwrite`.
+/// Returns the target in its canonical folder.
+pub(crate) fn export_target(
+    root: &Path,
+    target: &Path,
+    overwrite: bool,
+    what: &str,
+) -> Result<PathBuf, String> {
     if !target.is_absolute() {
         return Err("export target must be an absolute path".into());
     }
@@ -317,14 +318,11 @@ pub fn export(root: &Path, target: &Path, overwrite: bool) -> Result<Report, Str
         .ok_or("export target has no folder")?
         .canonicalize()
         .map_err(|e| format!("export folder: {e}"))?;
-    if parent.starts_with(&root) {
-        return Err("the archive cannot be written inside the project folder".into());
+    if parent.starts_with(root) {
+        return Err(format!(
+            "the {what} cannot be written inside the project folder"
+        ));
     }
-    let top = root
-        .file_name()
-        .and_then(|n| n.to_str())
-        .map(safe_folder_name)
-        .unwrap_or_else(|| "story".into());
     let file_name = target.file_name().ok_or("export target has no file name")?;
     let dest = parent.join(file_name);
     if !overwrite && fs::symlink_metadata(&dest).is_ok() {
@@ -333,6 +331,24 @@ pub fn export(root: &Path, target: &Path, overwrite: bool) -> Result<Report, Str
             dest.display()
         ));
     }
+    Ok(dest)
+}
+
+/// Export the project at `root` to `target` (format from its name). Written to a temporary file
+/// next to the target, then renamed. An existing target is replaced only with `overwrite` (the user
+/// confirmed that very name in the save dialog, C13-05).
+pub fn export(root: &Path, target: &Path, overwrite: bool) -> Result<Report, String> {
+    let format = format_of(target)?;
+    let root = root
+        .canonicalize()
+        .map_err(|e| format!("project folder: {e}"))?;
+    let dest = export_target(&root, target, overwrite, "archive")?;
+    let parent = dest.parent().ok_or("export target has no folder")?;
+    let top = root
+        .file_name()
+        .and_then(|n| n.to_str())
+        .map(safe_folder_name)
+        .unwrap_or_else(|| "story".into());
     let mut report = Report::default();
     let mut items = Vec::new();
     collect(

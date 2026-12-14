@@ -45,10 +45,11 @@ flowchart LR
 | Part | Files | Role |
 |---|---|---|
 | Shell | `src-tauri/tauri.conf.json`, `capabilities/default.json` | Window, CSP, bundle config; capabilities only `core:default` + `dialog:allow-open` + `dialog:allow-save` [S-FUN-26, S-FUN-34] |
-| Commands | `src-tauri/src/lib.rs` | IPC surface: `load_settings`, `save_settings`, `settings_path`, `debug_build`, `project_create/open/close`, `project_tree`, `project_read_text`, `project_read_bytes`, `project_write_text`, `project_save_tabs`, `open_link` [S-FUN-54], `project_export`, `project_import` [S-FUN-55], `project_delete` [S-FUN-57]. Registers the `nav-guard` plugin (window stays on the app origin). Holds the open project root (one per window). File work runs off the main thread (`spawn_blocking`) |
+| Commands | `src-tauri/src/lib.rs` | IPC surface: `load_settings`, `save_settings`, `settings_path`, `debug_build`, `project_create/open/close`, `project_tree`, `project_read_text`, `project_read_bytes`, `project_write_text`, `project_save_tabs`, `open_link` [S-FUN-54], `project_export`, `project_import` [S-FUN-55], `pdf_export` [S-FUN-14, raw binary body], `project_delete` [S-FUN-57]. Registers the `nav-guard` plugin (window stays on the app origin). Holds the open project root (one per window). File work runs off the main thread (`spawn_blocking`) |
 | Project store | `src-tauri/src/project.rs` | Manifest parse/write (`toml_edit`, comments kept) [S-FUN-30]; per-tab tree with `_order` and `*.names.toml` [S-FUN-33], file `X.ext` + folder `X` paired into one item [S-FUN-56]; text items ≤ 5 MiB with content rev, bytes ≤ 20 MiB [S-FUN-38, S-FUN-42]; `safe_join` path confinement [S-FUN-31]; atomic writes, UTF-8/LF [S-FUN-32] |
 | Links | `src-tauri/src/link.rs`; crate `open` 5.4.5 | `check`: only http/https (with host) and mailto (allowed fields only), RFC 3986 characters, ≤ 2048, valid `%` escapes without control characters; scheme lowercased; then `open::that_detached` → system default app. `app_navigation_allowed` for the navigation guard [S-FUN-54] |
 | Trash | `src-tauri/src/trash.rs` | Move to the OS trash with the platform API: GIO (Linux), `SHFileOperationW` (Windows), `NSFileManager` (macOS); crates already in Tauri's tree [S-FUN-57] |
+| PDF | `src-tauri/src/pdf.rs`; crates typst, typst-pdf, typst-layout, typst-assets (fonts) 0.15.1 | Parses the binary request, compiles Typst markup through an own `World` (fixed preamble `main.typ` + frontend `body.typ` + pictures `<n>.<ext>`; no file system, no packages, embedded fonts) on a big-stack thread, `typst-pdf`, temp file + rename; target checks shared with archives [S-FUN-14] |
 | Archives | `src-tauri/src/archive.rs`; crates zip 9.9.0 (deflate only), tar 0.4.46, flate2 1.1.11 | Export: walk (no `.git`, no links/special files) → `.zip`/`.tar.gz` via temp file + rename. Import: own unpacking with portable-name checks, files/folders only, create-new, case collisions, limits on written bytes (100 000 entries, 512 MiB/file, 4 GiB) into a temp folder, then rename [S-FUN-55] |
 | Settings store | `src-tauri/src/settings.rs` | Raw JSON object in the app config dir; broken file quarantined [S-UI-10]. Validation in the frontend |
 | Bootstrap | `src/main.ts` | Loads settings, applies the theme before first paint [S-UI-14], installs the context-menu guard [S-UI-15], mounts the app |
@@ -155,6 +156,7 @@ Embed reads are debounced and cancelled when the document changes; values of the
 | Project files → Rust | Project-relative `/` paths only; plain segments; resolved path (symlinks followed) must stay in the root; reserved files blocked; size limits [S-FUN-31] |
 | Rust → webview | Only data (JSON, bytes); no HTML built in Rust |
 | Archive → project folder | Own unpacking: portable relative names only, no links written, no overwrite, case/duplicate/file-vs-folder clashes abort, limits on written bytes, temp folder removed on failure [S-FUN-55] |
+| Story text → PDF | Frontend emits all user text as Typst string literals; Rust `World` exposes only the request's source and pictures (no files, packages, system fonts); limits 64 MiB source / 4096 pictures / 512 MiB [S-FUN-14] |
 | Untrusted text → preview | markdown-it with raw HTML disabled; embed paths validated; pictures via `<img>` only [S-FUN-26] |
 | Diagram source → renderer | Sandboxed frame without same-origin, IPC or network; output cleaned and size-limited; restart on hang [S-FUN-26, S-FUN-43..49] |
 | Webview → OS | Minimal capabilities (no fs/shell/http/opener plugins in JS, only the folder dialog); links only via `open_link`, checked in Rust (http/https/mailto, allowed mailto fields, RFC 3986 characters, length) and the window kept on the app origin by the navigation guard [S-FUN-54]; the webview's own context menu (Reload, Inspect) blocked in release builds [S-FUN-26, S-UI-15] |
@@ -191,7 +193,7 @@ flowchart LR
 |---|---|---|
 | Sheet viewer/editor and live sheet values in stories | new component + Rust item access; embeds via the same `sources` path | S-FUN-06, S-FUN-11 |
 | Code execution (`show=output`) | separate process started by the Rust core, timeout, no network; output cached in `.ostory/cache` | S-FUN-07, S-FUN-19..21 |
-| Weave/tangle, PDF export | build steps over the project | S-FUN-14, S-FUN-15 |
+| Weave/tangle, PDF export (frontend Typst conversion + UI; Rust part built) | `src/lib/typst.ts`, Export PDF… | S-FUN-14, S-FUN-15 |
 | Version control (auto-commit, rollback, git remotes) | Rust core | S-FUN-17, S-FUN-18, S-FUN-22, S-FUN-23 |
 | File watcher (tree refresh) | Rust core → event to the UI | Plan |
 | draw.io, more picture languages, PlantUML (Docker) | same sandbox frame; PlantUML via Rust + container | Plan |
