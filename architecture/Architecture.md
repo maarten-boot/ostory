@@ -22,11 +22,13 @@ flowchart LR
     PRJ["project.rs<br/>manifest, tree, items,<br/>path confinement, atomic writes"]
     SET["settings.rs<br/>read / write / quarantine"]
     LNK["link.rs<br/>link check, navigation guard"]
+    ARC["archive.rs<br/>project export / import"]
+    PDF["pdf.rs<br/>Typst World → PDF"]
   end
   subgraph WebView["Main webview (origin tauri://localhost)"]
     APP["App.svelte<br/>tabs, tree, project menu, theme"]
     ED["Editor.svelte<br/>CodeMirror, autosave, preview"]
-    LIB["src/lib<br/>markdown, embeds, diagram host,<br/>tabs, session, theme"]
+    LIB["src/lib<br/>markdown, embeds, diagram host,<br/>Typst conversion, tabs, session, theme"]
     subgraph Frame["Sandboxed iframe (opaque origin)"]
       R["diagram-frame.ts<br/>Mermaid, Graphviz, Pikchr,<br/>nomnoml, WaveDrom, D2"]
     end
@@ -34,6 +36,8 @@ flowchart LR
   APP & ED & LIB -- "invoke (IPC)" --> CMD
   CMD --> PRJ --> FS
   CMD --> SET --> CFG
+  CMD --> ARC --> FS
+  CMD -- "pdf_export (raw body)" --> PDF --> FS
   CMD -- "open_link" --> LNK -- "open crate" --> BR
   APP -- "dialog plugin" --> DLG
   LIB -- "postMessage {id, kind, text}" --> R
@@ -54,9 +58,9 @@ flowchart LR
 | Archives | `src-tauri/src/archive.rs`; crates zip 9.9.0 (deflate only), tar 0.4.46, flate2 1.1.11 | Export: walk (no `.git`, no links/special files) → `.zip`/`.tar.gz` via temp file + rename. Import: own unpacking with portable-name checks, files/folders only, create-new, case collisions, limits on written bytes (100 000 entries, 512 MiB/file, 4 GiB) into a temp folder, then rename [S-FUN-55] |
 | Settings store | `src-tauri/src/settings.rs` | Raw JSON object in the app config dir; broken file quarantined [S-UI-10]. Validation in the frontend |
 | Bootstrap | `src/main.ts` | Loads settings, applies the theme before first paint [S-UI-14], installs the context-menu guard [S-UI-15], mounts the app |
-| App shell | `src/App.svelte`, `components/Tree.svelte`, `components/ImageView.svelte` | Tabs Story/Text/Picture/Sheet/Code (order, hidden) [S-FUN-02, S-UI-06..09]; project open/new/recent [S-FUN-34]; per-tab tree (Zim-style items, New item / New sub-item [S-FUN-56], Delete, context menu `TreeMenu.svelte` [S-FUN-57]); contrast control [S-UI-03..13]; per-project state (active tab, open item per tab) [S-UI-16] |
+| App shell | `src/App.svelte`, `components/Tree.svelte`, `components/ImageView.svelte` | Tabs Story/Text/Picture/Sheet/Code (order, hidden) [S-FUN-02, S-UI-06..09]; project open/new/recent [S-FUN-34]; per-tab tree (Zim-style items, New item / New sub-item [S-FUN-56], Delete, context menu `TreeMenu.svelte` [S-FUN-57]); Export PDF… (tree bar and context menu, Story/Text) [S-FUN-14]; contrast control [S-UI-03..13]; per-project state (active tab, open item per tab) [S-UI-16] |
 | Editor | `src/components/Editor.svelte` | CodeMirror 6; autosave 1.5 s after the last edit with rev check (conflict → no overwrite) [S-FUN-38, S-FUN-39]; preview: Markdown, SVG, diagrams [S-FUN-40..49]; link click/middle click → `openLink`, note when refused; link drag blocked [S-FUN-54] |
-| Frontend logic | `src/lib/*.ts` | `markdown.ts` (markdown-it, raw HTML off, `@embed` parsing/rendering, markers) [S-FUN-35, S-FUN-41, S-FUN-48]; `diagram.ts` (frame host: start, queue, timeouts, restart, cache) ; `project.ts` (incl. archive dialogs and `exportProject`/`importProject`), `settings.ts`, `link.ts` (IPC wrappers; `linkOf`/`openLink` [S-FUN-54]); `tabs.ts`, `session.ts`, `theme.ts`, `picture.ts`, `contextmenu.ts` (pure logic, unit-tested) |
+| Frontend logic | `src/lib/*.ts` | `markdown.ts` (markdown-it, raw HTML off, `@embed` parsing/rendering, markers) [S-FUN-35, S-FUN-41, S-FUN-48]; `diagram.ts` (frame host: start, queue, timeouts, restart, cache) ; `project.ts` (incl. archive dialogs and `exportProject`/`importProject`, PDF save dialog `pickPdfTarget`/`pdfDefaultPath`), `settings.ts`, `link.ts` (IPC wrappers; `linkOf`/`openLink` [S-FUN-54]); `tabs.ts`, `session.ts`, `theme.ts`, `picture.ts`, `contextmenu.ts` (pure logic, unit-tested) |
 | Diagram sandbox | `public/sandbox/diagram.html` + generated `diagram.js` from `src/sandbox/*.ts` (`vite.sandbox.config.ts`) | Renderers; output checked and cleaned (`cleanSvg`, `sizeSvg`, size limits per language); own CSP, no network, no IPC [S-FUN-26, S-FUN-43..49] |
 | Build / release scripts | `scripts/*.mjs`, `Makefile`, `.github/workflows/ci.yml` | Licence checks, THIRD-PARTY-NOTICES, AppImage notices/AppStream/source package, CI [S-FUN-25, S-FUN-50..53, S-CI-*] |
 
@@ -137,6 +141,10 @@ Embed reads are debounced and cancelled when the document changes; values of the
 - Import…: open dialog (archive) → folder dialog (parent) → `project_import(archive, parent)` → unpack with checks into
   `.ostory-import-…` in the parent → find the project root (`ostory.toml` at the top or in the one top folder) →
   rename to `<parent>/<name>` (must not exist) → frontend `project_open(root)`.
+- Export PDF… [S-FUN-14]: flush editor → save dialog (`<item>.pdf` next to the project) → `exportPdf`: `gatherBook`
+  reads the item and its sub-items in tree order with their embeds (diagrams drawn in the sandbox) → `bookToTypst`
+  (user text as string literals, pictures `<n>.<ext>`) → `pdf_export` raw body → `pdf.rs` compiles on a big-stack
+  thread → temp file + rename → "Exported N items, P pages (size) to <path>"; Typst warnings/errors in the warning bar.
 
 ### 4.6 Diagram rendering (sandbox)
 
@@ -194,7 +202,8 @@ flowchart LR
 |---|---|---|
 | Sheet viewer/editor and live sheet values in stories | new component + Rust item access; embeds via the same `sources` path | S-FUN-06, S-FUN-11 |
 | Code execution (`show=output`) | separate process started by the Rust core, timeout, no network; output cached in `.ostory/cache` | S-FUN-07, S-FUN-19..21 |
-| Weave/tangle, PDF export (frontend Typst conversion + UI; Rust part built) | `src/lib/typst.ts`, Export PDF… | S-FUN-14, S-FUN-15 |
+| Tangle (Code tab → source tree) | Rust core, export like archives | S-FUN-15 |
+| Typst as a document type (`.typ` items, SVG preview, taken as-is into the PDF) | own restricted `World`, separate process | Plan |
 | Version control (auto-commit, rollback, git remotes) | Rust core | S-FUN-17, S-FUN-18, S-FUN-22, S-FUN-23 |
 | File watcher (tree refresh) | Rust core → event to the UI | Plan |
 | draw.io, more picture languages, PlantUML (Docker) | same sandbox frame; PlantUML via Rust + container | Plan |

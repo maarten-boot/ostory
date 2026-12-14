@@ -66,7 +66,7 @@ Format: ID · Spec ref · description · type (auto/manual) · status (planned/i
 | T-FUN-15 | S-FUN-13 | Display option code/output/both respected in view and PDF | auto | planned |
 | T-FUN-16 | S-FUN-20 | Execution killed after timeout; network access blocked by default | auto | planned |
 | T-FUN-17 | S-FUN-21 | PDF export uses cached output without rerun; stale cache flagged | auto | planned |
-| T-FUN-18 | S-FUN-14 | Story exports to PDF containing text, pictures, sheet values, code | auto | planned |
+| T-FUN-18 | S-FUN-14 | Story exports to PDF containing text, pictures, sheet values, code | auto | partly: text, pictures, diagrams, code by T-PDF-01..03; sheet values with S-FUN-11, code output with S-FUN-21 |
 | T-FUN-19 | S-FUN-15 | Tangle exports Code tab files; exported tree compiles (sample C/Go/Rust/Python) | auto | planned |
 | T-FUN-20 | S-FUN-17/22 | Save creates commit (batched per interval); manual snapshot with message | auto | planned |
 | T-FUN-21 | S-FUN-23 | Rollback single item; rollback whole project | auto | planned |
