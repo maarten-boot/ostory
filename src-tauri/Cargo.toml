@@ -42,3 +42,7 @@ windows-sys = { version = "=0.61.2", features = ["Win32_UI_Shell", "Win32_Founda
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSFileManager", "NSURL", "NSString", "NSError"] }
 
+
+# Release binary without symbols/debug info (user 2026-12-14): 81.6 → ~63 MB with Typst (S-FUN-14)
+[profile.release]
+strip = true

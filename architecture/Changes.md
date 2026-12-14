@@ -54,6 +54,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - PDF export, Rust side: `pdf_export` compiles Typst markup with pictures to PDF (embedded fonts, no file or package access, A4), written via temp file + rename (S-FUN-14 step 4; UI follows).
 - Navigation guard: the app window only ever shows the app (dropped links/URLs are refused); preview links cannot be dragged (C12-03).
 ### Changed
+- Release binary stripped (`[profile.release] strip = true`): 81.6 → 63.3 MB with Typst.
 - Minimum Rust version 1.80 → 1.94 (`rust-version`; required by tauri-plugin-dialog 2.9.0).
 
 ### Fixed
