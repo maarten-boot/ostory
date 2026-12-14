@@ -509,6 +509,35 @@ mod tests {
         }
     }
 
+    /// T-PDF-01/02: the markup `src/lib/typst.ts` generates for its golden sample (written by its vitest with
+    /// UPDATE_PDF_SAMPLE=1) compiles without errors or warnings: frontend and Rust checked end to end.
+    #[test]
+    fn frontend_sample_compiles() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/pdf-sample");
+        let source = fs::read_to_string(dir.join("body.typ")).unwrap();
+        let mut files = Vec::new();
+        for e in fs::read_dir(&dir).unwrap() {
+            let name = e.unwrap().file_name().into_string().unwrap();
+            if name != "body.typ" {
+                check_file_name(&name).unwrap();
+                files.push((name.clone(), fs::read(dir.join(&name)).unwrap()));
+            }
+        }
+        assert!(!files.is_empty());
+        let (pages, pdf, warnings) =
+            compile(source, files, now()).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(
+            pages, 3,
+            "book, chapter, notes: page break before each direct sub-item"
+        );
+        assert!(pdf.starts_with(b"%PDF-"));
+        assert!(warnings.is_empty(), "{warnings:?}");
+        // To look at it: OSTORY_PDF_SAMPLE_OUT=/some/file.pdf cargo test frontend_sample
+        if let Some(out) = std::env::var_os("OSTORY_PDF_SAMPLE_OUT") {
+            fs::write(out, &pdf).unwrap();
+        }
+    }
+
     #[test]
     fn deep_nesting_does_not_overflow() {
         let src = format!("{}x{}", "#quote[".repeat(500), "]".repeat(500));
