@@ -146,6 +146,25 @@ describe("T-PDF-01 book in tree order (S-FUN-56)", () => {
     expect(out).toContain('#raw("# p2.txt", block: true, lang: "txt");');
     expect(out).toContain("⚠ story/Book/Ch3.md: gone");
   });
+  it("embeds of items the book prints anyway are skipped with a warning (user 2026-12-15)", () => {
+    const warnings: string[] = [];
+    const c = { ...ctx({ "story/s.md": { content: "S\n\n@embed story/Book/Ch3.md" } }), warnings };
+    const text: Record<string, string> = {
+      "story/Book.md": "# Book\n\n@embed story/Book/Ch1.md\n\n@embed story/Book/Ch1/p1.md#part\n\n@embed story/s.md\n\n@embed story/Book/Ch1.md",
+      "story/Book/Ch1.md": "# Ch1\n\n@embed story/Book.md",
+    };
+    const items = bookItems(BOOK).map((item) => ({ item, content: text[item.path] ?? `# ${item.name}` }));
+    const out = bookToTypst(items, c);
+    expect(out.match(/#heading\(level: 1\)\[#"Ch1";\];/g)).toHaveLength(1); // printed once, as a chapter
+    expect(out).not.toContain("nested embed, not expanded");
+    expect(warnings).toEqual([
+      "story/Book.md: embed of story/Book/Ch1.md skipped (printed as part of the book)",
+      "story/Book.md: embed of story/Book/Ch1/p1.md#part skipped (printed as part of the book)",
+      "story/Book.md: embed of story/Book/Ch3.md skipped (printed as part of the book)",
+      "story/Book/Ch1.md: embed of story/Book.md skipped (printed as part of the book)",
+    ]);
+    expect(out).toContain('#"S";'); // other embeds still expanded
+  });
   it("a folder without text below it has nothing to export (C14-12)", () => {
     const empty = node("story/Empty", [node("story/Empty/Sub", [], false)], false);
     expect(bookItems(empty)).toEqual([]);
@@ -187,6 +206,8 @@ describe("T-PDF-01 book in tree order (S-FUN-56)", () => {
     expect(sources.get("picture/r.png")).toEqual({ bytes: new Uint8Array([9]) });
     expect(sources.get("story/s.md")).toEqual({ content: "@embed code/never.py" });
     expect(reads).not.toContain("code/never.py");
+    // embeds of book items are not read again (Book.md embeds nothing of the book here; Ch1 → x.py only)
+    expect(reads.filter((p) => p === "story/Book/Ch1.md")).toHaveLength(1);
     expect(reads.filter((p) => p === "code/x.py")).toHaveLength(1);
   });
 });

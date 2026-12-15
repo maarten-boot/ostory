@@ -59,6 +59,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - Minimum Rust version 1.80 → 1.94 (`rust-version`; required by tauri-plugin-dialog 2.9.0).
 
 ### Fixed
+- PDF export: an `@embed` of a chapter or other item the book prints anyway is skipped with a warning, so it is no longer printed twice (S-FUN-14).
 - mailto links with fields other than to/cc/bcc/subject/body/in-reply-to (e.g. `attach=`) are refused; link schemes are lowercased before opening (C12-01/02).
 - AppImage source package: interrupted downloads are fetched again, `.dsc` file names checked, no `.tmp` left on failure, clearer errors; notices script re-prunes AppImages from older runs (C12-05..10).
 - `make test`/`make lint`/`make ci` work on a clean tree (frontend built first); D2 is not reloaded after its own limit errors; several slow diagrams in one story no longer time out while waiting for each other; `show=both` keeps the source visible when the picture fails (C9-01, C9-02, C9-04, C9-05).

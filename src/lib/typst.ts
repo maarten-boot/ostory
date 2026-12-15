@@ -76,6 +76,12 @@ export interface Ctx {
   pictures: Pictures;
   /** true inside an embedded markdown item: its embeds are not expanded (as in the preview). */
   nested?: boolean;
+  /** Paths of the items the book prints anyway (tree walk): embeds of them are skipped (user 2026-12-15). */
+  book?: ReadonlySet<string>;
+  /** Item being converted, for warnings. */
+  from?: string;
+  /** Warnings for the export report (skipped embeds). */
+  warnings?: string[];
 }
 
 const note = (s: string) => `#block(stroke: 0.5pt, inset: 4pt, width: 100%)[#emph[${text(s)}]];\n`;
@@ -95,6 +101,12 @@ export const PRELUDE = `#let ost-image(p) = layout(size => {
 function embed(e: Embed | { error: string }, ctx: Ctx): string {
   if ("error" in e) return errorBox(e.error);
   const label = e.path + (e.name ? `#${e.name}` : "");
+  if (ctx.book?.has(e.path)) {
+    // the tree walk prints this item on its own: no second copy (user 2026-12-15)
+    const w = `${ctx.from ?? "?"}: embed of ${label} skipped (printed as part of the book)`;
+    if (ctx.warnings && !ctx.warnings.includes(w)) ctx.warnings.push(w);
+    return "";
+  }
   if (ctx.nested) return note(`⧉ ${label} — nested embed, not expanded`);
   const top = e.path.split("/")[0];
   const how = embedFetch(e.path);
@@ -278,11 +290,12 @@ const isMd = (p: string) => /\.(md|markdown)$/i.test(p);
 /** Typst body for the book: prelude, then each item (markdown converted, other text as code). */
 export function bookToTypst(items: { item: BookItem; content: string | { error: string } }[], ctx: Ctx): string {
   let out = PRELUDE;
+  ctx.book = new Set(items.map(({ item }) => item.path));
   // Each direct sub-item (chapter) starts on a new page, also when it is a folder without own text (C14-13).
   items.forEach(({ item, content }, k) => {
     if (k > 0 && item.chapter !== items[k - 1].item.chapter) out += "#pagebreak(weak: true);\n";
     if (typeof content !== "string") out += errorBox(`${item.path}: ${content.error}`);
-    else if (isMd(item.path)) out += markdownToTypst(content, ctx);
+    else if (isMd(item.path)) out += markdownToTypst(content, { ...ctx, from: item.path });
     else out += rawBlock(content, item.path.split(".").pop());
   });
   return out;
@@ -315,7 +328,8 @@ export async function gatherBook(node: TreeNode, io: Io): Promise<{ items: { ite
   const items = await mapLimit(list, READ_PARALLEL, async (item) => ({ item, content: await io.readText(item.path).catch(msg) }));
   const sources = new Map<string, PdfSource>();
   const targets = new Set<string>();
-  for (const { item, content } of items) if (typeof content === "string" && isMd(item.path)) embedTargets(content).forEach((t) => targets.add(t));
+  const book = new Set(list.map((b) => b.path));
+  for (const { item, content } of items) if (typeof content === "string" && isMd(item.path)) embedTargets(content).forEach((t) => { if (!book.has(t)) targets.add(t); });
   // Embedded markdown is converted with nested = true: its own embeds are not expanded, so not fetched.
   await mapLimit([...targets], READ_PARALLEL, async (t) => {
     let s: PdfSource;
@@ -358,7 +372,8 @@ export async function exportPdf(node: TreeNode, target: string, overwrite: boole
   if (!bookItems(node).length) throw new Error(nothingToExport(node));
   const { items, sources } = await gatherBook(node, io);
   const pictures = new Pictures();
-  const source = bookToTypst(items, { sources, pictures });
+  const warnings: string[] = [];
+  const source = bookToTypst(items, { sources, pictures, warnings });
   const report = await invoke<PdfReport>("pdf_export", pdfRequest(target, overwrite, source, pictures));
-  return { report, items: items.length };
+  return { report: { ...report, warnings: [...warnings, ...report.warnings] }, items: items.length };
 }
