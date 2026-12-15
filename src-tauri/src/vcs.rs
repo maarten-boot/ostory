@@ -28,8 +28,14 @@ use std::{
 /// Author when the user's global git config has no `user.name` + `user.email` (user 2026-12-15).
 pub const FALLBACK_NAME: &str = "Ost-ory";
 pub const FALLBACK_EMAIL: &str = "ostory@localhost";
-/// `.gitignore` lines written on Enable: the app's own temp files.
-pub const IGNORE: [&str; 3] = [".*.tmp-ostory", ".ostory-export-*", ".ostory-import-*"];
+/// `.gitignore` lines written on Enable: the app's own temp files and the output cache (S-FUN-21,
+/// can be made again; user 2026-12-15).
+pub const IGNORE: [&str; 4] = [
+    ".*.tmp-ostory",
+    ".ostory-export-*",
+    ".ostory-import-*",
+    "/.ostory/cache/",
+];
 pub const START_MSG: &str = "Ost-ory: start version control";
 pub const AUTO_MSG: &str = "Ost-ory: autocommit";
 pub const SNAPSHOT_MSG: &str = "Ost-ory: snapshot";
@@ -872,10 +878,10 @@ mod tests {
         ensure_gitignore(&root).unwrap();
         assert_eq!(
             read(&root, ".gitignore"),
-            "mine/\n.*.tmp-ostory\n.ostory-export-*\n.ostory-import-*\n"
+            "mine/\n.*.tmp-ostory\n.ostory-export-*\n.ostory-import-*\n/.ostory/cache/\n"
         );
         ensure_gitignore(&root).unwrap();
-        assert!(read(&root, ".gitignore").ends_with(".ostory-import-*\n"));
+        assert!(read(&root, ".gitignore").ends_with("/.ostory/cache/\n"));
     }
 
     #[test]
@@ -931,11 +937,12 @@ mod tests {
         write(&root, "story/start.md", "# Test\n\nmore\n");
         write(&root, "story/new.md", "new\n");
         write(&root, "story/.x.md.tmp-ostory", "temp\n");
+        write(&root, ".ostory/cache/out.json", "{}\n");
         assert!(status(&root).changes);
         let c = commit(&root, None).unwrap().unwrap();
         assert_eq!(c.message, AUTO_MSG);
         assert_eq!(c.short.len(), 7);
-        assert!(!status(&root).changes, "temp file ignored");
+        assert!(!status(&root).changes, "temp file and cache ignored");
         fs::remove_file(root.join("story/new.md")).unwrap();
         let c = commit(&root, Some("  Chapter 1 done\r\n\r\ndetails "))
             .unwrap()
