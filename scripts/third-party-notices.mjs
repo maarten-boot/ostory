@@ -30,7 +30,7 @@ const SOURCE_LICENCES = /^(MPL-2\.0|EPL-2\.0)/;
 // Copyleft code or fonts inside a package that its metadata does not show (F-16, F-19, F-22): extra source pointers.
 // Keyed by name@version (C10-08): a new version of these packages fails the generator until its embedded
 // code is reviewed again (versions from the package's own notices file) and the entry is updated.
-const EMBEDDED_NAMES = ["@hpcc-js/wasm-graphviz", "@d2lang/d2", "typst-assets"];
+const EMBEDDED_NAMES = ["@hpcc-js/wasm-graphviz", "@d2lang/d2", "typst-assets", "libgit2-sys"];
 const EMBEDDED = {
   "@hpcc-js/wasm-graphviz@1.32.1": [
     "Contains Graphviz 16.1.2 (EPL-2.0), compiled to WebAssembly, unmodified (F-16).",
@@ -51,6 +51,15 @@ const EMBEDDED = {
     "Libertinus source: https://github.com/alerque/libertinus",
     "Font files as shipped: https://github.com/typst/typst-assets/tree/v0.15.1/files/fonts",
   ],
+  "libgit2-sys@0.18.8+1.9.7": [
+    "Contains libgit2 1.9.7 (GPL-2.0 with linking exception; bundled pcre2, xdiff, sha1dc, wildmatch,",
+    "llhttp under their own licences, see its COPYING in section 4), compiled into the app unmodified (F-24).",
+    "libgit2 source: https://github.com/libgit2/libgit2/tree/v1.9.7",
+  ],
+};
+// Licence files of embedded code that the package's metadata does not name (F-24): added to its texts.
+const EMBEDDED_TEXTS = {
+  "libgit2-sys@0.18.8+1.9.7": ["libgit2/COPYING"],
 };
 // Copyright line for packages without a licence file and without authors in their metadata (C10-03).
 // Taken from the upstream repository's licence file (checked 2026-12-12).
@@ -161,7 +170,8 @@ function crates() {
     const dir = dirname(p.manifest_path);
     const licence = p.license.replace(/\s*\/\s*/g, " OR "); // old Cargo form "A/B" = A OR B
     const t = licenceTexts(dir, licence, p.license_file ?? null);
-    const texts = [...t.texts, ...t.missing.map((id) => template(id, p.name, p.authors))];
+    const embedded = (EMBEDDED_TEXTS[key] ?? []).map((f) => norm(readFileSync(join(dir, f), "utf8")));
+    const texts = [...t.texts, ...t.missing.map((id) => template(id, p.name, p.authors)), ...embedded];
     return { kind: "crate", name: p.name, version: p.version, licence, ...t, texts,
       repo: p.repository ? repoUrl(p.repository) : `https://crates.io/crates/${p.name}/${p.version}`,
       targets: [...shipped.get(key)] };

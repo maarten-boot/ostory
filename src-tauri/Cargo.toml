@@ -27,6 +27,8 @@ typst-pdf = "=0.15.1"
 # PagedDocument (compile output) lives here; already in the tree via typst / typst-pdf
 typst-layout = "=0.15.1"
 typst-assets = { version = "=0.15.1", features = ["fonts"] }
+# S-FUN-17 version control: libgit2 compiled in (F-24), local only; no https/ssh/OpenSSL until S-FUN-18
+git2 = { version = "=0.21.0", default-features = false, features = ["vendored-libgit2"] }
 
 # S-FUN-57: move to trash with the platform API, via crates already in Tauri's tree (no `trash` crate)
 # C13-10: O_NOFOLLOW / O_NONBLOCK when exporting (already in the tree)

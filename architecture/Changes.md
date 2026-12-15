@@ -84,6 +84,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: Se
 - Unknown keys inside `[run]`, `[vcs]`, `[tabs]` of `ostory.toml` now warned (C3-09); tree depth limit exactly 32 levels (C3-10).
 - Atomic save no longer uses `<name>.tmp-ostory` (could hit a user file); temp file removed on failure (C3-18).
 - `.gitattributes` of new projects marks jpeg/gif/webp/ico binary too (C3-11).
+- git2 0.21.0 (vendored libgit2 1.9.7, no https/ssh) for version control (S-FUN-17, not used yet); notices: libgit2 COPYING and source pointer (F-24).
 
 ### Security
 - Licence check parses SPDX expressions correctly (AND before OR, parentheses, WITH); `(MIT OR ISC) AND GPL-3.0` was accepted before (C3-05).
