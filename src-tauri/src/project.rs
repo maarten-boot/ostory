@@ -311,13 +311,17 @@ pub fn new_manifest(name: &str) -> String {
 
 /// Atomic write (temp file + rename); content is UTF-8 with LF line endings (S-FUN-32).
 pub fn atomic_write(path: &Path, content: &str) -> Result<(), String> {
+    atomic_write_bytes(path, content.replace("\r\n", "\n").as_bytes())
+}
+
+/// Atomic write of raw bytes (temp file + rename); S-FUN-17 restore writes file versions as stored.
+pub fn atomic_write_bytes(path: &Path, bytes: &[u8]) -> Result<(), String> {
     // C3-18: temp = ".<full name>.tmp-ostory" (dot → hidden in tree; cannot hit a user file "x.tmp-ostory").
     let name = path
         .file_name()
         .ok_or_else(|| format!("{}: no file name", path.display()))?;
     let tmp = path.with_file_name(format!(".{}.tmp-ostory", name.to_string_lossy()));
-    let text = content.replace("\r\n", "\n");
-    let r = fs::write(&tmp, text)
+    let r = fs::write(&tmp, bytes)
         .map_err(|e| format!("{}: {e}", tmp.display()))
         .and_then(|_| fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display())));
     if r.is_err() {
@@ -404,7 +408,7 @@ pub fn rev_of(content: &str) -> String {
 
 /// Full path of item `rel` (C13-17): item rules, inside the project, and no link in any existing
 /// segment below the project folder — so it stays inside its tab folder.
-fn item_path(root: &Path, rel: &str) -> Result<PathBuf, String> {
+pub(crate) fn item_path(root: &Path, rel: &str) -> Result<PathBuf, String> {
     check_item_rel(rel)?;
     let full = safe_join(root, rel)?;
     let mut probe = root

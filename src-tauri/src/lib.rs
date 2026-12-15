@@ -4,6 +4,7 @@ mod pdf;
 mod project;
 mod settings;
 mod trash;
+mod vcs;
 
 use serde::Serialize;
 use std::{path::PathBuf, sync::Mutex};
@@ -116,10 +117,25 @@ fn project_open(app: AppHandle, cur: State<Current>, dir: String) -> Result<Proj
     open_into(&cur, &user_dir(&app, &dir)?)
 }
 
+/// S-FUN-17: commits pending changes (version control on, autocommit not 0) before closing.
+/// Returns what happened for the status line: the commit, or why none was made; closing never fails on it.
 #[tauri::command]
-fn project_close(cur: State<Current>) -> Result<(), String> {
-    *cur.0.lock().map_err(|_| "state poisoned".to_string())? = None;
-    Ok(())
+async fn project_close(cur: State<'_, Current>) -> Result<Option<String>, String> {
+    let root = cur
+        .0
+        .lock()
+        .map_err(|_| "state poisoned".to_string())?
+        .take();
+    let Some(root) = root else { return Ok(None) };
+    blocking(move || Ok(close_message(vcs::close_commit(&root)))).await
+}
+
+fn close_message(r: Result<Option<vcs::CommitInfo>, String>) -> Option<String> {
+    match r {
+        Ok(Some(c)) => Some(format!("version {} saved", c.short)),
+        Ok(None) => None,
+        Err(e) => Some(e),
+    }
 }
 
 #[tauri::command]
@@ -201,6 +217,55 @@ async fn project_delete(
 ) -> Result<Vec<String>, String> {
     let root = root_of(&cur)?;
     blocking(move || project::delete_item(&root, &path, &parts)).await
+}
+
+// ---------- version control (S-FUN-17, S-FUN-22, S-FUN-23) ----------
+
+#[tauri::command]
+async fn vcs_status(cur: State<'_, Current>) -> Result<vcs::Status, String> {
+    let root = root_of(&cur)?;
+    blocking(move || Ok(vcs::status(&root))).await
+}
+
+/// Enable button: `git init`, `.gitignore`, first commit.
+#[tauri::command]
+async fn vcs_enable(cur: State<'_, Current>) -> Result<vcs::Status, String> {
+    let root = root_of(&cur)?;
+    blocking(move || vcs::enable(&root)).await
+}
+
+/// `message = None`: autocommit (timer); else manual snapshot. `None` back when nothing changed.
+#[tauri::command]
+async fn vcs_commit(
+    cur: State<'_, Current>,
+    message: Option<String>,
+) -> Result<Option<vcs::CommitInfo>, String> {
+    let root = root_of(&cur)?;
+    blocking(move || vcs::commit(&root, message.as_deref())).await
+}
+
+#[tauri::command]
+async fn vcs_history(cur: State<'_, Current>, path: String) -> Result<Vec<vcs::Entry>, String> {
+    let root = root_of(&cur)?;
+    blocking(move || vcs::history(&root, &path)).await
+}
+
+#[tauri::command]
+async fn vcs_diff(cur: State<'_, Current>, path: String, id: String) -> Result<vcs::Diff, String> {
+    let root = root_of(&cur)?;
+    blocking(move || vcs::diff(&root, &path, &id)).await
+}
+
+/// Restore item `path` (or the whole project with `None`) to version `id`; files added since go
+/// to the desktop's trash (S-FUN-57).
+#[tauri::command]
+async fn vcs_restore(
+    cur: State<'_, Current>,
+    path: Option<String>,
+    id: String,
+) -> Result<vcs::RestoreReport, String> {
+    let root = root_of(&cur)?;
+    blocking(move || vcs::restore(&root, path.as_deref(), &id, &trash::to_trash)).await
 }
 
 // ---------- archive export / import (S-FUN-55) ----------
@@ -303,8 +368,30 @@ pub fn run() {
             project_import,
             pdf_export,
             project_delete_preview,
-            project_delete
+            project_delete,
+            vcs_status,
+            vcs_enable,
+            vcs_commit,
+            vcs_history,
+            vcs_diff,
+            vcs_restore
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Ost-ory");
+        .build(tauri::generate_context!())
+        .expect("error while building Ost-ory")
+        .run(|app, event| {
+            // S-FUN-17: commit pending changes of the open project on app quit
+            if let tauri::RunEvent::Exit = event {
+                let root = app
+                    .state::<Current>()
+                    .0
+                    .lock()
+                    .ok()
+                    .and_then(|mut g| g.take());
+                if let Some(root) = root {
+                    if let Some(m) = close_message(vcs::close_commit(&root)) {
+                        eprintln!("ost-ory: on quit: {m}");
+                    }
+                }
+            }
+        });
 }
